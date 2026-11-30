@@ -1,0 +1,25 @@
+// Bank portal frontend on Cloudflare Workers (static assets only, no code).
+// Deploy: npm run deploy:uat | deploy:prd. The portal calls ficium-auth and
+// its bank's cell API cross-origin, so it can use a custom domain: wrangler
+// creates the DNS record and certificate.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ficium-portal",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  },
+  "workers_dev": false,
+  "preview_urls": false,
+  "env": {
+    "uat": {
+      "name": "ficium-portal-uat",
+      "routes": [{ "pattern": "portal-uat.ficium.net", "custom_domain": true }]
+    },
+    "prd": {
+      "name": "ficium-portal-prd",
+      "routes": [{ "pattern": "portal.ficium.net", "custom_domain": true }]
+    }
+  }
+}

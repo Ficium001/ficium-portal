@@ -8,6 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "eslint . --max-warnings=0",
     "preview": "vite preview",
+    "deploy:uat": "node scripts/write-runtime-config.mjs dist && npx --yes wrangler@4.169.1 deploy --env uat",
+    "deploy:prd": "node scripts/write-runtime-config.mjs dist && npx --yes wrangler@4.169.1 deploy --env prd",
     "lint:dead": "knip",
     "test": "vitest run --config vitest.config.ts",
     "test:watch": "vitest --config vitest.config.ts"
