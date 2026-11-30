@@ -4,8 +4,9 @@
 // ficium-auth issues RS256 JWTs that Supabase RLS trusts via
 // the registered public key.
 // =============================================================
+import { config } from './config'
 
-export const AUTH_URL = (import.meta.env.VITE_AUTH_URL as string | undefined)
+export const AUTH_URL = config.authUrl
   ?? 'https://ficium-auth-production.up.railway.app'
 
 export interface AuthTokens {

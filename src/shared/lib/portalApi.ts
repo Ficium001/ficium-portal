@@ -4,9 +4,10 @@
 // Attaches the ficium-auth RS256 JWT from sessionStorage and
 // auto-refreshes the token if near expiry.
 // =============================================================
+import { config } from "./config"
 import { getValidAccessToken, signOut } from "./ficiumAuth"
 
-export const API_URL = (import.meta.env.VITE_PORTAL_API_URL as string | undefined)
+export const API_URL = config.apiUrl
   ?? "https://ficium-portal-api-production.up.railway.app"
 
 export class PortalApiError extends Error {
