@@ -1,0 +1,42 @@
+name: Deploy to Cloudflare (UAT)
+
+# Builds once and deploys the static site to its UAT Worker on every push to
+# main (ficium-infra ADR 0007). Per-environment values come from
+# deploy/uat.env, committed because every value in it is public (it ends up in
+# the browser). The only secret is CLOUDFLARE_WORKERS_TOKEN, synced from Doppler
+# ficium-deploy/uat: it can publish Workers and nothing else.
+# Production gets its own job (release tag + approval) when production exists.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-uat
+  cancel-in-progress: false
+
+jobs:
+  deploy-uat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: 428ea87520c8e9e165626ee87159965c
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Environment-neutral build: no VITE_ values, so the bundle carries no
+      # environment. config.js supplies them at deploy time.
+      - run: npm run build
+      - name: Write UAT runtime config
+        run: set -a && . deploy/uat.env && set +a && node scripts/write-runtime-config.mjs dist
+      - name: Deploy to portal-uat.ficium.net
+        run: npx --yes wrangler@4.169.1 deploy --env uat
