@@ -12,7 +12,7 @@ interface MeResponse {
   suspension_reason:  string | null
 }
 
-type State = "loading" | "ok" | "unauthed" | "no_access" | "suspended" | "pending"
+type State = "loading" | "ok" | "unauthed" | "no_access" | "suspended"
 
 // Module-level cache — survives re-renders and route changes for the session.
 // Keyed by the JWT sub so a new login always re-checks.
@@ -98,9 +98,9 @@ export default function PortalRoute() {
         } else if (me.suspended_at) {
           resolved = "suspended"
           reason = me.suspension_reason ?? ""
-        } else if (!me.approved) {
-          resolved = "pending"
         }
+        // Not approved yet: the whole portal is open for setting up; the marketplace stays
+        // closed (portal-api db/086) and NotLiveBanner says so on every page.
 
         // Cache the result for subsequent route changes
         _cachedSub          = currentSub
@@ -130,7 +130,6 @@ export default function PortalRoute() {
 
   if (state === "loading")   return <Spinner />
   if (state === "unauthed")  return <Navigate to="/login" state={{ from: location }} replace />
-  if (state === "pending")   return <Navigate to="/pending" replace />
   if (state === "no_access") return <Navigate to="/login" replace />
 
   if (state === "suspended") return (

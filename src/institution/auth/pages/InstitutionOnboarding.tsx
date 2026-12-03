@@ -11,7 +11,7 @@
  *     2. Compliance documents — AML/CFT policy, FSC/BOM licence upload
  *     3. Technical preferences — deployment model, integration mode,
  *        API contact, webhook URL
- *     4. Submit — routes to /pending with application status tracker
+ *     4. Submit — back to the dashboard (the portal is open before go-live; db/086)
  *
  *   All uploads go to Supabase Storage (institution-docs bucket).
  *   No direct database or storage access from the browser (Z4, 2026-10).
@@ -19,7 +19,7 @@
  *
  *   The page is accessible to:
  *     - Users in onboarding_stage: registered | commercial_review
- *   Users in later stages are redirected to /pending or /dashboard.
+ *   Users in later stages are redirected to /dashboard.
  *
  * @dataSource
  *   useMyInstitution → institutions table
@@ -636,7 +636,7 @@ export default function InstitutionOnboarding() {
         webhook_url:      prefs.webhookUrl || null,
         expected_volume:  prefs.expectedVolume || null,
       });
-      navigate("/pending");
+      navigate("/dashboard");
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : "Submission failed. Please try again.");
     } finally {
@@ -656,7 +656,7 @@ export default function InstitutionOnboarding() {
 
   // If already past onboarding, redirect away from the registration flow.
   if (!["registered", "commercial_review"].includes(institution.onboarding_stage)) {
-    navigate("/pending");
+    navigate("/dashboard");
     return null;
   }
 
