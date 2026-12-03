@@ -22,7 +22,6 @@ const PortalRoute           = lazy(() => import('../shared/components/PortalRout
 const PortalShell           = lazy(() => import('../shared/components/PortalShell'))
 
 // ─── Registration / onboarding ────────────────────────────────
-const InstitutionPending    = lazy(() => import('../institution/auth/pages/InstitutionPending'))
 const InstitutionOnboarding = lazy(() => import('../institution/auth/pages/InstitutionOnboarding'))
 
 // ─── Dashboard ────────────────────────────────────────────────
@@ -145,7 +144,8 @@ export const router = createBrowserRouter([
   // public form on the borrower site; after a contract the administrator is invited by email.
   { path: '/register',        element: <Navigate to='/login' replace /> },
   { path: '/request-access',  element: <Navigate to='/login' replace /> },
-  { path: '/pending',    element: <S><InstitutionPending /></S>    },
+  // The old waiting page: banks now use the portal before go-live (portal-api db/086).
+  { path: '/pending',    element: <Navigate to="/dashboard" replace /> },
   { path: '/onboarding', element: <S><InstitutionOnboarding /></S> },
   { path: '/sign/:token', element: <S><SignCeremony /></S> },
 

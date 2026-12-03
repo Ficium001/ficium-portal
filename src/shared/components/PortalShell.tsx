@@ -24,6 +24,7 @@
  * @owner Ficium Engineering
  */
 
+import NotLiveBanner from './NotLiveBanner'
 import { API_URL } from '@/shared/lib/portalApi'
 import {
   useEffect, useRef, useState, useCallback,
@@ -574,6 +575,7 @@ export default function PortalShell() {
   return (
     <div className='flex flex-col h-screen bg-paper text-ink font-body overflow-hidden'>
       {idleWarning && <IdleWarningBanner onDismiss={resetIdle} onSignOut={handleSignOut} />}
+      {myGroup?.user_type === 'institution' && <NotLiveBanner />}
 
       <TopBar
         onMenuToggle={() => setDrawerOpen(v => !v)}

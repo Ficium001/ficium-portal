@@ -16,6 +16,7 @@
  * @owner Ficium Engineering
  */
 
+import { useLive } from "@/institution/hooks/useLive";
 import { useMemo } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import {
@@ -63,7 +64,7 @@ function titleCase(s: string) {
 function InstitutionHero() {
   const navigate = useNavigate()
   const { data: institution }      = useMyInstitution()
-  const { data: marketplace = [] } = useMarketplace()
+  const { data: marketplace = [] } = useMarketplace(undefined, { enabled: useLive().live === true })
   const { data: bids = [] }        = useMyBids()
   const { data: pending = [] }     = usePendingActions()
 
@@ -122,7 +123,7 @@ function InstitutionHero() {
 }
 
 function NewRequests() {
-  const { data: marketplace = [], isLoading } = useMarketplace()
+  const { data: marketplace = [], isLoading } = useMarketplace(undefined, { enabled: useLive().live === true })
   const open = marketplace
     .filter(r => r.status === 'open' || r.status === 'bidding')
     .slice(0, 3)
@@ -283,7 +284,7 @@ function BiddingPulse() {
 function Standing() {
   const { data: bids = [], isLoading }    = useMyBids()
   const { data: pending = [] }            = usePendingActions()
-  const { data: marketplace = [] }        = useMarketplace()
+  const { data: marketplace = [] }        = useMarketplace(undefined, { enabled: useLive().live === true })
 
   const accepted = bids.filter(b => b.status === 'accepted').length
   const winRate  = bids.length > 0 ? Math.round((accepted / bids.length) * 100) : 0
@@ -330,7 +331,7 @@ function BidsAndCallout() {
   const navigate = useNavigate()
   const { data: bids = [], isLoading }     = useMyBids()
   const { data: pending = [] }             = usePendingActions()
-  const { data: marketplace = [] }         = useMarketplace()
+  const { data: marketplace = [] }         = useMarketplace(undefined, { enabled: useLive().live === true })
 
   const recent = bids.slice(0, 5)
   const openCount = marketplace.filter(r => r.status === 'open' || r.status === 'bidding').length

@@ -27,6 +27,8 @@
  * @lastReviewed 2025-08
  */
 
+import { useLive } from "@/institution/hooks/useLive";
+import { NotLiveNotice } from "@/shared/components/NotLiveBanner";
 import { useState, useCallback } from "react";
 import { RefreshCw, SlidersHorizontal, BarChart2 } from "lucide-react";
 import {
@@ -299,7 +301,8 @@ function IntelStrip() {
 
 export default function InstitutionMarketplace() {
   const { data: institution }                       = useMyInstitution();
-  const { data: requests = [], isLoading, refetch } = useMarketplace();
+  const { live }                                    = useLive();
+  const { data: requests = [], isLoading, refetch } = useMarketplace(undefined, { enabled: live === true });
   const { data: products  = [] }                    = useProducts();
   const submitBid                                   = useSubmitBid();
   const rejectRequest                                = useRejectRequest();
@@ -357,6 +360,8 @@ export default function InstitutionMarketplace() {
       /* error surfaced via rejectRequest.error in the drawer */
     }
   }, [detailRequest, rejectRequest]);
+
+  if (live === false) return <NotLiveNotice />;
 
   return (
     <main className="p-6 lg:p-8 max-w-[1440px] mx-auto">
