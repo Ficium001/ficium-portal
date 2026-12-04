@@ -69,7 +69,9 @@ function ProfileTab({ institution }: { institution: Institution }) {
     ["Type",              institution.institution_type.replace(/_/g, " ")],
     ["Deployment model",  institution.deployment_model],
     ["Country",           institution.country],
-    ["Regulator",         institution.regulator ?? "—"],
+    ["Regulator",         institution.regulator
+                            ? (institution.regulator_name ? `${institution.regulator_name} (${institution.regulator})` : institution.regulator)
+                            : "—"],
     ["Reg number",        institution.reg_number ?? "—"],
     ["Contact email",     institution.primary_contact_email ?? "—"],
     ["Contact phone",     institution.primary_contact_phone ?? "—"],

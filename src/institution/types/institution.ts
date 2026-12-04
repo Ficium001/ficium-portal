@@ -47,7 +47,8 @@ export interface Institution {
   institution_type: InstitutionType
   reg_number?: string
   country: string
-  regulator?: string
+  regulator?: string        // catalog.regulator code (portal-api db/097)
+  regulator_name?: string | null
   website?: string
   deployment_model: DeploymentModel
   modules: string[]
