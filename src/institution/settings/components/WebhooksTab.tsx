@@ -13,9 +13,9 @@ import {
 } from "lucide-react";
 import {
   useWebhooks, useCreateWebhook, useUpdateWebhook, useDeleteWebhook,
-  useTestWebhook, useWebhookDeliveries, useResetWebhookFailures,
+  useTestWebhook, useWebhookDeliveries, useResetWebhookFailures, useWebhookEvents,
 } from "@/institution/hooks/useInstitution";
-import type { InstitutionWebhook, WebhookDelivery } from "@/institution/types/institution";
+import type { InstitutionWebhook, WebhookDelivery, WebhookEventInfo } from "@/institution/types/institution";
 import { formatDistanceToNow } from "@/institution/lib/utils";
 import {
   InlineAlert, EmptyState, Modal,
@@ -23,14 +23,21 @@ import {
 } from "@/institution/components/primitives";
 
 // ─── Event types ──────────────────────────────────────────────────────────────
+// The catalog comes from portal-api (GET /webhooks/events). New webhooks start with the
+// marketplace and deal events; approvals and e-signature are opt-in, so an integration
+// is never sent event types it was not built for.
 
-const ALL_EVENTS = [
-  { key: "request.new",           label: "New request",           desc: "Borrower posts a new financing request matching your products" },
-  { key: "bid.accepted",          label: "Bid accepted",          desc: "Borrower accepted your bid" },
-  { key: "bid.rejected",          label: "Bid rejected",          desc: "Bid expired or request closed without acceptance" },
-  { key: "pipeline.stage_changed",label: "Pipeline stage changed",desc: "Loan pipeline stage advanced or completed" },
-  { key: "identity.revealed",     label: "Identity revealed",     desc: "Borrower Phase 2 identity available after bid acceptance" },
-];
+const DEFAULT_GROUPS = new Set(["Marketplace", "Deals"]);
+
+export function defaultEvents(catalog: WebhookEventInfo[]): string[] {
+  return catalog.filter(e => DEFAULT_GROUPS.has(e.group)).map(e => e.key);
+}
+
+export function byGroup(catalog: WebhookEventInfo[]): [string, WebhookEventInfo[]][] {
+  const groups = new Map<string, WebhookEventInfo[]>();
+  for (const e of catalog) groups.set(e.group, [...(groups.get(e.group) ?? []), e]);
+  return [...groups.entries()];
+}
 
 // ─── Delivery log ─────────────────────────────────────────────────────────────
 
@@ -236,14 +243,22 @@ function CreateWebhookModal({
 }) {
   const [label,      setLabel]      = useState("");
   const [url,        setUrl]        = useState("");
-  const [events,     setEvents]     = useState<string[]>(ALL_EVENTS.map(e => e.key));
+  const catalog = useWebhookEvents();
+  const all = catalog.data ?? [];
+  // null = untouched: show the default selection once the catalog has loaded.
+  const [picked,     setPicked]     = useState<string[] | null>(null);
+  const events = picked ?? defaultEvents(all);
   const [retryMax,   setRetryMax]   = useState("3");
   const [timeoutMs,  setTimeoutMs]  = useState("30000");
   const [error,      setError]      = useState<string | null>(null);
   const create = useCreateWebhook();
 
   const toggle = (key: string) =>
-    setEvents(prev => prev.includes(key) ? prev.filter(e => e !== key) : [...prev, key]);
+    setPicked(events.includes(key) ? events.filter(e => e !== key) : [...events, key]);
+  const toggleGroup = (keys: string[]) => {
+    const allOn = keys.every(k => events.includes(k));
+    setPicked(allOn ? events.filter(e => !keys.includes(e)) : [...new Set([...events, ...keys])]);
+  };
 
   const valid = label.trim() && url.startsWith("https://") && events.length > 0;
 
@@ -257,7 +272,7 @@ function CreateWebhookModal({
       });
       onCreated(wh.signing_secret ?? "");
       onClose();
-      setLabel(""); setUrl(""); setEvents(ALL_EVENTS.map(e => e.key));
+      setLabel(""); setUrl(""); setPicked(null);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Failed to create webhook.");
     }
@@ -281,26 +296,47 @@ function CreateWebhookModal({
 
         <div>
           <div className="text-[12px] font-semibold text-ink mb-2">Events to subscribe</div>
-          <div className="space-y-1.5">
-            {ALL_EVENTS.map(evt => {
-              const selected = events.includes(evt.key);
+          {catalog.isLoading && <div className="text-[12px] text-muted">Loading events…</div>}
+          {catalog.isError && <InlineAlert variant="error">Couldn't load the event list. Try again.</InlineAlert>}
+          <div className="space-y-4">
+            {byGroup(all).map(([group, list]) => {
+              const keys = list.map(e => e.key);
+              const allOn = keys.every(k => events.includes(k));
               return (
-                <button key={evt.key} type="button" onClick={() => toggle(evt.key)}
-                  aria-pressed={selected}
-                  className={`w-full flex items-center gap-3 text-left px-3.5 py-2.5 rounded-xl border transition-all ${
-                    selected ? "border-ficium/30 bg-ficium/4" : "border-ink/10 hover:border-ficium/20"
-                  }`}
-                >
-                  <div className={`w-4 h-4 rounded border-2 shrink-0 flex items-center justify-center ${
-                    selected ? "border-ficium bg-ficium" : "border-ink/20"
-                  }`}>
-                    {selected && <Check className="w-3 h-3 text-white" />}
+                <div key={group}>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-muted">{group}</div>
+                    <button type="button" onClick={() => toggleGroup(keys)}
+                      className="text-[11px] font-semibold text-ficium hover:underline">
+                      {allOn ? "None" : "All"}
+                    </button>
                   </div>
-                  <div>
-                    <code className="text-[11px] font-mono font-semibold text-ficium">{evt.key}</code>
-                    <div className="text-[11px] text-muted">{evt.desc}</div>
+                  <div className="space-y-1.5">
+                    {list.map(evt => {
+                      const selected = events.includes(evt.key);
+                      return (
+                        <button key={evt.key} type="button" onClick={() => toggle(evt.key)}
+                          aria-pressed={selected}
+                          className={`w-full flex items-center gap-3 text-left px-3.5 py-2.5 rounded-xl border transition-all ${
+                            selected ? "border-ficium/30 bg-ficium/4" : "border-ink/10 hover:border-ficium/20"
+                          }`}
+                        >
+                          <div className={`w-4 h-4 rounded border-2 shrink-0 flex items-center justify-center ${
+                            selected ? "border-ficium bg-ficium" : "border-ink/20"
+                          }`}>
+                            {selected && <Check className="w-3 h-3 text-white" />}
+                          </div>
+                          <div>
+                            <div className="text-[12px] font-semibold text-ink">
+                              {evt.label} <code className="text-[10px] font-mono font-normal text-ficium">{evt.key}</code>
+                            </div>
+                            <div className="text-[11px] text-muted">{evt.description}</div>
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>

@@ -18,7 +18,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { portalApi } from '@/shared/lib/portalApi'
 import type {
   Institution, InstitutionUser, InstitutionMember, InstitutionBid,
-  MarketplaceRequest, PendingAction, InstitutionWebhook,
+  MarketplaceRequest, PendingAction, InstitutionWebhook, WebhookEventInfo,
   Product, AuditEvent, BidPayload,
   BenefitCategory, Benefit, DocType, InstitutionDoc, ComplianceGate,
   ApiKey, WebhookDeliveryPage,
@@ -33,6 +33,7 @@ const QK = {
   myBids:           ['my-bids'] as const,
   pendingActions:   ['pending-actions'] as const,
   webhooks:         ['webhooks'] as const,
+  webhookEvents:    ['webhook-events'] as const,
   products:         ['products'] as const,
   audit:            ['audit'] as const,
   benefitCats:      ['benefit-categories'] as const,
@@ -234,6 +235,16 @@ export function useWebhooks() {
   return useQuery<InstitutionWebhook[]>({
     queryKey: QK.webhooks,
     queryFn: () => portalApi.get<InstitutionWebhook[]>('/webhooks'),
+  })
+}
+
+// ─── useWebhookEvents ─── portal-api /webhooks/events ────────
+// The catalog lives on the server (one list for validation, docs and this screen).
+export function useWebhookEvents() {
+  return useQuery<WebhookEventInfo[]>({
+    queryKey: QK.webhookEvents,
+    queryFn: () => portalApi.get<WebhookEventInfo[]>('/webhooks/events'),
+    staleTime: 60 * 60 * 1000,
   })
 }
 
