@@ -250,6 +250,14 @@ export interface ApprovalQueuePage {
 /** `needs_me` = pending items the caller did not initiate (the ones they can decide). */
 export type ApprovalQueueCounts = Record<ApprovalQueueState, number> & { needs_me: number }
 
+/** One subscribable event, from portal-api GET /webhooks/events (app/core/webhook_events.py). */
+export interface WebhookEventInfo {
+  key: string
+  group: string
+  label: string
+  description: string
+}
+
 export interface InstitutionWebhook {
   id: string
   institution_id: string
