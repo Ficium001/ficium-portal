@@ -57,6 +57,9 @@ jobs:
       - name: Typecheck (node)
         run: npx tsc --noEmit -p tsconfig.node.json
 
+      - name: Typecheck (worker)
+        run: npx tsc --noEmit -p tsconfig.worker.json
+
       - name: Test
         run: npm test
 

@@ -1,13 +1,46 @@
 // =============================================================
-// ficium-portal — ficium-auth API client
-// Replaces Supabase Auth for authentication.
-// ficium-auth issues RS256 JWTs that Supabase RLS trusts via
-// the registered public key.
+// ficium-portal — sign-in client
+//
+// Two modes, chosen per environment by config.authMode:
+//   ficium-auth (default): username/password to ficium-auth, which keeps
+//     the refresh token in its own httpOnly cookie.
+//   keycloak: the browser is sent to Keycloak through this site's Worker
+//     (/auth/*, ADR 0008 step 2e). The Worker keeps the refresh token in an
+//     httpOnly cookie; the page only holds the 5-minute access token.
+//     Keycloak tokens prove identity only, so bank, role and name come from
+//     portal-api GET /session and are cached for this tab.
+// Either way the access token sits in sessionStorage, never localStorage.
 // =============================================================
 import { config } from './config'
 
 export const AUTH_URL = config.authUrl
   ?? 'https://ficium-auth-production.up.railway.app'
+
+export const authMode = config.authMode ?? 'ficium-auth'
+const KEYCLOAK = authMode === 'keycloak'
+const API_URL = config.apiUrl ?? 'https://ficium-portal-api-production.up.railway.app'
+const CTX_KEY = 'ficium_ctx'
+
+/** Keycloak mode: hand the browser to the Worker, which sends it to Keycloak
+ *  and brings it back to `returnTo` (a path on this site). */
+export function startSignIn(returnTo = '/dashboard'): void {
+  window.location.assign(`/auth/login?return=${encodeURIComponent(returnTo)}`)
+}
+
+function clearLocal(): void {
+  sessionStorage.removeItem('ficium_at')
+  sessionStorage.removeItem('ficium_at_exp')
+  sessionStorage.removeItem(CTX_KEY)
+}
+
+/** Keycloak mode: the caller's bank, role and name as portal-api resolved them. */
+async function loadSession(token: string): Promise<void> {
+  try {
+    const res = await fetch(`${API_URL}/session`, { headers: { Authorization: `Bearer ${token}` } })
+    if (res.ok) sessionStorage.setItem(CTX_KEY, JSON.stringify(await res.json()))
+    else sessionStorage.removeItem(CTX_KEY)
+  } catch { /* keep the previous context; the next refresh retries */ }
+}
 
 export interface AuthTokens {
   access_token:  string
@@ -50,6 +83,15 @@ export async function signIn(
 
 // ── Logout ────────────────────────────────────────────────────
 export async function signOut(): Promise<void> {
+  if (KEYCLOAK) {
+    try {
+      await fetch('/auth/logout', {
+        method: 'POST', credentials: 'same-origin', headers: { 'X-Ficium-Auth': '1' },
+      })
+    } catch { /* best effort */ }
+    clearLocal()
+    return
+  }
   try {
     await fetch(`${AUTH_URL}/auth/logout`, {
       method:      'POST',
@@ -77,7 +119,30 @@ export function __resetRefreshCircuitForTests(): void {
   _refreshFailedAt = null
 }
 
+async function doKeycloakRefresh(): Promise<string | null> {
+  try {
+    const res = await fetch('/auth/refresh', {
+      method: 'POST', credentials: 'same-origin', headers: { 'X-Ficium-Auth': '1' },
+    })
+    if (!res.ok) {
+      _refreshFailedAt = Date.now()
+      clearLocal()
+      return null
+    }
+    const data = await res.json()
+    sessionStorage.setItem('ficium_at', data.access_token)
+    sessionStorage.setItem('ficium_at_exp', String(Date.now() + data.expires_in * 1000))
+    await loadSession(data.access_token)
+    _refreshFailedAt = null
+    return data.access_token
+  } catch {
+    _refreshFailedAt = Date.now()
+    return null
+  }
+}
+
 async function doRefresh(): Promise<string | null> {
+  if (KEYCLOAK) return doKeycloakRefresh()
   try {
     const res = await fetch(`${AUTH_URL}/auth/refresh`, {
       method:      'POST',
@@ -128,7 +193,9 @@ export function getAccessToken(): string | null {
 export async function getValidAccessToken(): Promise<string | null> {
   const token = sessionStorage.getItem('ficium_at')
   const exp   = Number(sessionStorage.getItem('ficium_at_exp') ?? 0)
-  if (!token) return null
+  // Keycloak mode: no token in this tab yet (new tab, reload, just back from
+  // sign-in) — the Worker's cookie may still hold a session.
+  if (!token) return KEYCLOAK ? refreshToken() : null
   // Refresh if less than 60s remaining
   if (Date.now() > exp - 60_000) return refreshToken()
   return token
@@ -139,14 +206,19 @@ export function hasSession(): boolean {
   return !!sessionStorage.getItem('ficium_at')
 }
 
-// ── Get current user from JWT payload (no network call) ───────
+// ── Get current user (no network call) ────────────────────────
+// ficium-auth: the token's claims. Keycloak: the token's claims with the
+// cached /session context on top (bank, role, name are not in the token).
 export function getTokenPayload(): Record<string, unknown> | null {
   const token = sessionStorage.getItem('ficium_at')
   if (!token) return null
   try {
     const [, payload] = token.split('.')
     if (!payload) return null
-    return JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')))
+    const claims = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')))
+    if (!KEYCLOAK) return claims
+    const ctx = JSON.parse(sessionStorage.getItem(CTX_KEY) ?? 'null')
+    return ctx ? { ...claims, ...ctx } : claims
   } catch { return null }
 }
 

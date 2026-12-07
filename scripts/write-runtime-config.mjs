@@ -16,7 +16,15 @@ import { join } from "node:path";
 const KEYS = {
   apiUrl: { env: "VITE_PORTAL_API_URL", kind: "url", required: true },
   authUrl: { env: "VITE_AUTH_URL", kind: "url", required: true },
+  // Which service signs bank users in: ficium-auth (default) or Keycloak
+  // through this site's Worker (/auth/*, ADR 0008 step 2e).
+  authMode: { env: "VITE_AUTH_MODE", kind: "enum", values: ["ficium-auth", "keycloak"], required: false },
 };
+
+function checkEnum(name, value, values) {
+  if (!values.includes(value)) fail(`${name} must be one of ${values.join(", ")}`);
+  return value;
+}
 
 function fail(msg) {
   console.error(`write-runtime-config: ${msg}`);
@@ -56,7 +64,10 @@ for (const [key, spec] of Object.entries(KEYS)) {
     if (spec.required) fail(`${spec.env} is not set`);
     continue;
   }
-  out[key] = spec.kind === "url" ? checkUrl(spec.env, value) : checkPublishableKey(spec.env, value);
+  out[key] =
+    spec.kind === "url" ? checkUrl(spec.env, value)
+    : spec.kind === "enum" ? checkEnum(spec.env, value, spec.values)
+    : checkPublishableKey(spec.env, value);
 }
 
 const body =
