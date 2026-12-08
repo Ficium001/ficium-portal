@@ -20,7 +20,10 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Eye, EyeOff, Shield, ArrowRight, Building2, Zap } from 'lucide-react'
-import { ficiumAuthFetch, signIn as ficiumSignIn, getTokenPayload, hasSession, signOut as ficiumSignOut } from '@/shared/lib/ficiumAuth'
+import {
+  authMode, ficiumAuthFetch, getTokenPayload, getValidAccessToken, hasSession,
+  signIn as ficiumSignIn, signOut as ficiumSignOut, startSignIn,
+} from '@/shared/lib/ficiumAuth'
 import FiciumLogo from '@/shared/ui/FiciumLogo'
 import { GradText } from '@/shared/ui/dashboard/Hero'
 import type { ApiError } from '@/institution/types/institution'
@@ -136,6 +139,15 @@ function LeftPanel() {
 // Page
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Errors the Worker reports on /login?error=… after a Keycloak sign-in.
+const SIGNIN_ERRORS: Record<string, string> = {
+  signin_cancelled:   'Sign-in was cancelled.',
+  signin_expired:     'Your sign-in took too long or was interrupted. Please try again.',
+  signin_failed:      'Sign-in could not be completed. Please try again.',
+  signin_unavailable: 'The sign-in service is unavailable. Please try again shortly.',
+}
+const NOT_PROVISIONED = 'Your account has not been provisioned for portal access. Contact your administrator.'
+
 export default function UnifiedLogin() {
   const navigate  = useNavigate()
   const location  = useLocation()
@@ -145,7 +157,9 @@ export default function UnifiedLogin() {
   const [password,     setPassword]    = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading,      setLoading]     = useState(false)
-  const [error,        setError]       = useState<string | null>(null)
+  const [error,        setError]       = useState<string | null>(
+    () => SIGNIN_ERRORS[new URLSearchParams(window.location.search).get('error') ?? ''] ?? null,
+  )
   const [forceChange,  setForceChange] = useState(false)
   const [newPassword,  setNewPassword] = useState('')
   const [newPwError,   setNewPwError]  = useState<string | null>(null)
@@ -159,10 +173,28 @@ export default function UnifiedLogin() {
       : 'border-ink/12 focus:border-ficium focus:ring-2 focus:ring-ficium/20',
   ].join(' ')
 
-  // If already signed in (valid ficium-auth token), detect and redirect.
+  // If already signed in, detect and redirect.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     if (params.get('signedout') === '1') return
+
+    if (authMode === 'keycloak') {
+      // The Worker's cookie may hold a session even with nothing in this tab.
+      let cancelled = false
+      getValidAccessToken().then(async token => {
+        if (!token || cancelled) return
+        const userType = await detectUserType()
+        if (cancelled) return
+        if (userType === 'admin' || userType === 'institution') {
+          navigate(from ?? '/dashboard', { replace: true })
+        } else {
+          await ficiumSignOut()
+          if (!cancelled) setError(NOT_PROVISIONED)
+        }
+      })
+      return () => { cancelled = true }
+    }
+
     if (!hasSession()) return
 
     let cancelled = false
@@ -205,7 +237,7 @@ export default function UnifiedLogin() {
       navigate(from ?? '/dashboard', { replace: true })
     } else {
       await ficiumSignOut()
-      setError('Your account has not been provisioned for portal access. Contact your administrator.')
+      setError(NOT_PROVISIONED)
       setLoading(false)
     }
   }
@@ -288,68 +320,94 @@ export default function UnifiedLogin() {
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className='space-y-4' noValidate>
-            <div>
-              <label htmlFor='username' className='block text-[13px] font-semibold text-ink mb-1.5'>
-                Username
-              </label>
-              <input
-                id='username'
-                type='text'
-                value={username}
-                onChange={e => setUsername(e.target.value)}
-                placeholder='jane_smith'
-                autoComplete='username'
-                required
-                className={inputCls()}
-              />
-            </div>
-
-            <div>
-              <label htmlFor='password' className='block text-[13px] font-semibold text-ink mb-1.5'>
-                Password
-              </label>
-              <div className='relative'>
-                <input
-                  id='password'
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  placeholder='••••••••••'
-                  autoComplete='current-password'
-                  required
-                  className={`${inputCls()} pr-11`}
-                />
-                <button
-                  type='button'
-                  onClick={() => setShowPassword(v => !v)}
-                  className='absolute right-3.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink transition-colors'
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showPassword ? <EyeOff className='w-4 h-4' /> : <Eye className='w-4 h-4' />}
-                </button>
-              </div>
-            </div>
-
-            {error && (
-              <p role='alert' className='text-[13px] text-red-600 bg-red-50 border border-red-200 rounded-xl px-4 py-3'>
-                {error}
-              </p>
-            )}
-
-            <button
-              type='submit'
-              disabled={loading || !username || !password}
-              className='w-full disabled:opacity-50 text-white font-bold py-3.5 rounded-[14px] text-[15px] transition-all duration-300 ease-swift hover:-translate-y-0.5 hover:shadow-ficium active:scale-[.98] flex items-center justify-center gap-2'
-              style={{ background: 'linear-gradient(92deg,#1E6CF5,#7C3AED 90%)' }}
-            >
-              {loading ? (
-                <><span className='w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin' /> Signing in…</>
-              ) : (
-                <>Sign in <ArrowRight className='w-4 h-4' /></>
+          {authMode === 'keycloak' ? (
+            <div className='space-y-4'>
+              {error && (
+                <p role='alert' className='text-[13px] text-red-600 bg-red-50 border border-red-200 rounded-xl px-4 py-3'>
+                  {error}
+                </p>
               )}
-            </button>
-          </form>
+              <button
+                type='button'
+                onClick={() => { setLoading(true); startSignIn(from ?? '/dashboard') }}
+                disabled={loading}
+                className='w-full disabled:opacity-50 text-white font-bold py-3.5 rounded-[14px] text-[15px] transition-all duration-300 ease-swift hover:-translate-y-0.5 hover:shadow-ficium active:scale-[.98] flex items-center justify-center gap-2'
+                style={{ background: 'linear-gradient(92deg,#1E6CF5,#7C3AED 90%)' }}
+              >
+                {loading ? (
+                  <><span className='w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin' /> Redirecting…</>
+                ) : (
+                  <>Sign in <ArrowRight className='w-4 h-4' /></>
+                )}
+              </button>
+              <p className='text-[12px] text-muted text-center'>
+                You will sign in with your password and authenticator code.
+              </p>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className='space-y-4' noValidate>
+              <div>
+                <label htmlFor='username' className='block text-[13px] font-semibold text-ink mb-1.5'>
+                  Username
+                </label>
+                <input
+                  id='username'
+                  type='text'
+                  value={username}
+                  onChange={e => setUsername(e.target.value)}
+                  placeholder='jane_smith'
+                  autoComplete='username'
+                  required
+                  className={inputCls()}
+                />
+              </div>
+
+              <div>
+                <label htmlFor='password' className='block text-[13px] font-semibold text-ink mb-1.5'>
+                  Password
+                </label>
+                <div className='relative'>
+                  <input
+                    id='password'
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    placeholder='••••••••••'
+                    autoComplete='current-password'
+                    required
+                    className={`${inputCls()} pr-11`}
+                  />
+                  <button
+                    type='button'
+                    onClick={() => setShowPassword(v => !v)}
+                    className='absolute right-3.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink transition-colors'
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className='w-4 h-4' /> : <Eye className='w-4 h-4' />}
+                  </button>
+                </div>
+              </div>
+
+              {error && (
+                <p role='alert' className='text-[13px] text-red-600 bg-red-50 border border-red-200 rounded-xl px-4 py-3'>
+                  {error}
+                </p>
+              )}
+
+              <button
+                type='submit'
+                disabled={loading || !username || !password}
+                className='w-full disabled:opacity-50 text-white font-bold py-3.5 rounded-[14px] text-[15px] transition-all duration-300 ease-swift hover:-translate-y-0.5 hover:shadow-ficium active:scale-[.98] flex items-center justify-center gap-2'
+                style={{ background: 'linear-gradient(92deg,#1E6CF5,#7C3AED 90%)' }}
+              >
+                {loading ? (
+                  <><span className='w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin' /> Signing in…</>
+                ) : (
+                  <>Sign in <ArrowRight className='w-4 h-4' /></>
+                )}
+              </button>
+            </form>
+          )}
 
           <div className='mt-6 pt-5 border-t border-ink/8 space-y-3'>
             <p className='text-[13px] text-muted text-center'>

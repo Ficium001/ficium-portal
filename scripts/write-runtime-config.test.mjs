@@ -37,4 +37,11 @@ describe("write-runtime-config", () => {
     expect(run({ ...ok, VITE_AUTH_URL: "http://auth.ficium.net" }).ok).toBe(false);
     expect(run({ ...ok, VITE_PORTAL_API_URL: "" }).ok).toBe(false);
   });
+
+  it("auth mode: ficium-auth or keycloak only, absent by default", () => {
+    expect(run(ok).out).not.toContain("authMode");
+    expect(run({ ...ok, VITE_AUTH_MODE: "keycloak" }).out).toContain('"authMode": "keycloak"');
+    expect(run({ ...ok, VITE_AUTH_MODE: "ficium-auth" }).out).toContain('"authMode": "ficium-auth"');
+    expect(run({ ...ok, VITE_AUTH_MODE: "supabase" }).ok).toBe(false);
+  });
 });

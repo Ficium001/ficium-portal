@@ -1,25 +1,41 @@
-// Bank portal frontend on Cloudflare Workers (static assets only, no code).
-// Deploy: npm run deploy:uat | deploy:prd. The portal calls ficium-auth and
-// its bank's cell API cross-origin, so it can use a custom domain: wrangler
-// creates the DNS record and certificate.
+// Bank portal on Cloudflare Workers. The site is static assets; the only code
+// is worker/index.ts, which runs for /auth/* alone (sign-in through Keycloak,
+// ADR 0008 step 2e). Every other path is served from ./dist as before.
+// Deploy: npm run deploy:uat | deploy:prd. Custom domains: wrangler creates the
+// DNS record and certificate.
+//
+// Settings: KC_ISSUER and KC_CLIENT_ID are public (below). KC_CLIENT_SECRET and
+// SESSION_KEY are Worker secrets synced from Doppler (ficium-portal/<env>); never
+// put them here. Until both secrets exist, /auth/* answers 404 and nothing changes.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "ficium-portal",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/auth/*"]
   },
   "workers_dev": false,
   "preview_urls": false,
   "env": {
     "uat": {
       "name": "ficium-portal-uat",
-      "routes": [{ "pattern": "portal-uat.ficium.net", "custom_domain": true }]
+      "routes": [{ "pattern": "portal-uat.ficium.net", "custom_domain": true }],
+      "vars": {
+        "KC_ISSUER": "https://identity-uat.ficium.net/realms/ficium",
+        "KC_CLIENT_ID": "ficium-portal"
+      }
     },
     "prd": {
       "name": "ficium-portal-prd",
-      "routes": [{ "pattern": "portal.ficium.net", "custom_domain": true }]
+      "routes": [{ "pattern": "portal.ficium.net", "custom_domain": true }],
+      "vars": {
+        "KC_ISSUER": "https://identity.ficium.net/realms/ficium",
+        "KC_CLIENT_ID": "ficium-portal"
+      }
     }
   }
 }
