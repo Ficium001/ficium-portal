@@ -13,12 +13,14 @@
 // =============================================================
 import { config } from './config'
 
-export const AUTH_URL = config.authUrl
-  ?? 'https://ficium-auth-production.up.railway.app'
+// No fallback to a service's own address: every deployment sets these in
+// /config.js or VITE_ values. A missing value points at .invalid (never
+// resolves), so a misconfigured site fails closed instead of bypassing Cloudflare.
+export const AUTH_URL = config.authUrl ?? 'https://auth-url-not-configured.invalid'
 
 export const authMode = config.authMode ?? 'ficium-auth'
 const KEYCLOAK = authMode === 'keycloak'
-const API_URL = config.apiUrl ?? 'https://ficium-portal-api-production.up.railway.app'
+const API_URL = config.apiUrl ?? 'https://api-url-not-configured.invalid'
 const CTX_KEY = 'ficium_ctx'
 
 /** Keycloak mode: hand the browser to the Worker, which sends it to Keycloak
