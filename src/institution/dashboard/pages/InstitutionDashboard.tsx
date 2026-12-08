@@ -85,16 +85,24 @@ function InstitutionHero() {
   const me = getTokenPayload()
   const myName = typeof me?.display_name === 'string' ? me.display_name.trim() : ''
   const name = myName.split(/[\s.]+/)[0] || institution?.name || 'there'
+  // Same source as the "not live yet" banner, so the two can never disagree.
+  const { live } = useLive()
+  const notLive = live === false
   const dateLabel = new Date()
     .toLocaleDateString('en-MU', { weekday: 'short', day: 'numeric', month: 'short' })
     .toUpperCase()
 
   return (
     <Hero
-      eyebrow={`MARKETPLACE LIVE · ${dateLabel}`}
-      live
+      eyebrow={live ? `MARKETPLACE LIVE · ${dateLabel}` : notLive ? `SETTING UP · ${dateLabel}` : dateLabel}
+      live={live === true}
       headline={
-        open.length > 0 ? (
+        notLive ? (
+          <>
+            {greeting()}, {name}.<br />
+            Your bank is <GradText>almost ready.</GradText>
+          </>
+        ) : open.length > 0 ? (
           <>
             {greeting()}, {name}.<br />
             <GradText>{open.length} request{open.length > 1 ? 's' : ''}</GradText> {open.length > 1 ? 'are' : 'is'} open for bids.
@@ -107,17 +115,26 @@ function InstitutionHero() {
         )
       }
       subline={
-        pending.length > 0
+        notLive
+          ? 'Set up your users, products and approval rules now. The marketplace opens once Ficium approves your bank.'
+          : pending.length > 0
           ? `${pending.length} bid${pending.length > 1 ? 's' : ''} in your approval queue need a checker before they reach clients.`
           : open.length > 0
           ? 'Fresh financing requests are matched to your products. First credible offers win attention.'
           : 'New client requests will appear here the moment they\'re posted.'
       }
       actions={
-        <>
-          <HeroButton onClick={() => navigate('/marketplace')}>Browse requests</HeroButton>
-          <HeroButton variant='ghost' onClick={() => navigate('/bids')}>My bids</HeroButton>
-        </>
+        notLive ? (
+          <>
+            <HeroButton onClick={() => navigate('/onboarding')}>Upload compliance documents</HeroButton>
+            <HeroButton variant='ghost' onClick={() => navigate('/team/users')}>Set up users</HeroButton>
+          </>
+        ) : (
+          <>
+            <HeroButton onClick={() => navigate('/marketplace')}>Browse requests</HeroButton>
+            <HeroButton variant='ghost' onClick={() => navigate('/bids')}>My bids</HeroButton>
+          </>
+        )
       }
       stats={stats}
     />

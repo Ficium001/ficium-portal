@@ -7,7 +7,7 @@
 import { useMemo, useState } from "react";
 import {
   Plus, Users, Clock, Shield, Search, X, Edit2,
-  UserX, UserCheck, KeyRound, ChevronRight,
+  UserX, UserCheck, KeyRound, ChevronRight, Mail,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { portalApi } from "@/shared/lib/portalApi";
@@ -24,6 +24,18 @@ import { poll60s } from '@/shared/lib/polling'
 import { PageFrame } from "@/shared/components/PageFrame"
 
 // ─── Data hooks ───────────────────────────────────────────────
+
+/** Sign-in state, read live from Keycloak by portal-api (absent in ficium-auth mode). */
+export type LoginInfo = {
+  available: boolean; exists?: boolean; enabled?: boolean;
+  password_set?: boolean; authenticator_set?: boolean; invite_pending?: boolean;
+};
+
+export function loginText(l: LoginInfo): string {
+  if (!l.available) return "Sign-in details unavailable right now";
+  if (!l.password_set) return "Invitation pending: no password set yet";
+  return l.authenticator_set ? "Password and authenticator set" : "Password set; authenticator not set up yet";
+}
 
 function useInstitutionGroups() {
   return useQuery<InstitutionGroup[]>({
@@ -271,6 +283,21 @@ function UserDrawer({
     onError: (e: ApiError) => setError(e?.detail ?? e?.message ?? "Failed"),
   });
 
+  const { data: detail } = useQuery<{ login?: LoginInfo }>({
+    queryKey: ["member-detail", member.id],
+    queryFn: () => portalApi.get(`/members/${member.id}`),
+  });
+  const login = detail?.login;
+  const canResend = isActive && login?.available === true && login.password_set === false;
+
+  const resendMut = useMutation({
+    // Not four-eyes: the person was already approved, and the link goes only to
+    // their approved email. portal-api limits it to once per 10 minutes.
+    mutationFn: () => portalApi.post<{ message: string }>(`/members/${member.id}/resend-invite`, {}),
+    onSuccess: (r) => setFlash(r.message),
+    onError: (e: ApiError) => setError(e?.detail ?? e?.message ?? "The invitation was not sent"),
+  });
+
   const resetPwMut = useMutation({
     // Four-eyes (platform-locked). On approval the user gets a reset email
     // (Keycloak) or the approver sees a temporary password once (ficium-auth).
@@ -311,6 +338,12 @@ function UserDrawer({
             <span className="text-[12px] font-semibold text-muted uppercase tracking-wider">Status</span>
             <StatusBadge active={isActive} />
           </div>
+          {login && (
+            <div className="flex items-center justify-between">
+              <span className="text-[12px] font-semibold text-muted uppercase tracking-wider">Sign-in</span>
+              <span className="text-[12px] text-ink">{loginText(login)}</span>
+            </div>
+          )}
 
           {/* Name */}
           <div>
@@ -446,6 +479,18 @@ function UserDrawer({
           {isAdmin && !member.is_primary_admin && (
             <div className="pt-2 border-t border-line space-y-2">
               <p className="text-[11px] font-bold text-muted uppercase tracking-wider mb-3">Admin actions</p>
+
+              {/* Re-send invitation (Keycloak, never activated) */}
+              {canResend && (
+                <button
+                  onClick={() => resendMut.mutate()}
+                  disabled={resendMut.isPending}
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl border border-line hover:border-ficium hover:text-ficium text-ink transition-all text-left group"
+                >
+                  <Mail className="w-4 h-4 text-muted group-hover:text-ficium transition-colors" />
+                  <span className="text-[13px] font-semibold">{resendMut.isPending ? "Sending…" : "Re-send invitation"}</span>
+                </button>
+              )}
 
               {/* Reset password */}
               <button
