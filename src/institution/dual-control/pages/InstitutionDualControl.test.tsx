@@ -130,3 +130,55 @@ describe('the approver sees the change before approving', () => {
     expect(host.textContent).not.toContain('member_role')   // no raw field names
   })
 })
+
+describe('after approving add-user / password reset', () => {
+  afterEach(() => api.post.mockReset())
+
+  async function approveWith(category: string, reply: unknown) {
+    api.post.mockImplementation(async (url: string) => {
+      if (url.endsWith('/approve')) return { ok: true }
+      if (reply instanceof Error) throw reply
+      return reply
+    })
+    await render({ pending: [action({ action_category: category })] })
+    act(() => { button('Approve')!.click() })
+    for (let i = 0; i < 10; i++) await flush()
+    for (let i = 0; i < 5; i++) {                 // a confirm step, if the card has one
+      const confirm = button('Confirm') ?? button('Approve')
+      if (!confirm || document.body.textContent?.includes('emailed') || document.body.textContent?.includes('follow-up')) break
+      act(() => { confirm.click() }); for (let j = 0; j < 10; j++) await flush()
+    }
+    return document.body.textContent ?? ''
+  }
+
+  it('Keycloak: says the user was emailed and shows no password', async () => {
+    const text = await approveWith('user.create', {
+      ok: true, created: true, user_id: 'u1', email: 'a@bank.mu', full_name: 'Asha',
+      email_sent: true, message: 'We emailed them a link to set their password and authenticator (valid 24 hours).',
+    })
+    expect(text).toContain('We emailed them a link')
+    expect(text).not.toContain('Temporary password')
+    expect(api.post).toHaveBeenCalledWith(expect.stringContaining('/provision-user'), {})
+  })
+
+  it('Keycloak: an email that did not go out is a warning, not a success', async () => {
+    const text = await approveWith('user.reset_password', {
+      ok: true, email: 'a@bank.mu', full_name: null, email_sent: false,
+      message: 'The reset was approved and they were signed out, but the email could not be sent. Ask for a new reset.',
+    })
+    expect(text).toContain('could not be sent')
+    expect(host.ownerDocument.querySelector('[role="alert"]')).toBeTruthy()
+  })
+
+  it('ficium-auth: still shows the temporary password once', async () => {
+    const text = await approveWith('user.create', {
+      ok: true, created: true, email: 'a@bank.mu', full_name: 'Asha', temp_password: 'Tmp-1234-xyz', username: 'asha',
+    })
+    expect(text).toContain('Tmp-1234-xyz')
+  })
+
+  it('a failed follow-up is shown, not swallowed', async () => {
+    const text = await approveWith('user.create', Object.assign(new Error('x'), { detail: 'identity service unavailable' }))
+    expect(text).toContain('identity service unavailable')
+  })
+})

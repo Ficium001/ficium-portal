@@ -16,7 +16,7 @@
 import { useState, useCallback } from "react";
 import {
   Clock, CheckCircle, XCircle, AlertTriangle,
-  ChevronDown, ChevronUp, FileText, ShieldCheck, GitMerge, Copy, Key,
+  ChevronDown, ChevronUp, FileText, ShieldCheck, GitMerge, Copy, Key, Mail,
 } from "lucide-react";
 import {
   useApprovalQueue, useApprovalQueueCounts, useApproveAction, useRejectAction,
@@ -305,54 +305,91 @@ function ActionCard({
   );
 }
 
-// ─── Temp password modal ──────────────────────────────────────────────────────
+// ─── Outcome of an approved add-user / password reset ─────────────────────────
+// The server decides which kind (IDENTITY_PROVIDER), so the screen follows the
+// response, not a front-end flag:
+//   email    Keycloak: the user sets their own password from an emailed link.
+//   password ficium-auth: a temporary password, shown once to the approver.
+//   error    the approval stands, but the follow-up call failed.
 
-function TempPasswordModal({
-  open, onClose, email, fullName, tempPassword, username,
-}: {
-  open: boolean; onClose: () => void;
-  email: string; fullName: string; tempPassword: string; username?: string;
-}) {
-  const [copied, setCopied] = useState(false);
-  const copy = () => {
-    navigator.clipboard.writeText(tempPassword);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
+export type Outcome =
+  | { kind: "email"; title: string; who: string; emailSent: boolean; message: string }
+  | { kind: "password"; title: string; who: string; email: string; tempPassword: string; username?: string }
+  | { kind: "error"; title: string; message: string }
+
+type ProvisionReply = {
+  created: boolean; email: string; full_name: string | null;
+  temp_password?: string; username?: string; email_sent?: boolean; message?: string;
+}
+
+/** Map a provision-user / release-password reply to what the approver sees. */
+export function outcomeFrom(r: ProvisionReply, title: string): Outcome {
+  const who = r.full_name || r.email
+  if (r.temp_password) {
+    return { kind: "password", title, who, email: r.email, tempPassword: r.temp_password, username: r.username }
+  }
+  return {
+    kind: "email", title, who, emailSent: r.email_sent === true,
+    message: r.message ?? (r.email_sent ? "We emailed them a link (valid 24 hours)." : "The email could not be sent."),
+  }
+}
+
+function OutcomeModal({ outcome, onClose }: { outcome: Outcome; onClose: () => void }) {
+  const [copied, setCopied] = useState(false)
   return (
-    <Modal open={open} onClose={onClose} title="User provisioned">
+    <Modal open onClose={onClose} title={outcome.title}>
       <div className="space-y-4">
-        <InlineAlert variant="success">
-          <strong>{fullName || email}</strong> has been created and can now log in to the portal.
-        </InlineAlert>
-        {username && (
-          <div className="bg-ink/3 border border-ink/10 rounded-xl px-4 py-3">
-            <p className="text-[11px] text-muted mb-0.5">Username (for login)</p>
-            <code className="text-[13px] font-mono font-bold text-ink">{username}</code>
-          </div>
+        {outcome.kind === "error" && <InlineAlert variant="error">{outcome.message}</InlineAlert>}
+
+        {outcome.kind === "email" && (
+          <>
+            <InlineAlert variant={outcome.emailSent ? "success" : "warning"}>
+              <strong>{outcome.who}</strong>: {outcome.message}
+            </InlineAlert>
+            {outcome.emailSent && (
+              <p className="flex items-start gap-2 text-[12px] text-muted">
+                <Mail className="w-4 h-4 text-ficium shrink-0 mt-0.5" aria-hidden />
+                Nobody sees their password, including you. If the email has not arrived,
+                ask them to check spam before requesting another.
+              </p>
+            )}
+          </>
         )}
-        <div>
-          <p className="text-[12px] text-muted mb-1">Temporary password — share this with the user</p>
-          <div className="flex items-center gap-2 bg-ink/3 border border-ink/10 rounded-xl px-4 py-3">
-            <Key className="w-4 h-4 text-ficium shrink-0" aria-hidden />
-            <code className="flex-1 text-[14px] font-mono font-bold text-ink tracking-wider">{tempPassword}</code>
-            <button onClick={copy} className="text-ficium hover:text-ficium-deep transition-colors" aria-label="Copy password">
-              <Copy className="w-4 h-4" />
-            </button>
-          </div>
-          {copied && <p className="text-[11px] text-good mt-1">Copied to clipboard</p>}
-        </div>
-        <InlineAlert variant="warning">
-          The user must change this password on first login. This password will not be shown again.
-        </InlineAlert>
-        <p className="text-[12px] text-muted">
-          Login URL: <strong>https://ficium-portal.vercel.app</strong><br />
-          Username: <strong>{username || email}</strong>
-        </p>
+
+        {outcome.kind === "password" && (
+          <>
+            <InlineAlert variant="success"><strong>{outcome.who}</strong> can now sign in to the portal.</InlineAlert>
+            {outcome.username && (
+              <div className="bg-ink/3 border border-ink/10 rounded-xl px-4 py-3">
+                <p className="text-[11px] text-muted mb-0.5">Username (for login)</p>
+                <code className="text-[13px] font-mono font-bold text-ink">{outcome.username}</code>
+              </div>
+            )}
+            <div>
+              <p className="text-[12px] text-muted mb-1">Temporary password: share it with the user</p>
+              <div className="flex items-center gap-2 bg-ink/3 border border-ink/10 rounded-xl px-4 py-3">
+                <Key className="w-4 h-4 text-ficium shrink-0" aria-hidden />
+                <code className="flex-1 text-[14px] font-mono font-bold text-ink tracking-wider">{outcome.tempPassword}</code>
+                <button
+                  onClick={() => { navigator.clipboard.writeText(outcome.tempPassword); setCopied(true); setTimeout(() => setCopied(false), 2000) }}
+                  className="text-ficium hover:text-ficium-deep transition-colors" aria-label="Copy password">
+                  <Copy className="w-4 h-4" />
+                </button>
+              </div>
+              {copied && <p className="text-[11px] text-good mt-1">Copied to clipboard</p>}
+            </div>
+            <InlineAlert variant="warning">
+              They must change it at first sign-in. It will not be shown again.
+            </InlineAlert>
+            <p className="text-[12px] text-muted">
+              Sign in at <strong>{window.location.origin}</strong> as <strong>{outcome.username || outcome.email}</strong>
+            </p>
+          </>
+        )}
         <Btn variant="primary" onClick={onClose}>Done</Btn>
       </div>
     </Modal>
-  );
+  )
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -375,9 +412,7 @@ export default function InstitutionDualControl() {
   const approveAction = useApproveAction();
   const rejectAction  = useRejectAction();
 
-  const [provisionResult, setProvisionResult] = useState<{
-    email: string; fullName: string; tempPassword: string; username?: string;
-  } | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
 
   // Server filters by module_permissions AND excludes bid.* (scope=internal);
   // those go through the Marketplace Approvals screen.
@@ -403,37 +438,24 @@ export default function InstitutionDualControl() {
       const action = actions.find(a => a.id === actionId);
       approveAction.mutate({ actionId }, {
         onSuccess: async () => {
+          const failed = (err: unknown, what: string) => {
+            const e = err as { detail?: string; message?: string }
+            setOutcome({ kind: "error", title: `${what}: follow-up failed`,
+              message: `The approval is recorded, but ${e?.detail ?? e?.message ?? "the server did not respond"}. Try again from Members.` })
+          }
           if (action?.action_category === "user.create") {
             try {
-              const result = await portalApi.post<{
-                ok: boolean; created: boolean;
-                email: string; full_name: string; temp_password: string; username?: string;
-              }>(`/approvals/${actionId}/provision-user`, {});
-              if (result.created) {
-                setProvisionResult({
-                  email: result.email,
-                  fullName: result.full_name,
-                  tempPassword: result.temp_password,
-                  username: result.username,
-                });
-              }
-            } catch (err) {
-              console.error("Provision failed:", err);
-            }
+              const r = await portalApi.post<ProvisionReply>(`/approvals/${actionId}/provision-user`, {});
+              if (r.created) setOutcome(outcomeFrom(r, "User added"));
+            } catch (err) { failed(err, "User added") }
           }
           if (action?.action_category === "user.reset_password") {
-            // Released once, only to the approver (db/043). If this call is
-            // interrupted, the server keeps it unreleased; nothing leaks.
+            // Released once, only to the approver (db/043). If interrupted, the
+            // server keeps it unreleased; nothing leaks.
             try {
-              const r = await portalApi.post<{
-                email: string; full_name: string | null; temp_password: string;
-              }>(`/approvals/${actionId}/release-password`, {});
-              setProvisionResult({
-                email: r.email, fullName: r.full_name ?? r.email, tempPassword: r.temp_password,
-              });
-            } catch (err) {
-              console.error("Password release failed:", err);
-            }
+              const r = await portalApi.post<ProvisionReply>(`/approvals/${actionId}/release-password`, {});
+              setOutcome(outcomeFrom({ ...r, created: true }, "Password reset"));
+            } catch (err) { failed(err, "Password reset") }
           }
           // user.update / user.deactivate / user.reactivate: the database
           // applies the change in the same transaction as the approval
@@ -548,16 +570,7 @@ export default function InstitutionDualControl() {
         )}
       </div>
 
-      {provisionResult && (
-        <TempPasswordModal
-          open
-          onClose={() => setProvisionResult(null)}
-          email={provisionResult.email}
-          fullName={provisionResult.fullName}
-          tempPassword={provisionResult.tempPassword}
-          username={provisionResult.username}
-        />
-      )}
+      {outcome && <OutcomeModal outcome={outcome} onClose={() => setOutcome(null)} />}
     </PageFrame>
   );
 }

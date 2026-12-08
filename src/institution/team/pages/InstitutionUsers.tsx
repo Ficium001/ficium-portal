@@ -272,11 +272,11 @@ function UserDrawer({
   });
 
   const resetPwMut = useMutation({
-    // Four-eyes (platform-locked): the person who approves it sees the
-    // temporary password once. Nobody sees it at request time.
+    // Four-eyes (platform-locked). On approval the user gets a reset email
+    // (Keycloak) or the approver sees a temporary password once (ficium-auth).
     mutationFn: () => portalApi.post(`/members/${member.id}/reset-password`, {}),
     onSuccess: () => setFlash(
-      "Password reset sent for approval. The person who approves it will see the temporary password once."),
+      "Password reset sent for approval. Once approved, the user is signed out and reset instructions follow."),
     onError: (e: ApiError) => setError(e?.detail ?? e?.message ?? "Failed"),
   });
 
