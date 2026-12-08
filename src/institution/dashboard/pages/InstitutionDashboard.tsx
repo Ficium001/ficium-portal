@@ -18,6 +18,7 @@
 
 import { useLive } from "@/institution/hooks/useLive";
 import { useMemo } from 'react'
+import { getTokenPayload } from '@/shared/lib/ficiumAuth'
 import { useNavigate, Link } from 'react-router-dom'
 import {
   Gavel, BarChart2, Store, Trophy,
@@ -80,9 +81,10 @@ function InstitutionHero() {
     { label: 'Pending approvals', value: pending.length },
   ]
 
-  const name = institution?.primary_contact_name?.split(' ')[0]
-    ?? institution?.name
-    ?? 'there'
+  // Greet the person signed in, not the bank's primary contact.
+  const me = getTokenPayload()
+  const myName = typeof me?.display_name === 'string' ? me.display_name.trim() : ''
+  const name = myName.split(/[\s.]+/)[0] || institution?.name || 'there'
   const dateLabel = new Date()
     .toLocaleDateString('en-MU', { weekday: 'short', day: 'numeric', month: 'short' })
     .toUpperCase()
