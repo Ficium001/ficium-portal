@@ -3,8 +3,11 @@ name: Deploy to Cloudflare (UAT)
 # Builds once and deploys the static site to its UAT Worker on every push to
 # main (ficium-infra ADR 0007). Per-environment values come from
 # deploy/uat.env, committed because every value in it is public (it ends up in
-# the browser). The only secret is CLOUDFLARE_WORKERS_TOKEN, synced from Doppler
-# ficium-deploy/uat: it can publish Workers and nothing else.
+# the browser). Secrets, all synced from Doppler to this repo:
+#   CLOUDFLARE_WORKERS_TOKEN (ficium-deploy/uat): publishes Workers and nothing else.
+#   KC_CLIENT_SECRET, SESSION_KEY (ficium-portal/uat, GitHub environment 'uat'): set on the Worker as
+#   Worker secrets for Keycloak sign-in (/auth/*, ADR 0008 step 2e). Doppler has
+#   no Cloudflare Workers sync, so this job is the bridge. Never echoed.
 # Production gets its own job (release tag + approval) when production exists.
 
 on:
@@ -22,6 +25,9 @@ concurrency:
 jobs:
   deploy-uat:
     runs-on: ubuntu-latest
+    # GitHub environment 'uat': holds KC_CLIENT_SECRET and SESSION_KEY, synced from
+    # Doppler ficium-portal/uat (repo-level secrets already carry ficium-deploy/uat).
+    environment: uat
     timeout-minutes: 15
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_TOKEN }}
@@ -40,3 +46,22 @@ jobs:
         run: set -a && . deploy/uat.env && set +a && node scripts/write-runtime-config.mjs dist
       - name: Deploy to portal-uat.ficium.net
         run: npx --yes wrangler@4.169.1 deploy --env uat
+      - name: Worker secrets for Keycloak sign-in
+        env:
+          KC_CLIENT_SECRET: ${{ secrets.KC_CLIENT_SECRET }}
+          SESSION_KEY: ${{ secrets.SESSION_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KC_CLIENT_SECRET}" ] || [ -z "${SESSION_KEY}" ]; then
+            echo "::warning::KC_CLIENT_SECRET / SESSION_KEY not synced from Doppler: Keycloak sign-in stays off (/auth/* answers 404)"
+            exit 0
+          fi
+          # The Worker accepts only base64 of exactly 32 bytes (openssl rand -base64 32).
+          if ! printf '%s' "${SESSION_KEY}" | grep -Eq '^[A-Za-z0-9+/]{43}=$'; then
+            echo "::error::SESSION_KEY must be the output of 'openssl rand -base64 32' (44 characters ending in =)"
+            exit 1
+          fi
+          umask 077
+          node -e 'process.stdout.write(JSON.stringify({KC_CLIENT_SECRET: process.env.KC_CLIENT_SECRET, SESSION_KEY: process.env.SESSION_KEY}))' > "${RUNNER_TEMP}/worker-secrets.json"
+          npx --yes wrangler@4.169.1 secret bulk "${RUNNER_TEMP}/worker-secrets.json" --env uat
+          rm -f "${RUNNER_TEMP}/worker-secrets.json"
