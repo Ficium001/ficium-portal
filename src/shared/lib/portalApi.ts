@@ -7,8 +7,8 @@
 import { config } from "./config"
 import { getValidAccessToken, signOut } from "./ficiumAuth"
 
-export const API_URL = config.apiUrl
-  ?? "https://ficium-portal-api-production.up.railway.app"
+// No fallback to the service's own address (see ficiumAuth.ts): fails closed.
+export const API_URL = config.apiUrl ?? "https://api-url-not-configured.invalid"
 
 export class PortalApiError extends Error {
   readonly status: number

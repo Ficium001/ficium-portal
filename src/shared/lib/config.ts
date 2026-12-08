@@ -4,7 +4,7 @@
 // Cloudflare, so the API and auth URLs come from /config.js,
 // written at deploy time (scripts/write-runtime-config.mjs).
 // Locally and on Vercel, /config.js is an empty default and the
-// VITE_ build values (then the production defaults) are used.
+// VITE_ build values are used. There are no built-in addresses.
 // =============================================================
 
 export type AuthMode = "ficium-auth" | "keycloak"
