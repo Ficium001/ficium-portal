@@ -56,9 +56,17 @@ jobs:
             echo "::warning::KC_CLIENT_SECRET / SESSION_KEY not synced from Doppler: Keycloak sign-in stays off (/auth/* answers 404)"
             exit 0
           fi
+          # Copy-paste often adds a line break or spaces: drop all whitespace first.
+          SESSION_KEY="$(printf '%s' "${SESSION_KEY}" | tr -d '[:space:]')"
+          KC_CLIENT_SECRET="$(printf '%s' "${KC_CLIENT_SECRET}" | tr -d '[:space:]')"
+          export SESSION_KEY KC_CLIENT_SECRET
           # The Worker accepts only base64 of exactly 32 bytes (openssl rand -base64 32).
           if ! printf '%s' "${SESSION_KEY}" | grep -Eq '^[A-Za-z0-9+/]{43}=$'; then
-            echo "::error::SESSION_KEY must be the output of 'openssl rand -base64 32' (44 characters ending in =)"
+            # Shape only, never the value.
+            len=${#SESSION_KEY}
+            case "${SESSION_KEY}" in *=) eq=yes ;; *) eq=no ;; esac
+            if printf '%s' "${SESSION_KEY}" | grep -q '[^A-Za-z0-9+/=]'; then other=yes; else other=no; fi
+            echo "::error::SESSION_KEY must be base64 of 32 random bytes: 44 characters ending in = (got length ${len}, ends with =: ${eq}, other characters: ${other})"
             exit 1
           fi
           umask 077
