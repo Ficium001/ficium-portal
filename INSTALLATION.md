@@ -181,8 +181,6 @@ In the same Railway project, add a new service → GitHub → `Ficium001/ficium-
 
 ```
 DATABASE_URL          = postgresql://postgres.<ref>:<pw>@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres
-APP_DATABASE_URL      = postgresql://postgres.<app-ref>:<pw>@aws-0-ap-south-1.pooler.supabase.com:6543/postgres
-APP_SERVICE_SECRET    = <shared secret — same value set in Vercel + Supabase Vault>
 AUTH_JWKS_URL         = https://ficium-auth-production.up.railway.app/.well-known/jwks.json
 AUTH_ISSUER           = ficium-auth
 AUTH_AUDIENCE         = authenticated
@@ -191,7 +189,7 @@ ALLOWED_ORIGIN_REGEX  = ^https://ficium-portal[a-z0-9.\-]*\.vercel\.app$
 DEPLOYMENT_MODEL      = saas
 ```
 
-> `APP_DATABASE_URL` connects to the **App DB** (`wixfhjlsjkiwfvqewvmt`) for marketplace sync and Phase 2 PII fetch.
+> portal-api has no connection to the **App DB**: the borrower app and the portal exchange data only through the integration contract (`INTEGRATION_*` settings, see `ficium-portal-api/.env.example` and `ficium-integration`).
 
 ### 3c. Generate public domain
 
