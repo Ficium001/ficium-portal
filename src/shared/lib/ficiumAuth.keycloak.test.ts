@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-// Keycloak mode is chosen by the runtime config, read when the module loads.
+// The runtime config is read when the module loads.
 async function load() {
   vi.resetModules()
-  window.__FICIUM_CONFIG__ = { apiUrl: "https://api.test", authUrl: "https://auth.test", authMode: "keycloak" }
+  window.__FICIUM_CONFIG__ = { apiUrl: "https://api.test" }
   return import("./ficiumAuth")
 }
 
@@ -91,12 +91,9 @@ describe("ficiumAuth in Keycloak mode", () => {
     expect(assign).toHaveBeenCalledWith("/auth/login?return=%2Fdeals%2F7")
   })
 
-  it("ficium-auth stays the default when no mode is set", async () => {
-    vi.resetModules()
-    window.__FICIUM_CONFIG__ = { apiUrl: "https://api.test", authUrl: "https://auth.test" }
-    const auth = await import("./ficiumAuth")
-    expect(auth.authMode).toBe("ficium-auth")
-    expect(await auth.getValidAccessToken()).toBeNull()
-    expect(calls).toHaveLength(0)       // no Worker call in ficium-auth mode
+  it("there is no other sign-in: no password is ever sent from the page", async () => {
+    const auth = await load()
+    expect(Object.keys(auth)).not.toContain("signIn")
+    expect(Object.keys(auth)).not.toContain("authMode")
   })
 })

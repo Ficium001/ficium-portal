@@ -16,7 +16,7 @@
 import { useState, useCallback } from "react";
 import {
   Clock, CheckCircle, XCircle, AlertTriangle,
-  ChevronDown, ChevronUp, FileText, ShieldCheck, GitMerge, Copy, Key, Mail,
+  ChevronDown, ChevronUp, FileText, ShieldCheck, GitMerge, Mail,
 } from "lucide-react";
 import {
   useApprovalQueue, useApprovalQueueCounts, useApproveAction, useRejectAction,
@@ -306,28 +306,22 @@ function ActionCard({
 }
 
 // ─── Outcome of an approved add-user / password reset ─────────────────────────
-// The server decides which kind (IDENTITY_PROVIDER), so the screen follows the
-// response, not a front-end flag:
-//   email    Keycloak: the user sets their own password from an emailed link.
-//   password ficium-auth: a temporary password, shown once to the approver.
+//   email    the user sets their own password from Keycloak's emailed link.
+//            Nobody sees a password, the approver included.
 //   error    the approval stands, but the follow-up call failed.
 
 export type Outcome =
   | { kind: "email"; title: string; who: string; emailSent: boolean; message: string }
-  | { kind: "password"; title: string; who: string; email: string; tempPassword: string; username?: string }
   | { kind: "error"; title: string; message: string }
 
 type ProvisionReply = {
   created: boolean; email: string; full_name: string | null;
-  temp_password?: string; username?: string; email_sent?: boolean; message?: string;
+  email_sent?: boolean; message?: string;
 }
 
 /** Map a provision-user / release-password reply to what the approver sees. */
 export function outcomeFrom(r: ProvisionReply, title: string): Outcome {
   const who = r.full_name || r.email
-  if (r.temp_password) {
-    return { kind: "password", title, who, email: r.email, tempPassword: r.temp_password, username: r.username }
-  }
   return {
     kind: "email", title, who, emailSent: r.email_sent === true,
     message: r.message ?? (r.email_sent ? "We emailed them a link (valid 24 hours)." : "The email could not be sent."),
@@ -335,7 +329,6 @@ export function outcomeFrom(r: ProvisionReply, title: string): Outcome {
 }
 
 function OutcomeModal({ outcome, onClose }: { outcome: Outcome; onClose: () => void }) {
-  const [copied, setCopied] = useState(false)
   return (
     <Modal open onClose={onClose} title={outcome.title}>
       <div className="space-y-4">
@@ -356,36 +349,6 @@ function OutcomeModal({ outcome, onClose }: { outcome: Outcome; onClose: () => v
           </>
         )}
 
-        {outcome.kind === "password" && (
-          <>
-            <InlineAlert variant="success"><strong>{outcome.who}</strong> can now sign in to the portal.</InlineAlert>
-            {outcome.username && (
-              <div className="bg-ink/3 border border-ink/10 rounded-xl px-4 py-3">
-                <p className="text-[11px] text-muted mb-0.5">Username (for login)</p>
-                <code className="text-[13px] font-mono font-bold text-ink">{outcome.username}</code>
-              </div>
-            )}
-            <div>
-              <p className="text-[12px] text-muted mb-1">Temporary password: share it with the user</p>
-              <div className="flex items-center gap-2 bg-ink/3 border border-ink/10 rounded-xl px-4 py-3">
-                <Key className="w-4 h-4 text-ficium shrink-0" aria-hidden />
-                <code className="flex-1 text-[14px] font-mono font-bold text-ink tracking-wider">{outcome.tempPassword}</code>
-                <button
-                  onClick={() => { navigator.clipboard.writeText(outcome.tempPassword); setCopied(true); setTimeout(() => setCopied(false), 2000) }}
-                  className="text-ficium hover:text-ficium-deep transition-colors" aria-label="Copy password">
-                  <Copy className="w-4 h-4" />
-                </button>
-              </div>
-              {copied && <p className="text-[11px] text-good mt-1">Copied to clipboard</p>}
-            </div>
-            <InlineAlert variant="warning">
-              They must change it at first sign-in. It will not be shown again.
-            </InlineAlert>
-            <p className="text-[12px] text-muted">
-              Sign in at <strong>{window.location.origin}</strong> as <strong>{outcome.username || outcome.email}</strong>
-            </p>
-          </>
-        )}
         <Btn variant="primary" onClick={onClose}>Done</Btn>
       </div>
     </Modal>

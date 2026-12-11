@@ -1,6 +1,6 @@
 // =============================================================
 // Ficium — Institution Portal Notifications API
-// Through ficium-portal-api. Portal users sign in with ficium-auth, so a
+// Through ficium-portal-api. Portal users sign in with Keycloak, so a
 // direct Supabase read had no session and returned 401 (every 30 s).
 // =============================================================
 import { portalApi } from '@/shared/lib/portalApi'

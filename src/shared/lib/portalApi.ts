@@ -1,7 +1,7 @@
 // =============================================================
 // Ficium Portal — Portal API client
 // Thin fetch wrapper for ficium-portal-api (FastAPI backend).
-// Attaches the ficium-auth RS256 JWT from sessionStorage and
+// Attaches the Keycloak access token from sessionStorage and
 // auto-refreshes the token if near expiry.
 // =============================================================
 import { config } from "./config"

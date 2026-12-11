@@ -13,7 +13,7 @@
 // The refresh token never reaches page JavaScript: it lives in an
 // HttpOnly, Secure, SameSite=Strict, __Host- cookie, encrypted with
 // AES-256-GCM (SESSION_KEY). The page only ever holds the 5-minute access
-// token, the same split ficium-auth uses today.
+// token.
 //
 // Off unless all four settings are present: KC_ISSUER, KC_CLIENT_ID
 // (vars, public) and KC_CLIENT_SECRET, SESSION_KEY (secrets, from Doppler).

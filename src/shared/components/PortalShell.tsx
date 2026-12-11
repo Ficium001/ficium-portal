@@ -517,7 +517,7 @@ export default function PortalShell() {
   const pendingCount = notifUnread
   const navBadges    = useCounts(NAV_BADGES)
 
-  // User display name from the verified ficium-auth JWT payload (no network).
+  // User display name from the signed-in session (token + /session) (no network).
   useEffect(() => {
     const payload = getTokenPayload()
     const email = (payload?.email as string | undefined) ?? ''

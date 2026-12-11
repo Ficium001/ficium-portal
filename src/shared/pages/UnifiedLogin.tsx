@@ -6,9 +6,10 @@
  *   Single entry point for all portal users — institution analysts,
  *   institution admins, and Ficium internal admins.
  *
- *   Auth flow (ficium-auth, RS256):
- *     1. POST /auth/login → RS256 access token stored in sessionStorage
- *     2. GET /institutions/me (portal-api) → resolves admin vs institution
+ *   Auth flow (Keycloak through this site's Worker, ADR 0008):
+ *     1. Sign in → /auth/login → Keycloak (password + authenticator code)
+ *     2. Back here with a session; GET /institutions/me (portal-api) resolves
+ *        admin vs institution
  *     3. Route accordingly; unprovisioned users are signed out with an error
  *
  *   The user never chooses their portal type. The system detects it.
@@ -19,14 +20,12 @@
 
 import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { Eye, EyeOff, Shield, ArrowRight, Building2, Zap } from 'lucide-react'
+import { Shield, ArrowRight, Building2, Zap } from 'lucide-react'
 import {
-  authMode, ficiumAuthFetch, getTokenPayload, getValidAccessToken, hasSession,
-  signIn as ficiumSignIn, signOut as ficiumSignOut, startSignIn,
+  getTokenPayload, getValidAccessToken, signOut as ficiumSignOut, startSignIn,
 } from '@/shared/lib/ficiumAuth'
 import FiciumLogo from '@/shared/ui/FiciumLogo'
 import { GradText } from '@/shared/ui/dashboard/Hero'
-import type { ApiError } from '@/institution/types/institution'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Drifting background blade (matches the dashboard hero)
@@ -67,7 +66,7 @@ type UserType = 'admin' | 'institution' | 'unknown'
 
 async function detectUserType(): Promise<UserType> {
   // Trust the JWT payload entirely — zero network call on redirect.
-  // The token is RS256-signed by ficium-auth; role is set at login time
+  // Bank, role and name come from portal-api /session, cached at sign-in
   // and is authoritative for routing. The portal-api enforces real
   // permissions on every protected endpoint anyway.
   const payload = getTokenPayload()
@@ -154,153 +153,30 @@ export default function UnifiedLogin() {
   const location  = useLocation()
   const from      = (location.state as { from?: Location })?.from?.pathname
 
-  const [username,     setUsername]    = useState('')
-  const [password,     setPassword]    = useState('')
-  const [showPassword, setShowPassword] = useState(false)
   const [loading,      setLoading]     = useState(false)
   const [error,        setError]       = useState<string | null>(
     () => SIGNIN_ERRORS[new URLSearchParams(window.location.search).get('error') ?? ''] ?? null,
   )
-  const [forceChange,  setForceChange] = useState(false)
-  const [newPassword,  setNewPassword] = useState('')
-  const [newPwError,   setNewPwError]  = useState<string | null>(null)
-  const [newPwLoading, setNewPwLoading]= useState(false)
-
-  const inputCls = (invalid?: boolean) => [
-    'w-full rounded-xl border px-4 py-3.5 text-[15px] outline-hidden transition-all bg-white text-ink',
-    'placeholder:text-ink/30',
-    invalid
-      ? 'border-red-400 focus:ring-2 focus:ring-red-200'
-      : 'border-ink/12 focus:border-ficium focus:ring-2 focus:ring-ficium/20',
-  ].join(' ')
-
   // If already signed in, detect and redirect.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     if (params.get('signedout') === '1') return
 
-    if (authMode === 'keycloak') {
-      // The Worker's cookie may hold a session even with nothing in this tab.
-      let cancelled = false
-      getValidAccessToken().then(async token => {
-        if (!token || cancelled) return
-        const userType = await detectUserType()
-        if (cancelled) return
-        if (userType === 'admin' || userType === 'institution') {
-          navigate(from ?? '/dashboard', { replace: true })
-        } else {
-          await ficiumSignOut()
-          if (!cancelled) setError(NOT_PROVISIONED)
-        }
-      })
-      return () => { cancelled = true }
-    }
-
-    if (!hasSession()) return
-
+    // The Worker's cookie may hold a session even with nothing in this tab.
     let cancelled = false
-    detectUserType().then(userType => {
+    getValidAccessToken().then(async token => {
+      if (!token || cancelled) return
+      const userType = await detectUserType()
       if (cancelled) return
       if (userType === 'admin' || userType === 'institution') {
         navigate(from ?? '/dashboard', { replace: true })
+      } else {
+        await ficiumSignOut()
+        if (!cancelled) setError(NOT_PROVISIONED)
       }
     })
     return () => { cancelled = true }
   }, [navigate, from])
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!username.trim() || !password) return
-    setError(null)
-    setLoading(true)
-
-    const { tokens, must_change_password, error: authErr } = await ficiumSignIn(
-      username.trim().toLowerCase(),
-      password,
-    )
-
-    if (authErr || !tokens) {
-      setError(authErr ?? 'Incorrect username or password.')
-      setLoading(false)
-      return
-    }
-
-    // Forced password change — intercept before navigation
-    if (must_change_password) {
-      setLoading(false)
-      setForceChange(true)
-      return
-    }
-
-    const userType = await detectUserType()
-
-    if (userType === 'admin' || userType === 'institution') {
-      navigate(from ?? '/dashboard', { replace: true })
-    } else {
-      await ficiumSignOut()
-      setError(NOT_PROVISIONED)
-      setLoading(false)
-    }
-  }
-
-
-
-  // ── Forced password change modal ──────────────────────────
-  if (forceChange) {
-    const handleForceChange = async () => {
-      if (newPassword.length < 12) {
-        setNewPwError('Password must be at least 12 characters.')
-        return
-      }
-      setNewPwError(null)
-      setNewPwLoading(true)
-      try {
-        await ficiumAuthFetch('/auth/password/force-change', {
-          method: 'POST',
-          body: JSON.stringify({ new_password: newPassword }),
-        })
-        const userType = await detectUserType()
-        navigate(userType === 'admin' ? '/dashboard' : (from ?? '/dashboard'), { replace: true })
-      } catch (e) {
-        setNewPwError((e as ApiError)?.message ?? 'Failed to update password.')
-        setNewPwLoading(false)
-      }
-    }
-
-    return (
-      <div className='min-h-screen bg-[#f5f4f8] flex items-center justify-center p-6'>
-        <div className='bg-white rounded-2xl border border-line shadow-card p-8 w-full max-w-sm'>
-          <div className='text-[22px] font-display font-bold text-ink mb-1'>Set a new password</div>
-          <p className='text-[13px] text-muted mb-6'>
-            Your password was reset by an administrator. You must set a new password before continuing.
-          </p>
-          {newPwError && (
-            <div className='bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-[13px] text-red-700 mb-4'>{newPwError}</div>
-          )}
-          <div className='mb-4'>
-            <label className='block text-[13px] font-semibold text-ink mb-1.5'>New password</label>
-            <input
-              type='password'
-              value={newPassword}
-              onChange={e => setNewPassword(e.target.value)}
-              className='w-full rounded-xl border border-line px-4 py-3.5 text-[15px] outline-hidden focus:border-ficium focus:ring-2 focus:ring-ficium/20 transition-all'
-              placeholder='Minimum 12 characters'
-              autoFocus
-            />
-            <p className='text-[11px] text-muted mt-1'>Min. 12 characters</p>
-          </div>
-          <button
-            onClick={handleForceChange}
-            disabled={newPwLoading || !newPassword}
-            className='w-full disabled:opacity-50 text-white font-bold py-3.5 rounded-[14px] text-[15px] transition-all bg-linear-to-r from-ficium to-purple-500 hover:-translate-y-0.5 hover:shadow-ficium'
-          >
-            {newPwLoading ? 'Updating…' : 'Set password & continue →'}
-          </button>
-        </div>
-      </div>
-    )
-  }
-
 
   return (
     <div className='min-h-screen flex overflow-hidden'>
@@ -321,94 +197,29 @@ export default function UnifiedLogin() {
             </p>
           </div>
 
-          {authMode === 'keycloak' ? (
-            <div className='space-y-4'>
-              {error && (
-                <p role='alert' className='text-[13px] text-red-600 bg-red-50 border border-red-200 rounded-xl px-4 py-3'>
-                  {error}
-                </p>
-              )}
-              <button
-                type='button'
-                onClick={() => { setLoading(true); startSignIn(from ?? '/dashboard') }}
-                disabled={loading}
-                className='w-full disabled:opacity-50 text-white font-bold py-3.5 rounded-[14px] text-[15px] transition-all duration-300 ease-swift hover:-translate-y-0.5 hover:shadow-ficium active:scale-[.98] flex items-center justify-center gap-2'
-                style={{ background: 'linear-gradient(92deg,#1E6CF5,#7C3AED 90%)' }}
-              >
-                {loading ? (
-                  <><span className='w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin' /> Redirecting…</>
-                ) : (
-                  <>Sign in <ArrowRight className='w-4 h-4' /></>
-                )}
-              </button>
-              <p className='text-[12px] text-muted text-center'>
-                You will sign in with your password and authenticator code.
+          <div className='space-y-4'>
+            {error && (
+              <p role='alert' className='text-[13px] text-red-600 bg-red-50 border border-red-200 rounded-xl px-4 py-3'>
+                {error}
               </p>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className='space-y-4' noValidate>
-              <div>
-                <label htmlFor='username' className='block text-[13px] font-semibold text-ink mb-1.5'>
-                  Username
-                </label>
-                <input
-                  id='username'
-                  type='text'
-                  value={username}
-                  onChange={e => setUsername(e.target.value)}
-                  placeholder='jane_smith'
-                  autoComplete='username'
-                  required
-                  className={inputCls()}
-                />
-              </div>
-
-              <div>
-                <label htmlFor='password' className='block text-[13px] font-semibold text-ink mb-1.5'>
-                  Password
-                </label>
-                <div className='relative'>
-                  <input
-                    id='password'
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    placeholder='••••••••••'
-                    autoComplete='current-password'
-                    required
-                    className={`${inputCls()} pr-11`}
-                  />
-                  <button
-                    type='button'
-                    onClick={() => setShowPassword(v => !v)}
-                    className='absolute right-3.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink transition-colors'
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? <EyeOff className='w-4 h-4' /> : <Eye className='w-4 h-4' />}
-                  </button>
-                </div>
-              </div>
-
-              {error && (
-                <p role='alert' className='text-[13px] text-red-600 bg-red-50 border border-red-200 rounded-xl px-4 py-3'>
-                  {error}
-                </p>
+            )}
+            <button
+              type='button'
+              onClick={() => { setLoading(true); startSignIn(from ?? '/dashboard') }}
+              disabled={loading}
+              className='w-full disabled:opacity-50 text-white font-bold py-3.5 rounded-[14px] text-[15px] transition-all duration-300 ease-swift hover:-translate-y-0.5 hover:shadow-ficium active:scale-[.98] flex items-center justify-center gap-2'
+              style={{ background: 'linear-gradient(92deg,#1E6CF5,#7C3AED 90%)' }}
+            >
+              {loading ? (
+                <><span className='w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin' /> Redirecting…</>
+              ) : (
+                <>Sign in <ArrowRight className='w-4 h-4' /></>
               )}
-
-              <button
-                type='submit'
-                disabled={loading || !username || !password}
-                className='w-full disabled:opacity-50 text-white font-bold py-3.5 rounded-[14px] text-[15px] transition-all duration-300 ease-swift hover:-translate-y-0.5 hover:shadow-ficium active:scale-[.98] flex items-center justify-center gap-2'
-                style={{ background: 'linear-gradient(92deg,#1E6CF5,#7C3AED 90%)' }}
-              >
-                {loading ? (
-                  <><span className='w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin' /> Signing in…</>
-                ) : (
-                  <>Sign in <ArrowRight className='w-4 h-4' /></>
-                )}
-              </button>
-            </form>
-          )}
+            </button>
+            <p className='text-[12px] text-muted text-center'>
+              You will sign in with your password and authenticator code.
+            </p>
+          </div>
 
           <div className='mt-6 pt-5 border-t border-ink/8 space-y-3'>
             <p className='text-[13px] text-muted text-center'>

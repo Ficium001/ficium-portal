@@ -25,7 +25,7 @@ import { PageFrame } from "@/shared/components/PageFrame"
 
 // ─── Data hooks ───────────────────────────────────────────────
 
-/** Sign-in state, read live from Keycloak by portal-api (absent in ficium-auth mode). */
+/** Sign-in state, read live from Keycloak by portal-api. */
 export type LoginInfo = {
   available: boolean; exists?: boolean; enabled?: boolean;
   password_set?: boolean; authenticator_set?: boolean; invite_pending?: boolean;
@@ -300,7 +300,7 @@ function UserDrawer({
 
   const resetPwMut = useMutation({
     // Four-eyes (platform-locked). On approval the user gets a reset email
-    // (Keycloak) or the approver sees a temporary password once (ficium-auth).
+    // (Keycloak); nobody sees a password.
     mutationFn: () => portalApi.post(`/members/${member.id}/reset-password`, {}),
     onSuccess: () => setFlash(
       "Password reset sent for approval. Once approved, the user is signed out and reset instructions follow."),
