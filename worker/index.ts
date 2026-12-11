@@ -6,6 +6,7 @@
 //
 //   GET  /auth/login?return=/path   start sign-in (PKCE S256, state, nonce)
 //   GET  /auth/callback             Keycloak returns here; code -> tokens
+//                                   (no authenticator-app code in amr: sign in once more)
 //   POST /auth/refresh              new access token from the cookie
 //   POST /auth/logout               end the Keycloak session, drop the cookie
 //
@@ -152,8 +153,14 @@ function jwtPayload(token: string): Record<string, unknown> | null {
 // ── handlers ────────────────────────────────────────────────────
 
 async function login(req: Request, cfg: Cfg): Promise<Response> {
+  return startSignIn(req, cfg, safeReturn(new URL(req.url).searchParams.get("return")), false)
+}
+
+/** Send the browser to Keycloak. reauth = this is the second round after a sign-in that
+ *  did not show the authenticator-app code (prompt=login: password and code again). */
+async function startSignIn(req: Request, cfg: Cfg, ret: string, reauth: boolean): Promise<Response> {
   const url = new URL(req.url)
-  const tx = { s: random(32), v: random(32), n: random(32), r: safeReturn(url.searchParams.get("return")), t: Date.now() }
+  const tx = { s: random(32), v: random(32), n: random(32), r: ret, t: Date.now(), p: reauth ? 1 : 0 }
   const q = new URLSearchParams({
     client_id: cfg.clientId,
     response_type: "code",
@@ -164,6 +171,7 @@ async function login(req: Request, cfg: Cfg): Promise<Response> {
     code_challenge: await pkceChallenge(tx.v),
     code_challenge_method: "S256",
   })
+  if (reauth) q.set("prompt", "login")
   // Lax: the callback is a top-level navigation coming back from Keycloak.
   const txCookie = cookie(TX_COOKIE, await seal(cfg.key, TX_COOKIE, JSON.stringify(tx)), TX_MAX_AGE_S, "Lax")
   return redirect(`${cfg.issuer}/protocol/openid-connect/auth?${q}`, [txCookie])
@@ -177,7 +185,7 @@ async function callback(req: Request, cfg: Cfg): Promise<Response> {
   const sealed = readCookie(req, TX_COOKIE)
   const raw = sealed ? await open(cfg.key, TX_COOKIE, sealed) : null
   if (!raw) return fail("signin_expired")
-  const tx = JSON.parse(raw) as { s: string; v: string; n: string; r: string; t: number }
+  const tx = JSON.parse(raw) as { s: string; v: string; n: string; r: string; t: number; p?: number }
   const state = url.searchParams.get("state") ?? ""
   const code = url.searchParams.get("code") ?? ""
   if (Date.now() - tx.t > TX_MAX_AGE_S * 1000 || !code || !sameString(state, tx.s)) return fail("signin_expired")
@@ -195,6 +203,15 @@ async function callback(req: Request, cfg: Cfg): Promise<Response> {
   const aud = id?.aud
   const audOk = Array.isArray(aud) ? aud.includes(cfg.clientId) : aud === cfg.clientId
   if (!t.refresh_token || !id || id.iss !== cfg.issuer || !audOk || id.nonce !== tx.n) return fail("signin_failed")
+
+  // Second factor: the realm's "bank browser" flow stamps amr "otp" when the code was
+  // entered. The sign-in that only enrols the authenticator app does not, so ask once
+  // more (password + code); portal-api refuses any token without it as well.
+  const amr = Array.isArray(id.amr) ? id.amr : []
+  if (!amr.includes("otp")) {
+    if (tx.p) return fail("mfa_required")
+    return startSignIn(req, cfg, safeReturn(tx.r), true)
+  }
 
   const maxAge = Math.max(60, Math.floor(t.refresh_expires_in ?? 1800))
   return redirect(safeReturn(tx.r), [

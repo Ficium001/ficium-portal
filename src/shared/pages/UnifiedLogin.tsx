@@ -145,6 +145,7 @@ const SIGNIN_ERRORS: Record<string, string> = {
   signin_expired:     'Your sign-in took too long or was interrupted. Please try again.',
   signin_failed:      'Sign-in could not be completed. Please try again.',
   signin_unavailable: 'The sign-in service is unavailable. Please try again shortly.',
+  mfa_required:       'Sign-in needs the code from your authenticator app. Please try again.',
 }
 const NOT_PROVISIONED = 'Your account has not been provisioned for portal access. Contact your administrator.'
 
