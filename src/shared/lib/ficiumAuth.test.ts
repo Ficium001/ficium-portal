@@ -92,8 +92,8 @@ describe("refreshToken concurrency + circuit breaker", () => {
     let callCount = 0;
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => {
-        callCount++;
+      vi.fn(async (url: string) => {
+        if (url === "/auth/refresh") callCount++;   // /session follows each refresh
         await new Promise((r) => setTimeout(r, 10));
         return {
           ok: true,

@@ -15,10 +15,6 @@ import { join } from "node:path";
 
 const KEYS = {
   apiUrl: { env: "VITE_PORTAL_API_URL", kind: "url", required: true },
-  authUrl: { env: "VITE_AUTH_URL", kind: "url", required: true },
-  // Which service signs bank users in: ficium-auth (default) or Keycloak
-  // through this site's Worker (/auth/*, ADR 0008 step 2e).
-  authMode: { env: "VITE_AUTH_MODE", kind: "enum", values: ["ficium-auth", "keycloak"], required: false },
 };
 
 function checkEnum(name, value, values) {

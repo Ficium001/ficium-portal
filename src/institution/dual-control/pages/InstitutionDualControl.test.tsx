@@ -170,11 +170,11 @@ describe('after approving add-user / password reset', () => {
     expect(host.ownerDocument.querySelector('[role="alert"]')).toBeTruthy()
   })
 
-  it('ficium-auth: still shows the temporary password once', async () => {
+  it('a reply carrying a password is never shown (no password reaches the browser)', async () => {
     const text = await approveWith('user.create', {
-      ok: true, created: true, email: 'a@bank.mu', full_name: 'Asha', temp_password: 'Tmp-1234-xyz', username: 'asha',
+      ok: true, created: true, email: 'a@bank.mu', full_name: 'Asha', temp_password: 'Tmp-1234-xyz', email_sent: true,
     })
-    expect(text).toContain('Tmp-1234-xyz')
+    expect(text).not.toContain('Tmp-1234-xyz')
   })
 
   it('a failed follow-up is shown, not swallowed', async () => {

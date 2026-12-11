@@ -11,7 +11,7 @@ Institution-facing React SPA for the Ficium platform. Serves both institution us
 ```bash
 npm install
 cp .env.example .env
-# set VITE_AUTH_URL, VITE_PORTAL_API_URL, VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY
+# set VITE_PORTAL_API_URL, VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY
 npm run dev
 ```
 
@@ -31,7 +31,6 @@ npm run build   # tsc -b && vite build
 
 | Variable | Notes |
 |---|---|
-| `VITE_AUTH_URL` | ficium-auth base URL (`https://ficium-auth-production.up.railway.app`) |
 | `VITE_PORTAL_API_URL` | ficium-portal-api base URL (`https://ficium-portal-api-production.up.railway.app`) |
 | `VITE_SUPABASE_URL` | Institution Supabase project URL |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase anon key (for cross-project marketplace reads) |
