@@ -55,7 +55,7 @@ async function startLogin(ret = "/deals/42") {
 function okTokens(nonce: string, extra: Record<string, unknown> = {}) {
   return new Response(JSON.stringify({
     access_token: "AT", expires_in: 300, refresh_token: "RT-1", refresh_expires_in: 1800,
-    id_token: idToken({ iss: ISSUER, aud: "ficium-portal", nonce, ...extra }),
+    id_token: idToken({ iss: ISSUER, aud: "ficium-portal", nonce, amr: ["pwd", "otp"], ...extra }),
   }), { status: 200 })
 }
 
@@ -157,6 +157,35 @@ describe("sign-in", () => {
     const res = await worker.fetch(new Request(`${ORIGIN}/auth/callback?error=access_denied`), env())
     expect(res.headers.get("location")).toBe("/login?error=signin_cancelled")
     expect(calls).toHaveLength(0)
+  })
+
+  it("no authenticator-app code in amr: no session, sign in once more with prompt=login", async () => {
+    const { loc, tx } = await startLogin()
+    tokenReply = () => okTokens(loc.searchParams.get("nonce")!, { amr: ["pwd"] })
+    const res = await finish(loc, tx)
+    expect(setCookie(res, RT_COOKIE)).toBeUndefined()
+    const again = new URL(res.headers.get("location")!)
+    expect(again.origin + again.pathname).toBe(`${ISSUER}/protocol/openid-connect/auth`)
+    expect(again.searchParams.get("prompt")).toBe("login")
+    expect(again.searchParams.get("state")).not.toBe(loc.searchParams.get("state"))
+
+    // Second round with the code: session, back to the page asked for.
+    const tx2 = cookieValue(res, TX_COOKIE)!
+    tokenReply = () => okTokens(again.searchParams.get("nonce")!)
+    const ok = await finish(again, tx2)
+    expect(ok.headers.get("location")).toBe("/deals/42")
+    expect(setCookie(ok, RT_COOKIE)).toBeTruthy()
+  })
+
+  it("still no code after the second round: refused, never a loop", async () => {
+    const { loc, tx } = await startLogin()
+    tokenReply = () => okTokens(loc.searchParams.get("nonce")!, { amr: ["pwd"] })
+    const res = await finish(loc, tx)
+    const again = new URL(res.headers.get("location")!)
+    tokenReply = () => okTokens(again.searchParams.get("nonce")!, { amr: ["pwd"] })
+    const res2 = await finish(again, cookieValue(res, TX_COOKIE)!)
+    expect(res2.headers.get("location")).toBe("/login?error=mfa_required")
+    expect(setCookie(res2, RT_COOKIE)).toBeUndefined()
   })
 
   it("only ever returns to a path on this site", () => {
