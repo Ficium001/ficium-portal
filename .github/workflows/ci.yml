@@ -67,7 +67,7 @@ jobs:
         run: npm run lint
 
       - name: Dead-code guard (no orphaned files or unused deps)
-        run: npx knip --include files,dependencies
+        run: npx knip --include files,dependencies,exports,types,duplicates
         env:
           # Works around a known knip/oxc-parser crash (RangeError: Array
           # buffer allocation failed) on Node >=22 in memory-constrained

@@ -5,8 +5,8 @@
 // =============================================================
 
 // ─── Enums (mirrors institution schema text fields) ───────────
-export type DeploymentModel = 'saas' | 'paas' | 'on_prem'
-export type OnboardingStage =
+type DeploymentModel = 'saas' | 'paas' | 'on_prem'
+type OnboardingStage =
   | 'registered'
   | 'commercial_review'
   | 'deployment_selected'
@@ -16,28 +16,28 @@ export type OnboardingStage =
   | 'pending_approval'
   | 'approved'
   | 'suspended'
-export type ComplianceStatus =
+type ComplianceStatus =
   | 'not_submitted'
   | 'under_review'
   | 'passed'
   | 'failed'
   | 'expired'
-export type InstitutionType =
+type InstitutionType =
   | 'bank'
   | 'fintech'
   | 'micro_credit'
   | 'insurance'
   | 'investment_firm'
   | 'other'
-export type BidStatus =
+type BidStatus =
   | 'draft'
   | 'submitted'
   | 'accepted'
   | 'rejected'
   | 'expired'
   | 'withdrawn'
-export type ActionStatus = 'pending' | 'approved' | 'rejected' | 'expired' | 'cancelled'
-export type IntegrationMode = 'portal' | 'webhook' | 'api_pull' | 'core_banking'
+type ActionStatus = 'pending' | 'approved' | 'rejected' | 'expired' | 'cancelled'
+type IntegrationMode = 'portal' | 'webhook' | 'api_pull' | 'core_banking'
 
 // ─── Core entities ────────────────────────────────────────────
 export interface Institution {
@@ -114,7 +114,7 @@ export interface LoanRecord {
 }
 
 // Phase 1 Ficium-attested verified attributes (from metadata column)
-export interface RequestMetadata {
+interface RequestMetadata {
   ficium_attested?: boolean
   // KYC & risk
   kyc_verified?: boolean
@@ -155,7 +155,7 @@ export interface RequestMetadata {
 }
 
 // Bidding context (from params column) — no PII
-export interface RequestParams {
+interface RequestParams {
   app_product_type?: string
   max_rate?: number | null
   loan_purpose?: string | null
@@ -296,7 +296,7 @@ export interface WebhookDeliveryPage {
   deliveries: WebhookDelivery[]
 }
 
-export type ApiKeyMcStatus = 'pending_approval' | 'approved' | 'rejected'
+type ApiKeyMcStatus = 'pending_approval' | 'approved' | 'rejected'
 
 export interface ApiKey {
   id: string
@@ -332,7 +332,7 @@ export interface Product {
   sla_defaults?: ProductSlaDefaults
 }
 
-export interface ProductRateConfig {
+interface ProductRateConfig {
   rate_type: 'fixed' | 'variable' | 'both'
   min_rate?: number
   max_rate?: number
@@ -342,7 +342,7 @@ export interface ProductRateConfig {
   max_term_months?: number
 }
 
-export interface ProductSlaDefaults {
+interface ProductSlaDefaults {
   bid_window_minutes: number
   auto_withdraw_minutes: number
 }
@@ -382,15 +382,6 @@ export interface BidPayload {
 }
 
 // ─── Portal navigation ────────────────────────────────────────
-export type PortalSection =
-  | 'dashboard'
-  | 'marketplace'
-  | 'my-bids'
-  | 'products'
-  | 'pending-actions'
-  | 'webhooks'
-  | 'audit'
-  | 'settings'
 
 // ─── Benefits ─────────────────────────────────────────────────
 export interface BenefitCategory {
@@ -524,35 +515,4 @@ export interface MemberAuditReport {
 }
 
 // ─── Dashboard feed shapes ────────────────────────────────────
-export interface DashboardAction {
-  id: string
-  action_category: string
-  action_status: ActionStatus
-  resource_type?: string | null
-  payload: Record<string, unknown>
-  created_at: string
-}
 
-export interface DashboardMember {
-  id: string
-  full_name?: string | null
-  email: string
-  custom_group_id?: string | null
-  created_at: string
-}
-
-export interface DashboardEvent {
-  id: string
-  event_label: string
-  outcome: string
-  created_at: string
-}
-
-export interface CatalogProduct {
-  id: string
-  code: string
-  label: string
-  family_label?: string | null
-  active: boolean
-  currency: string
-}

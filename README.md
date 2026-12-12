@@ -113,6 +113,4 @@ src/
     users/        User management
     audit/        Platform audit log
   app/            routes.tsx, query-client.ts
-supabase/
-  migrations/     Institution schema + RPCs
 ```

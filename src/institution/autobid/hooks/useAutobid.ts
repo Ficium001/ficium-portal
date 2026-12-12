@@ -11,7 +11,7 @@ import type {
 } from '../types'
 
 const BASE = '/v1/autobid'
-export const ABQK = {
+const ABQK = {
   all:       ['autobid'] as const,
   overview:  ['autobid', 'overview'] as const,
   rules:     ['autobid', 'rules'] as const,

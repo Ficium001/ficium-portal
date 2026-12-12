@@ -1,6 +1,6 @@
 # Cloudflare static-asset headers (the Vercel equivalent is vercel.json).
 # HSTS is set once for the whole zone in ficium-infra (terraform/cloudflare/zone).
-# connect-src: the portal calls only ficium-auth and its bank's cell API, both
+# connect-src: the portal calls only Keycloak (via its own /auth/* Worker) and its bank's cell API, both
 # on *.ficium.net behind Cloudflare. It does not use Supabase.
 
 /*

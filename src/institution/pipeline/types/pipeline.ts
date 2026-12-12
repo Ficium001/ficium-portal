@@ -147,7 +147,7 @@ export interface AdvanceStageResult {
 // Maps to institution.pipeline_template + institution.pipeline_stage_def
 // product_code = null means "default — applies to all products"
 
-export interface PipelineStageDef {
+interface PipelineStageDef {
   id:                     string;
   position:               number;
   stage_key:              StageKey;

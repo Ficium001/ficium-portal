@@ -2,11 +2,11 @@
 
 export type DecisionMode = 'rules' | 'external' | 'rules_then_external'
 export type ApprovalMode = 'queue_for_approval' | 'pre_approved'
-export type FailureMode  = 'skip' | 'use_rule'
-export type FieldKind    = 'num' | 'str' | 'bool' | 'tier'
+type FailureMode  = 'skip' | 'use_rule'
+type FieldKind    = 'num' | 'str' | 'bool' | 'tier'
 export type Op           = 'eq' | 'in' | 'between' | 'lte' | 'gte'
 
-export interface AutobidConfig {
+interface AutobidConfig {
   enabled:              boolean
   decision_mode:        DecisionMode
   approval_mode:        ApprovalMode
@@ -25,7 +25,7 @@ export type ConfigFields = Pick<AutobidConfig,
   'enabled' | 'decision_mode' | 'approval_mode' | 'engine_url' | 'engine_timeout_ms'
   | 'engine_failure_mode' | 'max_bids_per_day' | 'max_amount_per_day' | 'product_codes'>
 
-export interface PendingChange {
+interface PendingChange {
   id:               string
   proposed:         ConfigFields
   before:           ConfigFields
@@ -71,7 +71,7 @@ export interface RuleGuardrails {
   expires_at?:        string
 }
 
-export type RuleStatus = 'draft' | 'pending_approval' | 'active' | 'paused' | 'rejected' | 'retired'
+type RuleStatus = 'draft' | 'pending_approval' | 'active' | 'paused' | 'rejected' | 'retired'
 
 export interface RuleSummary {
   id:                 string
@@ -108,7 +108,7 @@ export interface RuleInput {
   guardrails:  RuleGuardrails
 }
 
-export interface PricedBid {
+interface PricedBid {
   rate_pct: number; rate_type: string; amount: number; term_months: number
   rate_valid_days: number; conditions: string | null
 }

@@ -20,7 +20,6 @@ export default defineConfig({
       VITE_SUPABASE_URL: "http://localhost:54321",
       VITE_SUPABASE_PUBLISHABLE_KEY: "test-anon-key",
       VITE_PORTAL_API_URL: "http://localhost:8000",
-      VITE_FICIUM_AUTH_URL: "http://localhost:8001",
     },
   },
 });

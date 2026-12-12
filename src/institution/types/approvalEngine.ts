@@ -7,8 +7,6 @@ export type StageType = 'single' | 'dual' | 'committee' | 'checklist' | 'externa
 export type EntityType =
   | 'facility' | 'bid' | 'offer_letter' | 'countersign' | 'investment_mandate'
   | 'api_key' | 'webhook' | 'user_admin' | 'custom'
-export type InstanceStatus =
-  | 'in_progress' | 'approved' | 'rejected' | 'expired' | 'escalated' | 'withdrawn'
 export type VoteAction = 'approve' | 'reject' | 'abstain' | 'recuse' | 'comment' | 'checklist_update'
 
 export interface CommitteeMember {
@@ -99,41 +97,6 @@ export interface ApprovalInboxItem {
   my_vote: string | null
 }
 
-export interface TimelineAction {
-  actor_id: string
-  acting_as: string | null
-  action: VoteAction | 'withdraw' | 'escalate' | 'delegate'
-  comment: string | null
-  created_at: string
-}
-
-export interface TimelineStage {
-  seq: number
-  name: string
-  stage_type: StageType
-  status: 'pending' | 'active' | 'approved' | 'rejected' | 'expired' | 'skipped'
-  started_at: string | null
-  due_at: string | null
-  resolved_at: string | null
-  actions: TimelineAction[]
-}
-
-export interface ApprovalInstanceDetail {
-  instance: {
-    id: string
-    entity_type: EntityType
-    entity_snapshot: Record<string, unknown>
-    status: InstanceStatus
-    template_name: string
-    rule_priority: number
-    conditions: DoaConditions
-    started_at: string
-    resolved_at: string | null
-    withdraw_reason: string | null
-  }
-  stages: TimelineStage[]
-}
-
 export interface SimulateResult {
   rule_id: string
   rule_priority: number
@@ -153,7 +116,7 @@ export interface EsignEnvelope {
   signers: { party: 'borrower' | 'institution'; display_name: string; status: string; signed_at: string | null }[]
 }
 
-export interface EsignEvent {
+interface EsignEvent {
   event: string
   detail: Record<string, unknown> | null
   ip: string | null

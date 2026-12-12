@@ -15,7 +15,7 @@
  * @owner Ficium Engineering
  */
 
-export type ModuleCategory = 'institution' | 'admin'
+type ModuleCategory = 'institution' | 'admin'
 
 export interface PortalModule {
   /** Stored in DB — never rename without a migration. */
@@ -283,12 +283,4 @@ export function filterByEntitlement(
 
 // ─── System group seeds ───────────────────────────────────────
 // Mirrors DB seed data — used for display labels in the UI.
-
-export interface GroupSeed {
-  slug:               string
-  label:              string
-  description:        string
-  module_permissions: string[]
-  is_system:          boolean
-}
 

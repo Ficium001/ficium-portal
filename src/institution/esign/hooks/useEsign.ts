@@ -22,7 +22,7 @@ const ESQK = {
   events:    (id: string) => ['esign', 'events', id] as const,
 } as const
 
-export type { EsignEntityType }
+
 
 export interface CreateEnvelopeBody {
   entity_type: EsignEntityType
@@ -82,7 +82,7 @@ export function useSealedUrl() {
 // press anything; send-offer generates the document and sends it in one call.
 // Borrower and countersigner identities are resolved server-side.
 
-export interface OfferTemplateOption {
+interface OfferTemplateOption {
   id: string
   name: string
   doc_category: string

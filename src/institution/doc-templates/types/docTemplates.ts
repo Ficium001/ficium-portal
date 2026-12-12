@@ -7,9 +7,9 @@ export type DocCategory =
   | 'loan_agreement' | 'facility_letter' | 'legal_agreement'
   | 'terms_conditions' | 'other'
 
-export type TemplateStatus  = 'draft' | 'pending_approval' | 'active' | 'retired'
-export type VersionStatus   = 'draft' | 'pending_approval' | 'published' | 'retired' | 'rejected'
-export type GenerationStatus = 'pending' | 'generating' | 'generated' | 'failed'
+type TemplateStatus  = 'draft' | 'pending_approval' | 'active' | 'retired'
+type VersionStatus   = 'draft' | 'pending_approval' | 'published' | 'retired' | 'rejected'
+type GenerationStatus = 'pending' | 'generating' | 'generated' | 'failed'
 
 export const DOC_CATEGORY_LABEL: Record<DocCategory, string> = {
   loan_agreement:   'Loan agreement',
