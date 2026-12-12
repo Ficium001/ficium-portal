@@ -320,7 +320,7 @@ type ProvisionReply = {
 }
 
 /** Map a provision-user / release-password reply to what the approver sees. */
-export function outcomeFrom(r: ProvisionReply, title: string): Outcome {
+function outcomeFrom(r: ProvisionReply, title: string): Outcome {
   const who = r.full_name || r.email
   return {
     kind: "email", title, who, emailSent: r.email_sent === true,

@@ -5,12 +5,14 @@ _Last updated: 24 June 2026_
 This document describes the **currently deployed** database that backs the
 Portal: the schemas, the tenancy and security model, the maker-checker
 machinery, and the portability story. It is the current-state companion to
-`supabase/SCHEMA_DESIGN.md` (which is the target-state design rationale). Where
+`docs/SCHEMA_DESIGN.md` (which is the target-state design rationale). Where
 the two differ, **this document wins** for "what is live today."
 
-The canonical DDL is `supabase/migrations/20250823_ficium_schema_v2.sql`
-("DEFINITIVE DATABASE SCHEMA v2.0"). Everything after it is incremental
-hardening, RLS fixes, and the compat-view retirement (migration 12).
+The schema is owned and migrated by **`ficium-portal-api/db/`** (verified baseline
+`db/baseline/schema.sql` plus numbered migrations, applied with `scripts/migrate.py`).
+The 2025 Supabase migrations that used to live here were removed in December 2026: they
+are history, and running them would build an out-of-date schema. The live, generated
+data dictionary (every table, column, policy and function) is in the Ficium Knowledge Centre.
 
 ---
 
@@ -193,23 +195,9 @@ carries no Supabase-specific coupling beyond those two helpers.
 
 ## 8. Migrations
 
-SQL migrations live in `supabase/migrations/`, applied in filename order. The
-meaningful checkpoints:
-
-- `20250823_ficium_schema_v2.sql` — the definitive v2 schema (start here).
-- `20250824_*` — schemas + catalog, admin, identity, institution v2,
-  marketplace, governance/audit, view-security hardening.
-- `20250825_08_cleanup_and_harden.sql` — drops the superseded
-  `institution.product_*` tables (moved to `catalog`) and legacy audit/webhook
-  tables.
-- `20250825_12_refactor_off_compat_views.sql` — repoints all functions onto v2
-  tables and **drops the 10 compatibility views**. This migration also fixed a
-  live bug where approve/reject read the old `institution.pending_actions` while
-  submissions landed in `governance.action`, so every approval failed with
-  "Action not found."
-
-Run migrations in the Supabase SQL editor (or via the API) in order. For a
-non-Supabase target, apply `db/000_auth_shim.sql` first.
+Owned by `ficium-portal-api`: numbered files in `db/`, a verified baseline for new databases,
+and `scripts/migrate.py` (fleet-aware, ledger `ops.schema_migration`). Never apply schema changes
+from this repo.
 
 ---
 

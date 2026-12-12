@@ -51,7 +51,7 @@ export interface InstitutionGroup {
   updated_at:         string;
 }
 
-export interface LicensedProduct {
+interface LicensedProduct {
   id:           string;
   code:         string;
   label:        string;

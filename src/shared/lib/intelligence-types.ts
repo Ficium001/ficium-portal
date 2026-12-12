@@ -2,7 +2,7 @@
 // Imported by both src/lib/intelligence.ts (frontend) and api/intelligence.ts (backend).
 // No node dependencies — safe for both environments.
 
-export type MarketRate = {
+type MarketRate = {
   product_type: string;
   bid_count: number;
   request_count: number;
@@ -13,7 +13,7 @@ export type MarketRate = {
   p75_rate_pct: number;
 };
 
-export type RequestPattern = {
+type RequestPattern = {
   product_type: string;
   total_requests: number;
   open_requests: number;
@@ -23,7 +23,7 @@ export type RequestPattern = {
   close_rate_pct: number;
 };
 
-export type AcceptanceIntel = {
+type AcceptanceIntel = {
   product_type: string;
   total_acceptances: number;
   avg_winning_rate_pct: number;
@@ -33,7 +33,7 @@ export type AcceptanceIntel = {
   rate_vs_market_avg_pct: number;
 };
 
-export type MarketCompetitiveness = {
+type MarketCompetitiveness = {
   product_type: string;
   active_institutions: number;
   avg_bids_per_request: number;

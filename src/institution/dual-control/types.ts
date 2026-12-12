@@ -12,5 +12,3 @@ export interface FourEyesControl {
   pending_disable_action_id: string | null
 }
 
-/** What the server did with a submitted action. */
-export type SubmitOutcome = 'executed' | 'pending_approval'
