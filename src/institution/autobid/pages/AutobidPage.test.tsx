@@ -97,7 +97,7 @@ describe('changeRows', () => {
     const rows = changeRows(CFG, { ...CFG, approval_mode: 'pre_approved', product_codes: ['mortgage'] })
     expect(rows).toEqual([
       { field: 'Approval', before: 'A person approves every auto-bid', after: 'Send at once' },
-      { field: 'Products', before: 'Every product you have enabled', after: 'Mortgage' },
+      { field: 'Products sent to your engine', before: 'Every product you are licensed for', after: 'Mortgage' },
     ])
   })
 })

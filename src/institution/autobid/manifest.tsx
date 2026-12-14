@@ -8,6 +8,7 @@ import { lazy } from 'react'
 import type { ModuleManifest } from '@/app/registry/types'
 import { useAutobidPendingCount } from './hooks/useAutobid'
 import { AutobidInbox } from './components/AutobidInbox'
+import { ProductRulesPanel } from './components/ProductRulesPanel'
 
 const AutobidPage = lazy(() => import('./pages/AutobidPage'))
 
@@ -19,5 +20,9 @@ export const autobidModule: ModuleManifest = {
   inboxQueues: [{
     key: 'autobid', label: 'Autobid', moduleKey: 'inst:autobid', order: 40,
     element: <AutobidInbox />, useCount: useAutobidPendingCount,
+  }],
+  productPanels: [{
+    key: 'autobid-rules', moduleKey: 'inst:autobid', order: 10,
+    render: (product) => <ProductRulesPanel product={product} />,
   }],
 }

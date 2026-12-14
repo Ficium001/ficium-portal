@@ -14,6 +14,7 @@
  */
 import type { ComponentType, ReactNode } from 'react'
 import type { PipelineDetail } from '@/institution/pipeline/types/pipeline'
+import type { Product } from '@/institution/types/institution'
 
 /** Lifecycle stages, in order. Drives nav sections and the flow bar. */
 export type Stage =
@@ -104,6 +105,14 @@ export interface SetupSectionContribution {
   element:   ReactNode
 }
 
+/** A panel on each product's card (Products page), e.g. the autobid rules for that product. */
+export interface ProductPanelContribution {
+  key:       string
+  moduleKey: string
+  order:     number
+  render:    (product: Product) => ReactNode
+}
+
 export interface ModuleManifest {
   /** Stable id, e.g. 'marketplace'. */
   id:             string
@@ -115,4 +124,5 @@ export interface ModuleManifest {
   dealSteps?:     DealStepContribution[]
   inboxQueues?:   InboxQueueContribution[]
   setupSections?: SetupSectionContribution[]
+  productPanels?: ProductPanelContribution[]
 }

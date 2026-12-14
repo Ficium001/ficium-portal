@@ -41,6 +41,8 @@ export interface Vocabulary {
   fields:     { field: string; kind: FieldKind; ops: Op[] }[]
   products:   string[]
   risk_tiers: string[]
+  /** Catalogue product id for each product name ("mortgage" -> the Home Loan product). */
+  product_ids?: Record<string, string>
 }
 
 export interface AutobidOverview {
@@ -85,6 +87,9 @@ export interface RuleSummary {
   approved_at:        string | null
   action:             RuleAction | null
   guardrails:         RuleGuardrails | null
+  /** Products the rule bids on (autobid names, e.g. "mortgage") and their catalogue ids. */
+  products:           string[]
+  product_ids:        string[]
   mine:               boolean
 }
 
