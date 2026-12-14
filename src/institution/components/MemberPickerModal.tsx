@@ -11,6 +11,7 @@
 import { useMemo, useState } from 'react'
 import { Search, X, User as UserIcon } from 'lucide-react'
 import { useInstitutionMembers } from '@/institution/hooks/useInstitutionMembers'
+import { useBodyScrollLock } from '@/shared/hooks/useBodyScrollLock'
 import type { InstitutionMember } from '@/institution/types/institution'
 
 interface MemberPickerModalProps {
@@ -31,6 +32,7 @@ export function MemberPickerModal({
 }: MemberPickerModalProps) {
   const [query, setQuery] = useState('')
   const { data: members = [], isLoading } = useInstitutionMembers(false) // active only
+  useBodyScrollLock(open)
 
   const excluded = useMemo(() => new Set(excludeAuthUserIds), [excludeAuthUserIds])
 
@@ -52,7 +54,7 @@ export function MemberPickerModal({
 
   return (
     <div
-      className="fixed inset-0 bg-ink/50 backdrop-blur-xs flex items-start justify-center z-50 p-4 pt-24"
+      className="fixed inset-0 bg-ink/50 backdrop-blur-xs flex items-start justify-center z-50 p-4 pt-[min(6rem,8dvh)]"
       role="presentation"
       onClick={onClose}
     >
@@ -60,10 +62,10 @@ export function MemberPickerModal({
         role="dialog"
         aria-modal
         aria-labelledby="member-picker-title"
-        className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden"
+        className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden max-h-[calc(100dvh-7rem)] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-ink/[0.07]">
+        <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-ink/[0.07] shrink-0">
           <h2 id="member-picker-title" className="font-semibold text-ink text-[15px]">
             {title}
           </h2>
@@ -76,7 +78,7 @@ export function MemberPickerModal({
           </button>
         </div>
 
-        <div className="px-5 pt-3">
+        <div className="px-5 pt-3 shrink-0">
           <div className="relative">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
             <input
@@ -89,7 +91,7 @@ export function MemberPickerModal({
           </div>
         </div>
 
-        <div className="max-h-80 overflow-y-auto px-2 py-2 mt-1">
+        <div className="max-h-80 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-2 mt-1">
           {isLoading && (
             <p className="px-3 py-6 text-center text-[13px] text-muted">Loading members…</p>
           )}

@@ -25,6 +25,7 @@
  */
 
 import { useEmbedded } from "@/shared/lib/embedded";
+import { useBodyScrollLock } from "@/shared/hooks/useBodyScrollLock";
 import {
   useEffect,
   useRef,
@@ -361,7 +362,8 @@ export function EmptyState({
 // Modal
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Accessible overlay modal with focus trap and keyboard dismiss. */
+/** Accessible overlay modal with focus trap and keyboard dismiss.
+ *  Never taller than the screen: the title bar stays put and the content scrolls. */
 export function Modal({
   open,
   onClose,
@@ -376,6 +378,7 @@ export function Modal({
   width?: string;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  useBodyScrollLock(open);
 
   // Close on Escape
   useEffect(() => {
@@ -409,10 +412,10 @@ export function Modal({
         role="dialog"
         aria-modal
         aria-labelledby="modal-title"
-        className={`bg-white rounded-2xl w-full ${width} shadow-2xl`}
+        className={`bg-white rounded-2xl w-full ${width} shadow-2xl max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-ink/[0.07]">
+        <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-ink/[0.07] shrink-0">
           <h2
             id="modal-title"
             className="font-display font-bold text-[17px] text-ink"
@@ -427,7 +430,7 @@ export function Modal({
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="px-6 py-5">{children}</div>
+        <div className="px-6 py-5 flex-1 min-h-0 overflow-y-auto overscroll-contain">{children}</div>
       </div>
     </div>
   );
