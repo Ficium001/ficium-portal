@@ -19,6 +19,7 @@ import { bookingModule }       from '@/institution/booking/manifest'
 import { analyticsModule }     from '@/institution/analytics/manifest'
 import { notificationsModule } from '@/institution/notifications/manifest'
 import { settingsModule }      from '@/institution/settings/manifest'
+import { securityModule }      from '@/institution/security/manifest'
 import { productsModule }      from '@/institution/products/manifest'
 import { teamModule }          from '@/institution/team/manifest'
 import { auditModule }         from '@/institution/audit/manifest'
@@ -29,5 +30,5 @@ export const FEATURE_MODULES: readonly ModuleManifest[] = [
   bidApprovalModule, approvalChainsModule, dualControlModule,
   dealsModule, docTemplatesModule, esignModule, bookingModule,
   analyticsModule, notificationsModule,
-  settingsModule, productsModule, teamModule, auditModule,
+  settingsModule, securityModule, productsModule, teamModule, auditModule,
 ]

@@ -262,3 +262,46 @@ describe("refresh and logout", () => {
     expect(setCookie(res, RT_COOKIE)).toContain("Max-Age=0")
   })
 })
+
+describe("one realm per bank (ADR 0009)", () => {
+  const BANK = "https://absa.portal-uat.ficium.net"
+  const bankEnv = (over: Partial<Env> = {}) =>
+    env({ BANK_HOST_SUFFIX: ".portal-uat.ficium.net", KC_CLIENT_SECRET_ROOT: "root", ...over })
+
+  it("names the bank's realm from its address, and only for valid addresses", async () => {
+    const { bankRealm } = await import("./index")
+    expect(bankRealm("absa.portal-uat.ficium.net", ".portal-uat.ficium.net")).toBe("bank-absa")
+    expect(bankRealm("ABSA.portal-uat.ficium.net", ".portal-uat.ficium.net")).toBe("bank-absa")
+    expect(bankRealm("portal-uat.ficium.net", ".portal-uat.ficium.net")).toBeNull()
+    expect(bankRealm("a.b.portal-uat.ficium.net", ".portal-uat.ficium.net")).toBeNull()
+    expect(bankRealm("absa.portal-uat.ficium.net.evil.com", ".portal-uat.ficium.net")).toBeNull()
+    expect(bankRealm("absa.portal-uat.ficium.net", undefined)).toBeNull()
+  })
+
+  it("derives the realm's client secret as HMAC-SHA256(root, realm), like portal-api", async () => {
+    const { deriveSecret } = await import("./index")
+    // python: hmac.new(b"root", b"bank-absa", hashlib.sha256).hexdigest()
+    expect(await deriveSecret("root", "bank-absa")).toBe(
+      "4d9136154104014bda083bbd60a5cc501517c3ac45a04c61ade32d2c0d0ae892")
+    expect(await deriveSecret("root", "bank-absa")).not.toBe(await deriveSecret("root", "bank-mcb"))
+  })
+
+  it("sends a bank's users to the bank's own realm", async () => {
+    const res = await worker.fetch(new Request(`${BANK}/auth/login?return=/deals`), bankEnv())
+    const loc = new URL(res.headers.get("location") ?? "")
+    expect(loc.origin + loc.pathname).toBe(
+      "https://identity-uat.ficium.net/realms/bank-absa/protocol/openid-connect/auth")
+    expect(loc.searchParams.get("redirect_uri")).toBe(`${BANK}/auth/callback`)
+  })
+
+  it("stays off on a bank's address without the secret root (never the shared realm)", async () => {
+    const res = await worker.fetch(new Request(`${BANK}/auth/login`), bankEnv({ KC_CLIENT_SECRET_ROOT: undefined }))
+    expect(res.status).toBe(404)
+  })
+
+  it("the shared address keeps the shared realm", async () => {
+    const res = await worker.fetch(new Request(`${ORIGIN}/auth/login`), bankEnv())
+    expect(new URL(res.headers.get("location") ?? "").pathname).toBe(
+      "/realms/ficium/protocol/openid-connect/auth")
+  })
+})

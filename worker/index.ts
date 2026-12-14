@@ -17,6 +17,12 @@
 //
 // Off unless all four settings are present: KC_ISSUER, KC_CLIENT_ID
 // (vars, public) and KC_CLIENT_SECRET, SESSION_KEY (secrets, from Doppler).
+//
+// One realm per bank (ADR 0009): on a bank's own address, <slug>.portal-uat.ficium.net
+// (BANK_HOST_SUFFIX), sign-in goes to that bank's realm bank-<slug> on the same Keycloak,
+// with the client secret derived as HMAC-SHA256(KC_CLIENT_SECRET_ROOT, realm), exactly as
+// portal-api derives it when it creates the realm. Nothing per bank is configured here.
+// The shared address keeps the shared realm (KC_ISSUER) until every bank has moved.
 // =============================================================
 
 export interface Env {
@@ -25,6 +31,8 @@ export interface Env {
   KC_CLIENT_ID?: string       // ficium-portal
   KC_CLIENT_SECRET?: string   // secret
   SESSION_KEY?: string        // secret: base64 of 32 random bytes
+  BANK_HOST_SUFFIX?: string   // .portal-uat.ficium.net (a bank's address is <slug> + this)
+  KC_CLIENT_SECRET_ROOT?: string  // secret: root of the per-bank-realm client secrets
 }
 
 type Cfg = { issuer: string; clientId: string; clientSecret: string; key: CryptoKey }
@@ -126,13 +134,43 @@ function json(status: number, body: unknown, cookies: string[] = []): Response {
   return new Response(JSON.stringify(body), { status, headers: h })
 }
 
-async function config(env: Env): Promise<Cfg | null> {
+const SLUG = /^[a-z][a-z0-9-]{1,28}[a-z0-9]$/
+
+/** The bank realm for this hostname (absa.portal-uat.ficium.net -> bank-absa), or null. */
+export function bankRealm(hostname: string, suffix: string | undefined): string | null {
+  if (!suffix || !suffix.startsWith(".")) return null
+  const host = hostname.toLowerCase()
+  if (!host.endsWith(suffix.toLowerCase())) return null
+  const slug = host.slice(0, -suffix.length)
+  return SLUG.test(slug) && !slug.includes("--") ? `bank-${slug}` : null
+}
+
+/** HMAC-SHA256(root, realm) as hex: the realm's client secret (portal-api core/realms.py). */
+export async function deriveSecret(root: string, realm: string): Promise<string> {
+  const k = await crypto.subtle.importKey("raw", enc.encode(root), { name: "HMAC", hash: "SHA-256" },
+                                         false, ["sign"])
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode(realm)))
+  return [...mac].map((b) => b.toString(16).padStart(2, "0")).join("")
+}
+
+async function config(env: Env, req: Request): Promise<Cfg | null> {
   const { KC_ISSUER, KC_CLIENT_ID, KC_CLIENT_SECRET, SESSION_KEY } = env
-  if (!KC_ISSUER || !KC_CLIENT_ID || !KC_CLIENT_SECRET || !SESSION_KEY) return null
+  if (!KC_ISSUER || !KC_CLIENT_ID || !SESSION_KEY) return null
   const raw = Uint8Array.from(atob(SESSION_KEY), (c) => c.charCodeAt(0))
   if (raw.length !== 32) return null
+  const issuer = KC_ISSUER.replace(/\/+$/, "")
+  const realm = bankRealm(new URL(req.url).hostname, env.BANK_HOST_SUFFIX)
+  let clientIssuer = issuer
+  let clientSecret = KC_CLIENT_SECRET
+  if (realm) {
+    // A bank's own address: its own realm, its derived secret. Never the shared realm.
+    if (!env.KC_CLIENT_SECRET_ROOT || !issuer.includes("/realms/")) return null
+    clientIssuer = `${issuer.slice(0, issuer.indexOf("/realms/"))}/realms/${realm}`
+    clientSecret = await deriveSecret(env.KC_CLIENT_SECRET_ROOT, realm)
+  }
+  if (!clientSecret) return null
   const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"])
-  return { issuer: KC_ISSUER.replace(/\/+$/, ""), clientId: KC_CLIENT_ID, clientSecret: KC_CLIENT_SECRET, key }
+  return { issuer: clientIssuer, clientId: KC_CLIENT_ID, clientSecret, key }
 }
 
 async function tokenCall(cfg: Cfg, form: Record<string, string>): Promise<Response> {
@@ -205,10 +243,11 @@ async function callback(req: Request, cfg: Cfg): Promise<Response> {
   if (!t.refresh_token || !id || id.iss !== cfg.issuer || !audOk || id.nonce !== tx.n) return fail("signin_failed")
 
   // Second factor: the realm's "bank browser" flow stamps amr "otp" when the code was
-  // entered. The sign-in that only enrols the authenticator app does not, so ask once
-  // more (password + code); portal-api refuses any token without it as well.
+  // entered, or "hwk" for a passkey (a bank may choose either, ADR 0009). The sign-in that
+  // only enrols the factor does not, so ask once more; portal-api refuses any token
+  // without one as well.
   const amr = Array.isArray(id.amr) ? id.amr : []
-  if (!amr.includes("otp")) {
+  if (!amr.includes("otp") && !amr.includes("hwk")) {
     if (tx.p) return fail("mfa_required")
     return startSignIn(req, cfg, safeReturn(tx.r), true)
   }
@@ -271,7 +310,7 @@ export default {
     const { pathname } = new URL(req.url)
     if (!pathname.startsWith("/auth/")) return env.ASSETS.fetch(req)
 
-    const cfg = await config(env)
+    const cfg = await config(env, req)
     if (!cfg) return json(404, { error: "not_enabled" })
     if (pathname === "/auth/login" && req.method === "GET") return login(req, cfg)
     if (pathname === "/auth/callback" && req.method === "GET") return callback(req, cfg)

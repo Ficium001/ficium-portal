@@ -50,6 +50,9 @@ jobs:
         env:
           KC_CLIENT_SECRET: ${{ secrets.KC_CLIENT_SECRET }}
           SESSION_KEY: ${{ secrets.SESSION_KEY }}
+          # Root of each bank realm's client secret (ADR 0009); same value as portal-api's
+          # KEYCLOAK_PORTAL_CLIENT_ROOT. Without it, banks' own addresses keep sign-in off.
+          KC_CLIENT_SECRET_ROOT: ${{ secrets.KC_CLIENT_SECRET_ROOT }}
         run: |
           set -euo pipefail
           if [ -z "${KC_CLIENT_SECRET}" ] || [ -z "${SESSION_KEY}" ]; then
@@ -70,6 +73,9 @@ jobs:
             exit 1
           fi
           umask 077
-          node -e 'process.stdout.write(JSON.stringify({KC_CLIENT_SECRET: process.env.KC_CLIENT_SECRET, SESSION_KEY: process.env.SESSION_KEY}))' > "${RUNNER_TEMP}/worker-secrets.json"
+          KC_CLIENT_SECRET_ROOT="$(printf '%s' "${KC_CLIENT_SECRET_ROOT:-}" | tr -d '[:space:]')"
+          export KC_CLIENT_SECRET_ROOT
+          [ -n "${KC_CLIENT_SECRET_ROOT}" ] || echo "::warning::KC_CLIENT_SECRET_ROOT not synced: banks' own addresses keep sign-in off"
+          node -e 'const s={KC_CLIENT_SECRET: process.env.KC_CLIENT_SECRET, SESSION_KEY: process.env.SESSION_KEY}; if (process.env.KC_CLIENT_SECRET_ROOT) s.KC_CLIENT_SECRET_ROOT = process.env.KC_CLIENT_SECRET_ROOT; process.stdout.write(JSON.stringify(s))' > "${RUNNER_TEMP}/worker-secrets.json"
           npx --yes wrangler@4.169.1 secret bulk "${RUNNER_TEMP}/worker-secrets.json" --env uat
           rm -f "${RUNNER_TEMP}/worker-secrets.json"

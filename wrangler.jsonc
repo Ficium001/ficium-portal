@@ -23,18 +23,28 @@
   "env": {
     "uat": {
       "name": "ficium-portal-uat",
-      "routes": [{ "pattern": "portal-uat.ficium.net", "custom_domain": true }],
+      // Each bank's own address, <slug>.portal-uat.ficium.net (ADR 0009): needs a proxied
+      // wildcard DNS record *.portal-uat and an Advanced certificate covering it.
+      "routes": [
+        { "pattern": "portal-uat.ficium.net", "custom_domain": true },
+        { "pattern": "*.portal-uat.ficium.net/*", "zone_name": "ficium.net" }
+      ],
       "vars": {
         "KC_ISSUER": "https://identity-uat.ficium.net/realms/ficium",
-        "KC_CLIENT_ID": "ficium-portal"
+        "KC_CLIENT_ID": "ficium-portal",
+        "BANK_HOST_SUFFIX": ".portal-uat.ficium.net"
       }
     },
     "prd": {
       "name": "ficium-portal-prd",
-      "routes": [{ "pattern": "portal.ficium.net", "custom_domain": true }],
+      "routes": [
+        { "pattern": "portal.ficium.net", "custom_domain": true },
+        { "pattern": "*.portal.ficium.net/*", "zone_name": "ficium.net" }
+      ],
       "vars": {
         "KC_ISSUER": "https://identity.ficium.net/realms/ficium",
-        "KC_CLIENT_ID": "ficium-portal"
+        "KC_CLIENT_ID": "ficium-portal",
+        "BANK_HOST_SUFFIX": ".portal.ficium.net"
       }
     }
   }
