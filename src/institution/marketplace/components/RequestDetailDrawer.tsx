@@ -2,6 +2,7 @@ import { useState }        from "react";
 import { X, FileText, MessageSquare, Download, User, DollarSign, TrendingUp, Zap, Briefcase, AlertCircle, Layers } from "lucide-react";
 import RequestChat         from "@/shared/components/RequestChat";
 import type { MarketplaceRequest, LoanRecord } from "@/institution/types/institution";
+import { useBodyScrollLock } from "@/shared/hooks/useBodyScrollLock";
 import { SectionLabel, DetailStat, ProfileStat } from "./MarketplacePrimitives";
 
 interface Props {
@@ -299,6 +300,7 @@ function buildPDFHtml(f: ReturnType<typeof useFields>, request: MarketplaceReque
 
 // ── Component ─────────────────────────────────────────────────────────────────
 export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejecting, rejectError }: Props) {
+  useBodyScrollLock(true);
   const [tab,             setTab]             = useState<"details" | "chat">("details");
   const [markerComment,   setMarkerComment]   = useState("");
   const [approverComment, setApproverComment] = useState("");
@@ -318,7 +320,7 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-ink/50 backdrop-blur-xs" onClick={onClose}>
-      <div className="relative bg-white rounded-3xl shadow-[0_32px_80px_rgba(10,10,26,0.28)] w-full max-w-5xl max-h-[94vh] flex flex-col overflow-hidden"
+      <div className="relative bg-white rounded-3xl shadow-[0_32px_80px_rgba(10,10,26,0.28)] w-full max-w-5xl max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden"
            onClick={e => e.stopPropagation()}>
 
         {/* Header */}

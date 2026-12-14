@@ -4,6 +4,7 @@ import { zodResolver }      from "@hookform/resolvers/zod";
 import { z }                from "zod";
 import { X, Zap, Layers }   from "lucide-react";
 import type { MarketplaceRequest } from "@/institution/types/institution";
+import { useBodyScrollLock } from "@/shared/hooks/useBodyScrollLock";
 
 const bidSchema = z.object({
   rate:           z.number().min(0.001).max(1),
@@ -29,6 +30,7 @@ interface BidModalProps {
 const fmt = (v: number) => v >= 1_000_000 ? `MUR ${(v / 1_000_000).toFixed(1)}M` : `MUR ${Number(v).toLocaleString()}`;
 
 export function BidModal({ request, onClose, onSubmit, isSubmitting, error }: BidModalProps) {
+  useBodyScrollLock(true);
   const { register, handleSubmit, watch, formState: { errors } } = useForm<z.infer<typeof bidSchema>>({
     resolver: zodResolver(bidSchema),
     defaultValues: { rate_type: "fixed", amount_offered: request.amount, term_months: request.term_months ?? 12 },
@@ -79,7 +81,7 @@ export function BidModal({ request, onClose, onSubmit, isSubmitting, error }: Bi
 
   return (
     <div className="fixed inset-0 bg-ink/40 backdrop-blur-xs flex items-center justify-center z-60 p-4" onClick={onClose}>
-      <div className="bg-white rounded-2xl w-full max-w-md shadow-xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-white rounded-2xl w-full max-w-md shadow-xl max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between p-6 border-b border-ink/[0.07]">
           <div>
             <h2 className="font-display font-bold text-[17px] text-ink">Place bid</h2>
