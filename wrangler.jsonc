@@ -23,11 +23,13 @@
   "env": {
     "uat": {
       "name": "ficium-portal-uat",
-      // Each bank's own address, <slug>.portal-uat.ficium.net (ADR 0009): needs a proxied
-      // wildcard DNS record *.portal-uat and an Advanced certificate covering it.
+      // Each bank's own address, <slug>.portal-uat.ficium.net (ADR 0009): one custom domain
+      // per bank (Cloudflare creates its DNS record and certificate, free). Add a line when a
+      // bank is provisioned; switch to one wildcard route + Advanced Certificate Manager once
+      // onboarding is frequent.
       "routes": [
         { "pattern": "portal-uat.ficium.net", "custom_domain": true },
-        { "pattern": "*.portal-uat.ficium.net/*", "zone_name": "ficium.net" }
+        { "pattern": "absa.portal-uat.ficium.net", "custom_domain": true }
       ],
       "vars": {
         "KC_ISSUER": "https://identity-uat.ficium.net/realms/ficium",
@@ -37,10 +39,8 @@
     },
     "prd": {
       "name": "ficium-portal-prd",
-      "routes": [
-        { "pattern": "portal.ficium.net", "custom_domain": true },
-        { "pattern": "*.portal.ficium.net/*", "zone_name": "ficium.net" }
-      ],
+      // Banks' own addresses (<slug>.portal.ficium.net, ADR 0009): one custom domain each, as in uat.
+      "routes": [{ "pattern": "portal.ficium.net", "custom_domain": true }],
       "vars": {
         "KC_ISSUER": "https://identity.ficium.net/realms/ficium",
         "KC_CLIENT_ID": "ficium-portal",
