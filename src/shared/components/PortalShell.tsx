@@ -39,6 +39,7 @@ import {
   BarChart2, Gift, FolderCheck, GitBranch, PenLine, FileType2, Inbox, Zap,
 } from 'lucide-react'
 import { signOut as ficiumSignOut, getTokenPayload, hasSession } from '@/shared/lib/ficiumAuth'
+import { idleTimes } from '@/shared/lib/idle'
 import { useMyGroup } from '@/shared/hooks/useMyGroup'
 import { MODULE_CATALOGUE, allowedModules, filterByEntitlement, type PortalModule } from '@/shared/lib/modules'
 import { useMyInstitution } from '@/institution/hooks/useInstitution'
@@ -47,10 +48,6 @@ import { FlowBar } from '@/shared/components/FlowBar'
 import { usePortalUnreadCount } from '@/institution/notifications/hooks/usePortalNotifications'
 import { NAV_BY_STAGE, NAV_BADGES } from '@/app/registry'
 import { useCounts } from '@/app/registry/useCounts'
-
-// ─── Constants ───────────────────────────────────────────────
-const IDLE_WARN_MS   = 4 * 60 * 1000
-const IDLE_LOGOUT_MS = 5 * 60 * 1000
 
 // ─── Icon resolver ───────────────────────────────────────────
 const ICON_MAP: Record<string, React.ElementType> = {
@@ -69,12 +66,13 @@ function useSessionGuard(onSignOut: () => void) {
   const lastActivity = useRef(Date.now())
   const reset = useCallback(() => { lastActivity.current = Date.now(); setIdleWarning(false) }, [])
   useEffect(() => {
+    const { warnMs, logoutMs } = idleTimes(getTokenPayload()?.idle_timeout_minutes)
     const events = ['mousemove', 'keydown', 'pointerdown', 'scroll']
     events.forEach(e => window.addEventListener(e, reset, { passive: true }))
     const tick = setInterval(() => {
       const idle = Date.now() - lastActivity.current
-      if (idle >= IDLE_LOGOUT_MS) onSignOut()
-      else if (idle >= IDLE_WARN_MS) setIdleWarning(true)
+      if (idle >= logoutMs) onSignOut()
+      else if (idle >= warnMs) setIdleWarning(true)
       else setIdleWarning(false)
     }, 10_000)
     return () => { events.forEach(e => window.removeEventListener(e, reset)); clearInterval(tick) }

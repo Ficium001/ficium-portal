@@ -23,18 +23,28 @@
   "env": {
     "uat": {
       "name": "ficium-portal-uat",
-      "routes": [{ "pattern": "portal-uat.ficium.net", "custom_domain": true }],
+      // Each bank's own address, <slug>.portal-uat.ficium.net (ADR 0009): one custom domain
+      // per bank (Cloudflare creates its DNS record and certificate, free). Add a line when a
+      // bank is provisioned; switch to one wildcard route + Advanced Certificate Manager once
+      // onboarding is frequent.
+      "routes": [
+        { "pattern": "portal-uat.ficium.net", "custom_domain": true },
+        { "pattern": "absa.portal-uat.ficium.net", "custom_domain": true }
+      ],
       "vars": {
         "KC_ISSUER": "https://identity-uat.ficium.net/realms/ficium",
-        "KC_CLIENT_ID": "ficium-portal"
+        "KC_CLIENT_ID": "ficium-portal",
+        "BANK_HOST_SUFFIX": ".portal-uat.ficium.net"
       }
     },
     "prd": {
       "name": "ficium-portal-prd",
+      // Banks' own addresses (<slug>.portal.ficium.net, ADR 0009): one custom domain each, as in uat.
       "routes": [{ "pattern": "portal.ficium.net", "custom_domain": true }],
       "vars": {
         "KC_ISSUER": "https://identity.ficium.net/realms/ficium",
-        "KC_CLIENT_ID": "ficium-portal"
+        "KC_CLIENT_ID": "ficium-portal",
+        "BANK_HOST_SUFFIX": ".portal.ficium.net"
       }
     }
   }
