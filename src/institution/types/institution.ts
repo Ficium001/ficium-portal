@@ -64,6 +64,8 @@ export interface Institution {
   primary_contact_phone?: string
   created_at: string
   updated_at: string
+  /** Set by Ficium (portal admin site), read-only here: how this bank's bids reach borrowers. */
+  bid_disclosure?: 'named' | 'anonymous'
 }
 
 export interface InstitutionUser {
@@ -90,6 +92,8 @@ export interface InstitutionBid {
   term_months: number
   conditions?: Record<string, unknown>
   status: BidStatus
+  /** The borrower's identity reached this bank before acceptance (named bid + borrower consent). */
+  identity_disclosed?: boolean
   submitted_via: IntegrationMode
   response_time_ms?: number
   submitted_at: string
@@ -198,6 +202,8 @@ export interface MarketplaceRequest {
   // Ficium risk assessment (surfaced from portal DB sync)
   ficium_risk_tier?: 'A' | 'B' | 'C' | 'D' | null
   ficium_score?: number | null
+  /** The borrower agreed to be named to banks that bid with their name (contract 1.11.0). */
+  named_bidder_consent?: boolean
   already_bid?: boolean
   // Present only for mixed_portfolio (multi-product basket) requests
   allocation_mode?: 'client_specified' | 'institution_decides' | null

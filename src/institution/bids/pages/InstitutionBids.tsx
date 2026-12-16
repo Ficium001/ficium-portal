@@ -28,6 +28,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { InstitutionBid } from "@/institution/types/institution";
 import { useMyBids, useMyInstitution, useWithdrawBid } from "@/institution/hooks/useInstitution";
 import { portalApi } from "@/shared/lib/portalApi";
+import { useDisclosedIdentity } from "@/shared/hooks/useDisclosedIdentity";
 import { formatDistanceToNow, formatRate, formatAmount } from "@/institution/lib/utils";
 import {
   SectionHeader, KpiCard, FilterPills, DataTable, DataRow, Td,
@@ -78,6 +79,22 @@ function useBidReveal(bidId: string | null) {
 // ─────────────────────────────────────────────────────────────────────────────
 // Phase 2 borrower identity panel (shown on accepted bids only)
 // ─────────────────────────────────────────────────────────────────────────────
+
+// Before acceptance: shared because this bank bid with its name and the borrower agreed.
+function DisclosedIdentityPanel({ requestId }: { requestId: string }) {
+  const { data: who } = useDisclosedIdentity(requestId, true)
+  if (!who) return null
+  return (
+    <div className="mt-3 bg-emerald-50 border border-emerald-200 rounded-xl p-4 space-y-1.5">
+      <div className="text-[11px] font-bold text-emerald-700 uppercase tracking-widest">Client named to you</div>
+      <div className="text-[14px] font-bold text-ink">{who.full_name}</div>
+      {who.email && <a href={`mailto:${who.email}`} className="block text-[13px] text-ficium hover:underline">{who.email}</a>}
+      {who.phone && <a href={`tel:${who.phone}`} className="block text-[13px] text-ficium hover:underline">{who.phone}</a>}
+      {who.document_number && <div className="text-[12px] text-ink/80">NIC {who.document_number}</div>}
+      <p className="text-[11px] text-emerald-700">Shared because you bid with your name and the client agreed.</p>
+    </div>
+  )
+}
 
 function BorrowerRevealPanel({ bidId }: { bidId: string }) {
   const { data: reveal, isLoading } = useBidReveal(bidId)
@@ -217,6 +234,7 @@ function BidDetailPanel({
                 Withdraw bid
               </button>
             )}
+            {bid.status !== "accepted" && bid.identity_disclosed && <DisclosedIdentityPanel requestId={bid.request_id} />}
             {bid.status === "accepted" && (
               <div>
                 <div className="flex items-center gap-2 text-[13px] text-emerald-600 font-semibold">

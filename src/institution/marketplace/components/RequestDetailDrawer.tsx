@@ -4,6 +4,7 @@ import RequestChat         from "@/shared/components/RequestChat";
 import type { MarketplaceRequest, LoanRecord } from "@/institution/types/institution";
 import { useBodyScrollLock } from "@/shared/hooks/useBodyScrollLock";
 import { SectionLabel, DetailStat, ProfileStat } from "./MarketplacePrimitives";
+import { useDisclosedIdentity } from "@/shared/hooks/useDisclosedIdentity";
 
 interface Props {
   request: MarketplaceRequest;
@@ -309,6 +310,8 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
   const f        = useFields(request);
   const isCredit = CREDIT_PRODUCT_CODES.has(request.product_code ?? "");
   const isUrgent = new Date(request.bid_window_closes_at).getTime() - Date.now() < 60 * 60 * 1000;
+  // Asked only when the borrower agreed; the API answers 404 until this bank holds a named bid.
+  const { data: identity } = useDisclosedIdentity(request.id, !!request.named_bidder_consent);
 
   const downloadPDF = () => {
     const html = buildPDFHtml(f, request, markerComment, approverComment, isCredit);
@@ -363,6 +366,26 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
                 {request.term_months && <DetailStat label="Term" value={`${request.term_months} months`} bold />}
                 {request.bid_window_closes_at && <DetailStat label="Bid window closes" value={fmtDate(request.bid_window_closes_at)} accent={isUrgent ? "red" : undefined} />}
               </div>
+
+              {/* Borrower consent / disclosed identity (contract 1.11.0) */}
+              {identity ? (
+                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
+                  <SectionLabel icon={<User className="w-3.5 h-3.5" />} text="Client identity (shared because you bid with your name)" />
+                  <div className="grid grid-cols-2 gap-x-6 gap-y-2 mt-2 text-[13px]">
+                    <div className="col-span-2 text-[15px] font-bold text-ink">{identity.full_name}</div>
+                    {identity.email && <a href={`mailto:${identity.email}`} className="text-ficium hover:underline">{identity.email}</a>}
+                    {identity.phone && <a href={`tel:${identity.phone}`} className="text-ficium hover:underline">{identity.phone}</a>}
+                    {identity.document_number && <div><span className="text-muted">NIC </span>{identity.document_number}</div>}
+                    {identity.date_of_birth && <div><span className="text-muted">Born </span>{fmtDate(identity.date_of_birth)}</div>}
+                    {identity.address && <div className="col-span-2 text-ink/80">{identity.address}</div>}
+                  </div>
+                  <p className="text-[11px] text-emerald-700 mt-3">Use only to assess this request (for example an MCIB check). Every disclosure is recorded.</p>
+                </div>
+              ) : request.named_bidder_consent ? (
+                <p className="text-[12px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5">
+                  This client agreed to be named to banks that bid with their name.
+                </p>
+              ) : null}
 
               {/* Purpose */}
               {f.loanPurpose && (

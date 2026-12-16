@@ -96,6 +96,18 @@ function ProfileTab({ institution }: { institution: Institution }) {
             <div className="w-44 text-[12px] text-muted shrink-0">Compliance status</div>
             <StatusBadge status={institution.compliance_status} size="xs" />
           </div>
+          {/* How this bank bids: set by Ficium, never by the bank */}
+          <div className="flex items-start px-5 py-3.5">
+            <div className="w-44 text-[12px] text-muted shrink-0">Your bids</div>
+            <div className="text-[13px] text-ink">
+              <div className="font-medium">{institution.bid_disclosure === "anonymous" ? "Anonymous" : "With your name"}</div>
+              <div className="text-[12px] text-muted mt-0.5">
+                {institution.bid_disclosure === "anonymous"
+                  ? "Borrowers see \"Anonymous institution\" until they accept your offer, and you see anonymous borrowers."
+                  : "Borrowers see your name. A borrower who agreed to it is named to you once you bid."}
+              </div>
+            </div>
+          </div>
           {/* Onboarding stage */}
           <div className="flex items-center px-5 py-3.5">
             <div className="w-44 text-[12px] text-muted shrink-0">Onboarding stage</div>
