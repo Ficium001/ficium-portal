@@ -22,8 +22,8 @@ const FIELDS: { key: keyof ConfigFields; label: string; show: (v: ConfigFields[k
     show: (v) => (v === 'use_rule' ? "Use the rule's price" : 'Skip the request') },
   { key: 'max_bids_per_day', label: 'Bids a day (whole bank)', show: (v) => String(v) },
   { key: 'max_amount_per_day', label: 'Amount a day (whole bank)', show: (v) => mur(Number(v)) },
-  { key: 'product_codes', label: 'Products',
-    show: (v) => (Array.isArray(v) && v.length ? v.map(productLabel).join(', ') : 'Every product you have enabled') },
+  { key: 'product_codes', label: 'Products sent to your engine',
+    show: (v) => (Array.isArray(v) && v.length ? v.map(productLabel).join(', ') : 'Every product you are licensed for') },
 ]
 
 function ChangeTable({ rows }: { rows: { field: string; before: string; after: string }[] }) {
@@ -289,7 +289,9 @@ export function SetupPanel({ o }: { o: AutobidOverview }) {
           </FormField>
         </div>
 
-        <FormField label="Products" hint="None selected = every product your bank has enabled.">
+        {needsEngine && (
+        <FormField label="Products sent to your decision engine"
+                   hint="None selected = every product your bank is licensed for. Ficium rules always bid only on the products each rule names.">
           <div className="flex flex-wrap gap-1.5">
             {o.vocabulary.products.map((p) => {
               const on = (draft.product_codes ?? []).includes(p)
@@ -308,6 +310,7 @@ export function SetupPanel({ o }: { o: AutobidOverview }) {
             })}
           </div>
         </FormField>
+        )}
 
         {rows.length > 0 && (
           <div className="space-y-3 border-t border-line pt-4">

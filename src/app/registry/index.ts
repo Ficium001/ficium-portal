@@ -40,6 +40,7 @@ export const USED_MODULE_KEYS: ReadonlySet<string> = new Set(
     ...(m.dealSteps ?? []).map((t) => t.moduleKey),
     ...(m.inboxQueues ?? []).map((q) => q.moduleKey),
     ...(m.setupSections ?? []).map((s) => s.moduleKey),
+    ...(m.productPanels ?? []).map((p) => p.moduleKey),
   ]),
 )
 

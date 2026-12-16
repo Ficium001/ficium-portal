@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest'
 import { MODULE_CATALOGUE } from '@/shared/lib/modules'
 import { MODULES, ROUTES, FLOW_STEPS, NAV_BY_STAGE, USED_MODULE_KEYS } from '.'
-import { DEAL_STEPS, DEAL_TABS, INBOX_QUEUES, SETUP_SECTIONS } from './select'
+import { DEAL_STEPS, DEAL_TABS, INBOX_QUEUES, PRODUCT_PANELS, SETUP_SECTIONS } from './select'
 import { STAGES } from './stages'
 
 const INSTITUTION_KEYS = new Set(
@@ -43,6 +43,11 @@ describe('module registry', () => {
     expect(dupes(DEAL_TABS.map((t) => t.key))).toEqual([])
     expect(dupes(DEAL_STEPS.map((s) => s.key))).toEqual([])
     expect(dupes(FLOW_STEPS.map((s) => s.key))).toEqual([])
+    expect(dupes(PRODUCT_PANELS.map((p) => p.key))).toEqual([])
+  })
+
+  it('autobid shows its rules on each product (Products page)', () => {
+    expect(PRODUCT_PANELS.find((p) => p.key === 'autobid-rules')?.moduleKey).toBe('inst:autobid')
   })
 
   it('every nav item and flow step points at a registered route', () => {

@@ -55,18 +55,21 @@ function parse(p: Predicate | undefined): { products: string[]; conds: Cond[] } 
 }
 
 export function RuleBuilder({
-  vocabulary, existing, onClose,
+  vocabulary, existing, onClose, initialProducts,
 }: {
   vocabulary: Vocabulary
   existing?: RuleDetail | null
   onClose: () => void
+  /** Products ticked for a new rule (from a product's card on the Products page). */
+  initialProducts?: string[]
 }) {
   const v = existing?.current_version
   const initial = useMemo(() => parse(v?.predicate), [v])
   const [name, setName]         = useState(existing?.rule.name ?? '')
   const [description, setDesc]  = useState(existing?.rule.description ?? '')
   const [priority, setPriority] = useState(String(existing?.rule.priority ?? 100))
-  const [products, setProducts] = useState<string[]>(initial.products)
+  const [products, setProducts] = useState<string[]>(
+    existing ? initial.products : (initialProducts ?? []).filter((p) => vocabulary.products.includes(p)))
   const [conds, setConds]       = useState<Cond[]>(initial.conds.length || existing ? initial.conds : [emptyCond()])
   const [rate, setRate]         = useState(String(v?.action.rate_pct ?? ''))
   const [tierRates, setTierRates] = useState<Record<string, string>>(

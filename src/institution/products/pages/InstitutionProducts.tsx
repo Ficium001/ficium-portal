@@ -20,7 +20,7 @@ import {
   Users, ToggleRight, ToggleLeft,
 } from "lucide-react";
 import {
-  useProducts, useMyInstitution,
+  useProducts,
   useBenefits, useCreateBenefit, useUpdateBenefit,
   useDeactivateBenefit, useBenefitCategories,
 } from "@/institution/hooks/useInstitution";
@@ -30,6 +30,10 @@ import {
   FormField, inputCls, Btn, Modal,
 } from "@/institution/components/primitives";
 import { PageFrame } from "@/shared/components/PageFrame"
+import { useModulesAccess } from "@/shared/hooks/useModuleAccess";
+import { PRODUCT_PANELS } from "@/app/registry/select";
+
+const PANEL_KEYS = PRODUCT_PANELS.map(p => p.moduleKey);
 
 // ─── Helpers ──────────────────────────────────────────────────
 
@@ -40,17 +44,25 @@ function fmtAmt(a: number | null | undefined) {
   return a != null ? `MUR ${Number(a).toLocaleString()}` : "—";
 }
 
-type LimitMap = Record<string, { minRate: string; maxRate: string; minAmount: string; maxAmount: string }>;
-const emptyLimit = () => ({ minRate: "", maxRate: "", minAmount: "", maxAmount: "" });
+interface Limits { minRate: string; maxRate: string; minAmount: string; maxAmount: string; minTerm: string; maxTerm: string }
+type LimitMap = Record<string, Limits>;
+const emptyLimit = (): Limits => ({ minRate: "", maxRate: "", minAmount: "", maxAmount: "", minTerm: "", maxTerm: "" });
 
 /** One row of institution.product_config, as GET /institution/product-limits returns it. */
 interface ProductLimitRow {
   product_id: string;
+  /** Licensed by Ficium for this bank. Bids are only accepted on licensed products. */
+  enabled:    boolean;
   min_rate:   number | string | null;
   max_rate:   number | string | null;
   min_amount: number | string | null;
   max_amount: number | string | null;
+  min_term_months: number | null;
+  max_term_months: number | null;
 }
+
+/** PUT /institution/product-limits answer: applied now, or waiting for a second person. */
+interface LimitsSubmitted { pending: boolean; status: "executed" | "pending_approval"; action_id: string }
 
 const LIMITS_QK = ["institution", "product-limits"] as const;
 
@@ -58,12 +70,14 @@ const LIMITS_QK = ["institution", "product-limits"] as const;
 const pct = (v: number | string | null) =>
   v === null || v === "" ? "" : String(+(Number(v) * 100).toFixed(4));
 const num = (v: number | string | null) => (v === null || v === "" ? "" : String(Number(v)));
-const toLimit = (r: ProductLimitRow) => ({
+const toLimit = (r: ProductLimitRow): Limits => ({
   minRate: pct(r.min_rate), maxRate: pct(r.max_rate),
   minAmount: num(r.min_amount), maxAmount: num(r.max_amount),
+  minTerm: num(r.min_term_months), maxTerm: num(r.max_term_months),
 });
 const fromPct = (v: string) => (v.trim() ? parseFloat(v) / 100 : null);
 const fromNum = (v: string) => (v.trim() ? parseFloat(v) : null);
+const fromInt = (v: string) => (v.trim() ? parseInt(v, 10) : null);
 
 const CAT_ICONS: Record<string, React.ElementType> = {
   fee_waiver:       Tag,
@@ -399,15 +413,18 @@ function ProductBenefits({
 // ─── ProductRow ───────────────────────────────────────────────
 
 function ProductRow({
-  product, licensed, limits, saved, onLimitChange, onSave, allBenefits,
+  product, licensed, limits, saved, onLimitChange, onSave, allBenefits, panelAccess,
 }: {
   product:       Product;
   licensed:      boolean;
-  limits:        { minRate: string; maxRate: string; minAmount: string; maxAmount: string };
-  saved:         boolean;
+  limits:        Limits;
+  /** After a save: applied now, or sent for a second person's approval. */
+  saved:         "executed" | "pending_approval" | null;
   onLimitChange: (field: string, value: string) => void;
   onSave:        () => Promise<void>;
   allBenefits:   Benefit[];
+  /** Module keys of the product panels this user may see (registry: productPanels). */
+  panelAccess:   Record<string, boolean>;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [saving,   setSaving]   = useState(false);
@@ -499,21 +516,25 @@ function ProductRow({
           {licensed ? (
             <>
               {/* Limits section */}
-              <p className="text-[13px] font-semibold text-ink mb-1">Institution-level limits</p>
+              <p className="text-[13px] font-semibold text-ink mb-1">Your product policy</p>
               <p className="text-[12px] text-muted mb-4">
-                Override platform defaults within the caps shown above. Leave blank to use platform defaults.
+                Every bid on this product, by hand or by autobid, must fall inside these limits. They must sit
+                within Ficium&apos;s caps shown above. Leave a box empty for no limit. A change needs a second
+                person to approve it, unless your bank has switched that off in Setup › Controls.
               </p>
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
                 {[
                   { field: "minRate",   label: "Min rate (%)",     placeholder: rc?.min_rate   ? `${(rc.min_rate * 100).toFixed(2)}` : "e.g. 7.5"     },
                   { field: "maxRate",   label: "Max rate (%)",     placeholder: rc?.max_rate   ? `${(rc.max_rate * 100).toFixed(2)}` : "e.g. 18.0"    },
                   { field: "minAmount", label: "Min amount (MUR)", placeholder: rc?.min_amount ? `${rc.min_amount}` : "e.g. 50000"   },
                   { field: "maxAmount", label: "Max amount (MUR)", placeholder: rc?.max_amount ? `${rc.max_amount}` : "e.g. 2000000" },
+                  { field: "minTerm",   label: "Min term (months)", placeholder: rc?.min_term_months ? `${rc.min_term_months}` : "e.g. 6" },
+                  { field: "maxTerm",   label: "Max term (months)", placeholder: rc?.max_term_months ? `${rc.max_term_months}` : "e.g. 84" },
                 ].map(({ field, label, placeholder }) => (
                   <FormField key={field} label={label}>
                     <input
                       type="number"
-                      value={(limits as Record<string, string>)[field]}
+                      value={limits[field as keyof Limits]}
                       onChange={e => onLimitChange(field, e.target.value)}
                       placeholder={placeholder}
                       className={inputCls}
@@ -522,17 +543,26 @@ function ProductRow({
                 ))}
               </div>
               <Btn variant="primary" size="sm" icon={saved ? Check : undefined} onClick={handleSave} loading={saving}>
-                {saved ? "Saved" : "Save limits"}
+                {saved === "executed" ? "Saved" : saved === "pending_approval" ? "Sent for approval" : "Save limits"}
               </Btn>
+              {saved === "pending_approval" && (
+                <p role="status" className="mt-2 text-[12px] text-muted">
+                  A second person must approve the new limits in Approvals. Until then the current limits apply.
+                </p>
+              )}
               {saveError && <p role="alert" className="mt-2 text-[12px] text-red-700">{saveError}</p>}
+
+              {PRODUCT_PANELS.filter(pp => panelAccess[pp.moduleKey]).map(pp => (
+                <div key={pp.key}>{pp.render(product)}</div>
+              ))}
 
               {/* Benefits section */}
               <ProductBenefits product={product} allBenefits={allBenefits} />
             </>
           ) : (
             <p className="text-[13px] text-muted">
-              This product requires the <code className="font-mono text-ficium">marketplace</code> module.
-              Contact your Ficium account manager to enable it.
+              Your bank isn&apos;t licensed for this product yet, so it can&apos;t bid on it.
+              Ask your Ficium account manager to enable it.
             </p>
           )}
         </div>
@@ -545,14 +575,13 @@ function ProductRow({
 
 export default function InstitutionProducts() {
   const { data: products = [],   isLoading } = useProducts();
-  const { data: institution }                = useMyInstitution();
   const { data: benefits = [],   isLoading: benefitsLoading } = useBenefits();
 
   const [familyFilter, setFamilyFilter] = useState("all");
   const [limits,       setLimits]       = useState<LimitMap>({});
-  const [saved,        setSaved]        = useState<Record<string, boolean>>({});
+  const [saved,        setSaved]        = useState<Record<string, LimitsSubmitted["status"] | null>>({});
+  const panelAccess = useModulesAccess(PANEL_KEYS).allowed;
 
-  const modules  = institution?.modules ?? [];
   const families = Array.from(new Set(products.map(p => p.family_label ?? "Other")));
 
   const filtered = products.filter(
@@ -580,17 +609,22 @@ export default function InstitutionProducts() {
 
   const saveLimits = async (product: { id: string }) => {
     const l = getLimits(product.id);
-    await portalApi.put(`/institution/product-limits/${product.id}`, {
-      min_rate:   fromPct(l.minRate),
-      max_rate:   fromPct(l.maxRate),
-      min_amount: fromNum(l.minAmount),
-      max_amount: fromNum(l.maxAmount),
+    const res = await portalApi.put<LimitsSubmitted>(`/institution/product-limits/${product.id}`, {
+      min_rate:        fromPct(l.minRate),
+      max_rate:        fromPct(l.maxRate),
+      min_amount:      fromNum(l.minAmount),
+      max_amount:      fromNum(l.maxAmount),
+      min_term_months: fromInt(l.minTerm),
+      max_term_months: fromInt(l.maxTerm),
     });
     await qc.invalidateQueries({ queryKey: LIMITS_QK });
-    setLimits(prev => { const next = { ...prev }; delete next[product.id]; return next; });
-    setSaved(prev => ({ ...prev, [product.id]: true }));
-    setTimeout(() => setSaved(prev => ({ ...prev, [product.id]: false })), 2500);
+    if (res.status === "executed") {
+      setLimits(prev => { const next = { ...prev }; delete next[product.id]; return next; });
+      setTimeout(() => setSaved(prev => ({ ...prev, [product.id]: null })), 2500);
+    }
+    setSaved(prev => ({ ...prev, [product.id]: res.status }));
   };
+  const isLicensed = (id: string) => !!savedLimits.find(x => x.product_id === id)?.enabled;
 
   return (
     <PageFrame className="p-6 lg:p-8 max-w-[1100px] mx-auto">
@@ -600,7 +634,9 @@ export default function InstitutionProducts() {
       />
 
       <InlineAlert variant="info">
-        Platform-level caps are set by Ficium. Your limits must fall within those caps. Benefits are shown to clients on every bid you submit for that product.
+        Ficium licenses the products you can bid on and sets the platform caps. For each licensed product you set
+        your policy: the limits every bid must respect, the benefits shown to clients, and the autobid rules that
+        bid on it.
       </InlineAlert>
 
       <div className="my-5">
@@ -629,12 +665,13 @@ export default function InstitutionProducts() {
             <ProductRow
               key={p.id}
               product={p}
-              licensed={modules.includes("marketplace")}
+              licensed={isLicensed(p.id)}
               limits={getLimits(p.id)}
-              saved={!!saved[p.id]}
+              saved={saved[p.id] ?? null}
               onLimitChange={(field, val) => setLimit(p.id, field, val)}
               onSave={() => saveLimits(p)}
               allBenefits={benefits}
+              panelAccess={panelAccess}
             />
           ))}
         </div>
