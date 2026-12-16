@@ -5,7 +5,7 @@
 // (portal admin site, four-eyes). When it bids with its name AND the
 // borrower agreed, the borrower side sends this bank — and only this
 // bank — the borrower's identity once it has bid (contract 1.11.0,
-// portal-api db/103). 404 otherwise: anonymous bank, no consent, or
+// portal-api db/106). 404 otherwise: anonymous bank, no consent, or
 // not received yet. Same 5-minute cache as the acceptance reveal.
 // =============================================================
 import { useQuery } from '@tanstack/react-query'
