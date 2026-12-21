@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { portalApi, PortalApiError } from '@/shared/lib/portalApi'
 import type {
   AutobidOverview, ConfigChangeHistory, ConfigFields, EngineTestResult, Execution, PreviewResult,
-  Predicate, RuleAction, RuleDetail, RuleInput, RuleSummary, Summary,
+  Predicate, ReferenceRate, RuleAction, RuleDetail, RuleInput, RuleSummary, RuleTemplate, Summary,
 } from '../types'
 
 const BASE = '/v1/autobid'
@@ -131,6 +131,22 @@ export function usePreview() {
   return useMutation({
     mutationFn: (body: { predicate: Predicate; action: RuleAction; days?: number }) =>
       portalApi.post<PreviewResult>(`${BASE}/rules/preview`, body),
+  })
+}
+
+/** A starter rate grid built from the bank's own product limits. Nothing is saved. */
+export function useRuleTemplate() {
+  return useMutation({
+    mutationFn: (product: string) =>
+      portalApi.get<RuleTemplate>(`${BASE}/rules/template?product=${encodeURIComponent(product)}`),
+  })
+}
+
+/** The bank's reference rates, so a rule can price as "reference + margin". */
+export function useReferenceRateCodes(enabled = true) {
+  return useQuery<ReferenceRate[]>({
+    queryKey: ['reference-rates'], enabled, staleTime: 60_000,
+    queryFn: () => portalApi.get<ReferenceRate[]>('/institution/reference-rates'),
   })
 }
 

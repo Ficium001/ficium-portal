@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { DataRow, DataTable, EmptyState, InlineAlert, SkeletonCard, Td } from '@/institution/components/primitives'
 import { useAutobidOverview, useRules } from '../hooks/useAutobid'
-import { mur } from '../lib/labels'
+import { mur, pricingSummary } from '../lib/labels'
 import { Steps } from './RulesPanel'
 import { PendingChange } from './SetupPanel'
 
@@ -30,7 +30,7 @@ export function AutobidInbox() {
               <Td><Link to="/autobid" className="font-semibold text-ink hover:text-ficium">{r.name}</Link>
                 <div className="text-[11px] text-muted">v{r.current_version_no} · priority {r.priority}</div></Td>
               <Td>{r.submitted_by_name ?? '—'}</Td>
-              <Td>{r.action ? `${r.action.rate_pct}% ${r.action.rate_type}` : '—'}</Td>
+              <Td>{pricingSummary(r.action)}</Td>
               <Td>{r.guardrails ? `${r.guardrails.max_bids_per_day} bids · ${mur(r.guardrails.max_amount_per_day)}` : '—'}</Td>
               <Td><Steps r={r} mayApprove={o.me.may_approve} onEdit={() => undefined} onError={setError} /></Td>
             </DataRow>

@@ -9,7 +9,7 @@ import {
 } from '@/institution/components/primitives'
 import { PortalApiError } from '@/shared/lib/portalApi'
 import { useRejectRule, useRule, useRules, useRuleStep, type RuleStep } from '../hooks/useAutobid'
-import { RULE_TONE, STATUS_LABELS, mur } from '../lib/labels'
+import { RULE_TONE, STATUS_LABELS, mur, pricingSummary } from '../lib/labels'
 import type { RuleSummary, Vocabulary } from '../types'
 import { RuleBuilder } from './RuleBuilder'
 
@@ -98,7 +98,7 @@ export function RulesPanel({ vocabulary, mayApprove }: { vocabulary: Vocabulary;
                 <div className="text-[11px] text-muted">Priority {r.priority} · v{r.current_version_no ?? '—'}</div>
               </Td>
               <Td><StatusBadge status={RULE_TONE[r.status] ?? 'inactive'} label={STATUS_LABELS[r.status]} /></Td>
-              <Td>{r.action ? `${r.action.rate_pct}% ${r.action.rate_type}` : '—'}</Td>
+              <Td>{pricingSummary(r.action)}</Td>
               <Td>{r.guardrails ? `${r.guardrails.max_bids_per_day} bids · ${mur(r.guardrails.max_amount_per_day)}` : '—'}</Td>
               <Td>{r.approved_by_name ?? '—'}</Td>
               <Td><Steps r={r} mayApprove={mayApprove} onEdit={() => setEditing(r.id)} onError={setError} /></Td>

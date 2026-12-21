@@ -7,6 +7,7 @@
  *   Each product expands to show:
  *     1. Institution-level limits (rate, amount overrides)
  *     2. Benefits — perks shown to clients on bids for this product
+ *   Above the list: the bank's reference rates (autobid rules price as reference + margin).
  *
  * @owner Ficium Engineering
  */
@@ -32,6 +33,7 @@ import {
 import { PageFrame } from "@/shared/components/PageFrame"
 import { useModulesAccess } from "@/shared/hooks/useModuleAccess";
 import { PRODUCT_PANELS } from "@/app/registry/select";
+import { ReferenceRatesPanel } from "../components/ReferenceRatesPanel";
 
 const PANEL_KEYS = PRODUCT_PANELS.map(p => p.moduleKey);
 
@@ -638,6 +640,10 @@ export default function InstitutionProducts() {
         your policy: the limits every bid must respect, the benefits shown to clients, and the autobid rules that
         bid on it.
       </InlineAlert>
+
+      <div className="mt-5">
+        <ReferenceRatesPanel />
+      </div>
 
       <div className="my-5">
         <FilterPills options={familyOptions} value={familyFilter} onChange={setFamilyFilter} />
