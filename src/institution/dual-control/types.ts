@@ -5,6 +5,8 @@ export interface FourEyesControl {
   screen:        string
   locked:        boolean
   locked_reason: string | null
+  /** Who locked it: the platform (every bank) or Ficium (this bank only). */
+  locked_by?:    'platform' | 'ficium' | null
   enabled:       boolean
   can_change:    boolean
   changed_at:    string | null

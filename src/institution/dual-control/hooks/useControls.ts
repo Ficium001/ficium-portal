@@ -1,6 +1,7 @@
 /**
  * Four-eyes switches (Setup › Controls).
- * Switching on applies at once; switching off goes to a second admin.
+ * Switching on applies at once; switching off goes to a second admin. Several controls
+ * can be switched off in one request (one approval), and all switched on at once.
  * The database enforces every rule; these hooks only call it.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -27,5 +28,32 @@ export function useSetFourEyes() {
       qc.invalidateQueries({ queryKey: CTRLQK.all })
       qc.invalidateQueries({ queryKey: ['pending-actions'] })
     },
+  })
+}
+
+function useInvalidateControls() {
+  const qc = useQueryClient()
+  return () => {
+    qc.invalidateQueries({ queryKey: CTRLQK.all })
+    qc.invalidateQueries({ queryKey: ['pending-actions'] })
+  }
+}
+
+/** Every control on, straight away. */
+export function useEnableAllFourEyes() {
+  const inv = useInvalidateControls()
+  return useMutation({
+    mutationFn: () => portalApi.post<{ enabled: string[] }>('/controls/four-eyes/enable-all', {}),
+    onSettled: inv,
+  })
+}
+
+/** One request, approved once by a second admin, that switches several controls off. */
+export function useDisableManyFourEyes() {
+  const inv = useInvalidateControls()
+  return useMutation({
+    mutationFn: (categories: string[]) =>
+      portalApi.post<{ status: string; action_id: string | null }>('/controls/four-eyes/disable', { categories }),
+    onSettled: inv,
   })
 }
