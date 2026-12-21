@@ -41,6 +41,8 @@ export interface Vocabulary {
   fields:     { field: string; kind: FieldKind; ops: Op[] }[]
   products:   string[]
   risk_tiers: string[]
+  grid?:       { max_bands: number; max_term_months: number }
+  margin_pct?: { min: number; max: number }
   /** Catalogue product id for each product name ("mortgage" -> the Home Loan product). */
   product_ids?: Record<string, string>
 }
@@ -57,9 +59,24 @@ export interface AutobidOverview {
 export type Leaf = { field: string; op: Op; value: unknown }
 export type Predicate = Leaf | { all: Predicate[] } | { any: Predicate[] } | { not: Predicate }
 
+/**
+ * A rate card: one row per risk tier (or one ANY row that ignores the tier), one row per
+ * amount band, one value per term band. Bands are lower bounds and start at 0.
+ * null = don't bid in that cell; a tier not listed = don't bid for that tier.
+ */
+export interface RateGrid {
+  amount_bands: number[]
+  term_bands:   number[]
+  rates:        Record<string, (number | null)[][]>
+}
+
 export interface RuleAction {
-  rate_pct:        number
+  /** % a year; or, with `reference`, the margin in percentage points. Optional with a grid. */
+  rate_pct?:       number
   rate_by_tier?:   Record<string, number>
+  grid?:           RateGrid
+  /** Price as the bank's current reference rate (Setup › Products) plus each value as a margin. */
+  reference?:      { code: string }
   rate_type:       'fixed' | 'variable'
   amount:          { mode: 'requested' | 'fixed' | 'pct_of_requested'; value?: number }
   term:            { mode: 'requested' | 'fixed'; value?: number }
@@ -118,17 +135,51 @@ interface PricedBid {
   rate_valid_days: number; conditions: string | null
 }
 
+/** Why an auto-bid got its rate: the grid cell or tier, and the reference + margin. */
+export interface PricingTrace {
+  source?: 'grid' | 'tier' | 'base'
+  tier?: string
+  amount_band?: string
+  term_band?: string
+  reference_code?: string
+  reference_rate_pct?: number
+  margin_pct?: number
+  rate_pct?: number
+}
+
 export interface PreviewResult {
   days:             number
   requests_checked: number
+  /** Matched the conditions (older APIs leave it out). */
+  matched?:         number
   would_bid:        number
+  declined_by_grid?: number
   total_amount:     number
   sample: { request_id: string; product: string; amount: number; term_months: number
-            risk_tier: string | null; bid: PricedBid | null }[]
+            risk_tier: string | null; bid: PricedBid | null
+            pricing?: PricingTrace | null; reason?: string | null }[]
+}
+
+export interface RuleTemplate {
+  name:        string
+  description: string
+  priority:    number
+  predicate:   Predicate
+  action:      RuleAction
+  guardrails:  RuleGuardrails
+}
+
+export interface ReferenceRate {
+  code:           string
+  label:          string
+  rate_pct:       number
+  is_active:      boolean
+  effective_from: string
+  rules_using:    number
 }
 
 export type Outcome =
-  | 'bid_placed' | 'queued_for_approval' | 'declined_by_engine' | 'no_match'
+  | 'bid_placed' | 'queued_for_approval' | 'declined_by_engine' | 'declined_by_rule' | 'no_match'
   | 'suppressed_guardrail' | 'suppressed_exposure' | 'skipped_compliance'
   | 'skipped_product' | 'engine_unavailable' | 'error'
 
@@ -141,6 +192,7 @@ export interface Execution {
   bid_id:          string | null
   detail:          Record<string, unknown> & {
     amount?: number; rate_pct?: number; term_months?: number; reason?: string
+    pricing?: PricingTrace
     engine?: { reference?: string | null; latency_ms?: number | null; reason?: string | null }
   }
   occurred_at:     string

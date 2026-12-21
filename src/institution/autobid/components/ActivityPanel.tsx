@@ -2,24 +2,28 @@
 import { useState } from 'react'
 import { DataRow, DataTable, EmptyState, FilterPills, SkeletonCard, StatusBadge, Td } from '@/institution/components/primitives'
 import { useExecutions } from '../hooks/useAutobid'
-import { OUTCOMES, mur } from '../lib/labels'
+import { OUTCOMES, mur, pricingWhy } from '../lib/labels'
 import type { Execution, Outcome } from '../types'
 
-type Filter = 'all' | 'bid_placed' | 'queued_for_approval' | 'no_match' | 'engine_unavailable' | 'error'
+type Filter = 'all' | 'bid_placed' | 'queued_for_approval' | 'no_match' | 'declined_by_rule'
+  | 'engine_unavailable' | 'error'
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'bid_placed', label: 'Sent' },
   { key: 'queued_for_approval', label: 'Waiting' },
   { key: 'no_match', label: 'No match' },
+  { key: 'declined_by_rule', label: 'Grid: no bid' },
   { key: 'engine_unavailable', label: 'Engine' },
   { key: 'error', label: 'Errors' },
 ]
 
 function why(e: Execution): string {
   const d = e.detail
+  const pricing = pricingWhy(d.pricing)
   if (e.outcome === 'bid_placed' || e.outcome === 'queued_for_approval')
     return `${d.rate_pct}% on ${mur(Number(d.amount ?? 0))} for ${d.term_months} months`
-  if (d.reason) return String(d.reason)
+      + (pricing ? ` · ${pricing}` : '')
+  if (d.reason) return String(d.reason) + (pricing ? ` · ${pricing}` : '')
   if (d.engine?.reason) return String(d.engine.reason)
   if (e.outcome === 'no_match') return `Checked ${String(d.rules_checked ?? 0)} active rule(s)`
   return ''

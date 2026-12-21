@@ -1,5 +1,5 @@
 /** Plain-language labels for autobid's vocabulary, modes and outcomes. */
-import type { ApprovalMode, DecisionMode, Op, Outcome } from '../types'
+import type { ApprovalMode, DecisionMode, Op, Outcome, PricingTrace, RuleAction } from '../types'
 
 export const FIELD_LABELS: Record<string, string> = {
   product: 'Product',
@@ -37,6 +37,32 @@ export const TIER_OP_LABELS: Partial<Record<Op, string>> = {
   lte: 'is this tier or better', gte: 'is this tier or weaker',
 }
 
+/** One-line summary of how a rule prices: "9.9% fixed", "Grid 4×3×3 · PLR + margin". */
+export function pricingSummary(a: RuleAction | null | undefined): string {
+  if (!a) return '—'
+  const ref = a.reference ? ` · ${a.reference.code} + margin` : ''
+  if (a.grid) {
+    const rows = Object.keys(a.grid.rates).length
+    return `Rate grid ${rows}×${a.grid.amount_bands.length}×${a.grid.term_bands.length}${ref} · ${a.rate_type}`
+  }
+  const tiers = a.rate_by_tier && Object.keys(a.rate_by_tier).length ? ' (by tier)' : ''
+  return a.reference
+    ? `${a.reference.code} ${(a.rate_pct ?? 0) >= 0 ? '+' : ''}${a.rate_pct}${tiers} · ${a.rate_type}`
+    : `${a.rate_pct}%${tiers} ${a.rate_type}`
+}
+
+/** "PLR 6.5% + 1.75 = 8.25% · tier B, 500,000-2,000,000 MUR, 0-60 months" */
+export function pricingWhy(t: PricingTrace | null | undefined): string | null {
+  if (!t) return null
+  const cell = t.source === 'grid'
+    ? [t.tier === 'ANY' ? null : `tier ${t.tier}`, t.amount_band, t.term_band].filter(Boolean).join(', ')
+    : t.source === 'tier' ? `tier ${t.tier} rate` : null
+  const ref = t.reference_code != null
+    ? `${t.reference_code} ${t.reference_rate_pct}% ${(t.margin_pct ?? 0) >= 0 ? '+' : '−'} ${Math.abs(t.margin_pct ?? 0)} = ${t.rate_pct}%`
+    : null
+  return [ref, cell].filter(Boolean).join(' · ') || null
+}
+
 export const productLabel = (p: string) =>
   p.split('_').map((w, i) => (i === 0 ? w.charAt(0).toUpperCase() + w.slice(1) : w)).join(' ')
 
@@ -60,6 +86,7 @@ export const OUTCOMES: Record<Outcome, { label: string; tone: string }> = {
   bid_placed:           { label: 'Bid sent',               tone: 'success' },
   queued_for_approval:  { label: 'Waiting for approval',   tone: 'pending' },
   declined_by_engine:   { label: 'Your engine declined',   tone: 'inactive' },
+  declined_by_rule:     { label: 'Rate grid: no bid',      tone: 'inactive' },
   no_match:             { label: 'No rule matched',        tone: 'inactive' },
   suppressed_guardrail: { label: 'Rule limit reached',     tone: 'expired' },
   suppressed_exposure:  { label: 'Daily limit reached',    tone: 'expired' },

@@ -1,18 +1,29 @@
 /**
  * RuleBuilder — create a rule, or a new version of one. A rule is:
  *   which requests (products + conditions, all must be true),
- *   the bid it makes (rate, optional rate per risk tier, amount, term, validity),
+ *   the bid it makes: one rate, a rate per risk tier, or a full rate grid (tier × amount
+ *   band × term band), each either a fixed rate or a margin over one of the bank's
+ *   reference rates; plus amount, term and validity,
  *   its own daily limits.
+ * "Start from a starter grid" fills the grid from the bank's own product limits.
  * "Preview" runs it against the requests this bank saw in the last 30 days.
  * Saving makes a draft; it does nothing until someone submits it and a second
  * person approves it.
  */
 import { useMemo, useState } from 'react'
-import { Plus, Trash2, Eye, Save } from 'lucide-react'
+import { Plus, Trash2, Eye, Save, Wand2 } from 'lucide-react'
 import { Btn, FormField, InlineAlert, Modal, inputCls } from '@/institution/components/primitives'
 import { PortalApiError } from '@/shared/lib/portalApi'
-import { useCreateRule, useNewVersion, usePreview } from '../hooks/useAutobid'
-import { FIELD_LABELS, OP_LABELS, TIER_OP_LABELS, mur, productLabel } from '../lib/labels'
+import { useCreateRule, useNewVersion, usePreview, useReferenceRateCodes, useRuleTemplate } from '../hooks/useAutobid'
+import { FIELD_LABELS, OP_LABELS, TIER_OP_LABELS, mur, pricingWhy, productLabel } from '../lib/labels'
+import { RateGridEditor, emptyGrid, fromGrid, toGrid, type GridDraft } from './RateGridEditor'
+
+type PricingMode = 'single' | 'tier' | 'grid'
+const PRICING_MODES: { key: PricingMode; label: string }[] = [
+  { key: 'single', label: 'One rate' },
+  { key: 'tier',   label: 'Rate by risk tier' },
+  { key: 'grid',   label: 'Rate grid' },
+]
 import type { Leaf, Op, Predicate, PreviewResult, RuleAction, RuleDetail, RuleGuardrails, Vocabulary } from '../types'
 
 interface Cond { field: string; op: Op; value: string; value2: string; values: string[] }
@@ -71,7 +82,12 @@ export function RuleBuilder({
   const [products, setProducts] = useState<string[]>(
     existing ? initial.products : (initialProducts ?? []).filter((p) => vocabulary.products.includes(p)))
   const [conds, setConds]       = useState<Cond[]>(initial.conds.length || existing ? initial.conds : [emptyCond()])
-  const [rate, setRate]         = useState(String(v?.action.rate_pct ?? ''))
+  const [rate, setRate]         = useState(v?.action.rate_pct == null ? '' : String(v.action.rate_pct))
+  const [mode, setMode]         = useState<PricingMode>(
+    v?.action.grid ? 'grid' : Object.keys(v?.action.rate_by_tier ?? {}).length ? 'tier' : 'single')
+  const [grid, setGrid]         = useState<GridDraft>(
+    v?.action.grid ? fromGrid(v.action.grid) : emptyGrid(vocabulary.risk_tiers))
+  const [refCode, setRefCode]   = useState(v?.action.reference?.code ?? '')
   const [tierRates, setTierRates] = useState<Record<string, string>>(
     Object.fromEntries(Object.entries(v?.action.rate_by_tier ?? {}).map(([k, x]) => [k, String(x)])))
   const [rateType, setRateType] = useState<RuleAction['rate_type']>(v?.action.rate_type ?? 'fixed')
@@ -90,6 +106,30 @@ export function RuleBuilder({
   const create = useCreateRule()
   const version = useNewVersion(existing?.rule.id ?? '')
   const previewM = usePreview()
+  const template = useRuleTemplate()
+  const { data: refRates } = useReferenceRateCodes()
+  const activeRefs = (refRates ?? []).filter((r) => r.is_active || r.code === refCode)
+  const margin = refCode !== ''
+  const rateOk = (n: number) => (margin ? n >= -50 && n <= 50 : n > 0 && n <= 100)
+  const rateRule = margin ? 'a margin from −50 to +50 points' : 'a rate above 0 and at most 100%'
+
+  const loadTemplate = async () => {
+    setError(null)
+    const product = products[0]
+    if (!product) return
+    try {
+      const t = await template.mutateAsync(product)
+      if (t.action.grid) setGrid(fromGrid(t.action.grid))
+      setMode('grid'); setRefCode(''); setRate('')
+      setAmountMode(t.action.amount.mode); setTermMode(t.action.term.mode)
+      setValidDays(String(t.action.rate_valid_days))
+      setMaxBids(String(t.guardrails.max_bids_per_day)); setMaxAmount(String(t.guardrails.max_amount_per_day))
+      if (!name.trim()) setName(t.name)
+      if (!description.trim()) setDesc(t.description)
+    } catch (e) {
+      setError(e instanceof PortalApiError ? e.message : 'The starter grid could not be loaded. Please retry.')
+    }
+  }
   const kindOf = (f: string) => vocabulary.fields.find((x) => x.field === f)?.kind ?? 'str'
   const fieldChoices = vocabulary.fields.filter((f) => f.field !== 'product')
 
@@ -103,21 +143,32 @@ export function RuleBuilder({
       if (!leaf) return `Complete the condition on ${FIELD_LABELS[c.field] ?? c.field}, or remove it.`
       leaves.push(leaf)
     }
-    const rateNum = Number(rate)
-    if (!(rateNum > 0 && rateNum <= 100)) return 'Enter a rate above 0 and at most 100%.'
-    const byTier: Record<string, number> = {}
-    for (const [t, x] of Object.entries(tierRates)) {
-      if (x.trim() === '') continue
-      const n = Number(x)
-      if (!(n > 0 && n <= 100)) return `Tier ${t} rate must be above 0 and at most 100%.`
-      byTier[t] = n
+    const pricing: Pick<RuleAction, 'rate_pct' | 'rate_by_tier' | 'grid' | 'reference'> =
+      margin ? { reference: { code: refCode } } : {}
+    if (mode === 'grid') {
+      const g = toGrid(grid, margin)
+      if (typeof g === 'string') return g
+      pricing.grid = g
+    } else {
+      const rateNum = Number(rate)
+      if (rate.trim() === '' || !rateOk(rateNum)) return `Enter ${rateRule}.`
+      pricing.rate_pct = rateNum
+      if (mode === 'tier') {
+        const byTier: Record<string, number> = {}
+        for (const [t, x] of Object.entries(tierRates)) {
+          if (x.trim() === '') continue
+          const n = Number(x)
+          if (!rateOk(n)) return `Tier ${t}: enter ${rateRule}.`
+          byTier[t] = n
+        }
+        if (Object.keys(byTier).length) pricing.rate_by_tier = byTier
+      }
     }
     const action: RuleAction = {
-      rate_pct: rateNum, rate_type: rateType,
+      ...pricing, rate_type: rateType,
       amount: amountMode === 'requested' ? { mode: 'requested' } : { mode: amountMode, value: Number(amountVal) },
       term: termMode === 'requested' ? { mode: 'requested' } : { mode: 'fixed', value: Number(termVal) },
       rate_valid_days: Number(validDays),
-      ...(Object.keys(byTier).length ? { rate_by_tier: byTier } : {}),
       ...(conditionsText.trim() ? { conditions: conditionsText.trim() } : {}),
     }
     const guardrails: RuleGuardrails = {
@@ -156,7 +207,7 @@ export function RuleBuilder({
 
   return (
     <Modal open onClose={onClose} title={existing ? `New version of “${existing.rule.name}”` : 'New autobid rule'}
-           width="max-w-3xl">
+           width="max-w-4xl">
       <div className="space-y-5">
         {error && <InlineAlert variant="error">{error}</InlineAlert>}
 
@@ -268,12 +319,67 @@ export function RuleBuilder({
         </section>
 
         <section aria-label="The bid">
-          <h3 className="text-[13px] font-bold text-ink mb-2">The bid</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <FormField label="Rate (% a year)" required>
-              <input type="number" step="0.01" min={0} max={100} className={inputCls} aria-label="Rate"
-                     value={rate} onChange={(e) => setRate(e.target.value)} />
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h3 className="text-[13px] font-bold text-ink">The bid</h3>
+            {!existing && products.length === 1 && (
+              <Btn variant="ghost" size="sm" icon={Wand2} onClick={loadTemplate} loading={template.isPending}>
+                Start from a starter grid
+              </Btn>
+            )}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FormField label="How it prices">
+              <div role="group" aria-label="How it prices" className="inline-flex rounded-full border border-line overflow-hidden">
+                {PRICING_MODES.map((m) => (
+                  <button key={m.key} type="button" aria-pressed={mode === m.key} onClick={() => setMode(m.key)}
+                          className={`px-3 py-1.5 text-[12px] ${mode === m.key ? 'bg-ficium text-white' : 'bg-white text-ink'}`}>
+                    {m.label}
+                  </button>
+                ))}
+              </div>
             </FormField>
+            <FormField label="Rates are"
+                       hint={margin ? 'Each value is a margin over the current reference rate; when the reference moves, the bid moves with it.'
+                                    : activeRefs.length ? undefined : 'Add a reference rate in Setup › Products to price as reference + margin.'}>
+              <select className={inputCls} aria-label="Rates are" value={refCode} onChange={(e) => setRefCode(e.target.value)}>
+                <option value="">Fixed rates (% a year)</option>
+                {activeRefs.map((r) => (
+                  <option key={r.code} value={r.code}>
+                    {r.label} ({r.code}, now {Number(r.rate_pct)}%) + margin
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          </div>
+          {mode === 'grid' ? (
+            <div className="mt-3">
+              <RateGridEditor value={grid} onChange={setGrid} tiers={vocabulary.risk_tiers} margin={margin} />
+            </div>
+          ) : (
+            <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <FormField label={margin ? `Margin over ${refCode} (points)` : 'Rate (% a year)'} required>
+                <input type="number" step="0.01" min={margin ? -50 : 0} max={margin ? 50 : 100} className={inputCls}
+                       aria-label="Rate" value={rate} onChange={(e) => setRate(e.target.value)} />
+              </FormField>
+            </div>
+          )}
+          {mode === 'tier' && (
+            <div className="mt-3">
+              <FormField label={margin ? 'Margin by risk tier' : 'Rate by risk tier'}
+                         hint="Overrides the value above for that tier. Leave empty to use it.">
+                <div className="flex flex-wrap gap-2">
+                  {vocabulary.risk_tiers.map((t) => (
+                    <label key={t} className="flex items-center gap-1 text-[12px] text-muted">
+                      {t}
+                      <input type="number" step="0.01" className={`${inputCls} w-20`} aria-label={`Rate for tier ${t}`}
+                             value={tierRates[t] ?? ''} onChange={(e) => setTierRates((r) => ({ ...r, [t]: e.target.value }))} />
+                    </label>
+                  ))}
+                </div>
+              </FormField>
+            </div>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3">
             <FormField label="Rate type">
               <select className={inputCls} aria-label="Rate type" value={rateType}
                       onChange={(e) => setRateType(e.target.value as RuleAction['rate_type'])}>
@@ -283,19 +389,6 @@ export function RuleBuilder({
             <FormField label="Offer valid for (days)">
               <input type="number" min={1} max={90} className={inputCls} aria-label="Offer valid days"
                      value={validDays} onChange={(e) => setValidDays(e.target.value)} />
-            </FormField>
-          </div>
-          <div className="mt-3">
-            <FormField label="Rate by risk tier (optional)" hint="Overrides the rate for that tier. Leave empty to use the rate above.">
-              <div className="flex gap-2">
-                {vocabulary.risk_tiers.map((t) => (
-                  <label key={t} className="flex items-center gap-1 text-[12px] text-muted">
-                    {t}
-                    <input type="number" step="0.01" className={`${inputCls} w-20`} aria-label={`Rate for tier ${t}`}
-                           value={tierRates[t] ?? ''} onChange={(e) => setTierRates((r) => ({ ...r, [t]: e.target.value }))} />
-                  </label>
-                ))}
-              </div>
             </FormField>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3">
@@ -357,12 +450,14 @@ export function RuleBuilder({
           <InlineAlert variant="info">
             Over the last {preview.days} days this rule would have bid on <strong>{preview.would_bid}</strong> of{' '}
             {preview.requests_checked} requests, {mur(preview.total_amount)} in total.
+            {!!preview.declined_by_grid && <> The grid said no bid on {preview.declined_by_grid} that matched.</>}
             {preview.sample.length > 0 && (
               <ul className="mt-2 space-y-0.5 text-[12px]">
                 {preview.sample.slice(0, 5).map((s) => (
                   <li key={s.request_id}>
                     {productLabel(s.product)} · {mur(s.amount)} · {s.term_months} mo · tier {s.risk_tier ?? '—'}
-                    {s.bid ? ` → ${s.bid.rate_pct}% on ${mur(s.bid.amount)} for ${s.bid.term_months} mo` : ' → cannot price'}
+                    {s.bid ? ` → ${s.bid.rate_pct}% on ${mur(s.bid.amount)} for ${s.bid.term_months} mo` : ` → no bid${s.reason ? `: ${s.reason}` : ''}`}
+                    {s.bid && pricingWhy(s.pricing) && <span className="text-muted"> ({pricingWhy(s.pricing)})</span>}
                   </li>
                 ))}
               </ul>
