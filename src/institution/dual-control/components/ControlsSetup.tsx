@@ -1,20 +1,28 @@
 /**
  * Setup › Controls — which actions need a second person (four-eyes).
  *
- * One switch per action, grouped by the screen it happens on.
- *  - Switching on applies at once.
- *  - Switching off is itself approved by a second admin; until then the row
- *    shows it as waiting, and "Keep on" withdraws the request.
- *  - Locked rows are fixed on by the platform and say why.
- * Every rule is enforced by the database (db/040); this screen only asks.
+ * One switch per action, grouped by the screen it happens on. Every four-eyes check in
+ * the portal is listed here, including the ones that live inside a module (autobid,
+ * deals, document templates, approval chains, API keys), so this is the bank's complete
+ * control register.
+ *  - Switching on applies at once. "Turn all on" switches every control on.
+ *  - Switching off is itself approved by a second admin; until then the row shows it
+ *    as waiting, and "Keep on" withdraws the request.
+ *  - Several at once: tick rows (or "Select all", or a screen's own tick box), then
+ *    "Switch off selected" sends ONE request that a second admin approves as a whole.
+ *    "Keep on" on any of them withdraws that whole request.
+ *  - Locked rows say who locked them: the platform (every bank) or Ficium (this bank).
+ * Every rule is enforced by the database (db/040, db/109); this screen only asks.
  */
 import { useMemo, useState } from 'react'
-import { Lock } from 'lucide-react'
+import { Lock, ShieldCheck, ShieldOff } from 'lucide-react'
 import {
   Btn, ConfirmModal, InlineAlert, SectionHeader, SkeletonCard,
 } from '@/institution/components/primitives'
 import { PortalApiError } from '@/shared/lib/portalApi'
-import { useFourEyesControls, useSetFourEyes } from '../hooks/useControls'
+import {
+  useDisableManyFourEyes, useEnableAllFourEyes, useFourEyesControls, useSetFourEyes,
+} from '../hooks/useControls'
 import type { FourEyesControl } from '../types'
 
 function Switch({
@@ -46,31 +54,63 @@ function Switch({
   )
 }
 
+/** A row can be ticked for "Switch off selected" when it is on, unlocked and not waiting. */
+const selectable = (c: FourEyesControl) =>
+  c.can_change && c.enabled && !c.locked && !c.pending_disable_action_id
+
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+
 function Row({
-  c, busy, onAskOff, onTurnOn,
+  c, busy, selected, showTick, onSelect, onAskOff, onTurnOn,
 }: {
   c: FourEyesControl
   busy: boolean
+  selected: boolean
+  showTick: boolean
+  onSelect: (c: FourEyesControl, on: boolean) => void
   onAskOff: (c: FourEyesControl) => void
   onTurnOn: (c: FourEyesControl) => void
 }) {
   const waiting = !!c.pending_disable_action_id
   let status: string
-  if (c.locked) status = c.locked_reason ?? 'Always on.'
-  else if (waiting) status = 'Switch-off is waiting for a second admin. Until then, a second person still approves.'
-  else if (c.enabled) status = 'A second person approves before this takes effect.'
-  else status = 'Takes effect straight away. Still recorded in the audit trail as one-person.'
+  if (c.locked) {
+    status = c.locked_reason
+      ?? (c.locked_by === 'ficium' ? 'Locked on for your bank by Ficium.' : 'Always on.')
+  } else if (waiting) {
+    status = 'Switch-off is waiting for a second admin. Until then, a second person still approves.'
+  } else if (c.enabled) {
+    status = 'A second person approves before this takes effect.'
+  } else {
+    status = 'Takes effect straight away. Still recorded in the audit trail as one-person.'
+  }
 
   return (
     <li className="flex items-start justify-between gap-4 py-3.5">
-      <div className="min-w-0">
-        <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
-          {c.label}
-          {c.locked && <Lock className="h-3.5 w-3.5 text-muted" aria-label="Locked on" />}
-        </p>
-        <p className={`mt-0.5 text-[12px] leading-snug ${waiting ? 'text-amber-700' : 'text-muted'}`}>
-          {status}
-        </p>
+      <div className="flex min-w-0 items-start gap-3">
+        {showTick && (
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 shrink-0 accent-ficium disabled:opacity-30"
+            aria-label={`Select ${c.label}`}
+            checked={selected}
+            disabled={!selectable(c) || busy}
+            onChange={(e) => onSelect(c, e.target.checked)}
+          />
+        )}
+        <div className="min-w-0">
+          <p className="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold text-ink">
+            {c.label}
+            {c.locked && <Lock className="h-3.5 w-3.5 text-muted" aria-label="Locked on" />}
+            {c.locked && c.locked_by === 'ficium' && (
+              <span className="rounded-full bg-ficium/10 px-2 py-0.5 text-[10px] font-semibold text-ficium">
+                Set by Ficium
+              </span>
+            )}
+          </p>
+          <p className={`mt-0.5 text-[12px] leading-snug ${waiting ? 'text-amber-700' : 'text-muted'}`}>
+            {status}
+          </p>
+        </div>
       </div>
       <div className="flex shrink-0 items-center gap-3 pt-0.5">
         {waiting && c.can_change && (
@@ -92,7 +132,12 @@ function Row({
 export function ControlsSetup() {
   const { data: controls, isLoading, isError } = useFourEyesControls()
   const setFourEyes = useSetFourEyes()
+  const enableAll = useEnableAllFourEyes()
+  const disableMany = useDisableManyFourEyes()
   const [confirmOff, setConfirmOff] = useState<FourEyesControl | null>(null)
+  const [confirmMany, setConfirmMany] = useState(false)
+  const [confirmAllOn, setConfirmAllOn] = useState(false)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
 
   const groups = useMemo(() => {
@@ -103,7 +148,28 @@ export function ControlsSetup() {
     return [...byScreen.entries()]
   }, [controls])
 
-  const canChange = controls?.some((c) => c.can_change) ?? false
+  const all = controls ?? []
+  const canChange = all.some((c) => c.can_change)
+  const busy = setFourEyes.isPending || enableAll.isPending || disableMany.isPending
+  const pickable = all.filter(selectable)
+  const picked = all.filter((c) => selected.has(c.category) && selectable(c))
+  const offCount = all.filter((c) => !c.enabled).length
+  const allPicked = pickable.length > 0 && pickable.every((c) => selected.has(c.category))
+
+  const toggle = (cs: FourEyesControl[], on: boolean) => setSelected((prev) => {
+    const next = new Set(prev)
+    for (const c of cs) {
+      if (!selectable(c)) continue
+      if (on) next.add(c.category)
+      else next.delete(c.category)
+    }
+    return next
+  })
+
+  const fail = (e: unknown) => setNotice({
+    kind: 'error',
+    text: e instanceof PortalApiError ? e.message : 'The change was not saved. Try again.',
+  })
 
   const run = (c: FourEyesControl, on: boolean) => {
     setNotice(null)
@@ -117,13 +183,39 @@ export function ControlsSetup() {
             : `Switch-off for "${c.label}" sent to a second admin for approval.`,
         })
       },
-      onError: (e) => {
-        setConfirmOff(null)
+      onError: (e) => { setConfirmOff(null); fail(e) },
+    })
+  }
+
+  const turnAllOn = () => {
+    setNotice(null)
+    enableAll.mutate(undefined, {
+      onSuccess: (r) => {
+        setConfirmAllOn(false)
         setNotice({
-          kind: 'error',
-          text: e instanceof PortalApiError ? e.message : 'The change was not saved. Try again.',
+          kind: 'success',
+          text: r.enabled.length
+            ? `Four-eyes is on again for ${plural(r.enabled.length, 'action')}. Every control is on.`
+            : 'Every control was already on.',
         })
       },
+      onError: (e) => { setConfirmAllOn(false); fail(e) },
+    })
+  }
+
+  const switchOffPicked = () => {
+    setNotice(null)
+    const n = picked.length
+    disableMany.mutate(picked.map((c) => c.category), {
+      onSuccess: () => {
+        setConfirmMany(false)
+        setSelected(new Set())
+        setNotice({
+          kind: 'success',
+          text: `Switch-off for ${plural(n, 'action')} sent to a second admin as one request.`,
+        })
+      },
+      onError: (e) => { setConfirmMany(false); fail(e) },
     })
   }
 
@@ -136,7 +228,7 @@ export function ControlsSetup() {
     <div className="space-y-5">
       <SectionHeader
         title="Controls"
-        subtitle="Choose which actions need a second person to approve them. Locked controls stay on for every bank."
+        subtitle="Choose which actions need a second person to approve them. Locked controls stay on."
       />
       {!canChange && (
         <InlineAlert variant="info">Only institution admins can change controls.</InlineAlert>
@@ -145,22 +237,70 @@ export function ControlsSetup() {
         <InlineAlert variant={notice.kind} onDismiss={() => setNotice(null)}>{notice.text}</InlineAlert>
       )}
 
-      {groups.map(([screen, items]) => (
-        <section key={screen} aria-labelledby={`ctl-${screen}`} className="rounded-2xl border border-ink/8 bg-white px-5">
-          <h3 id={`ctl-${screen}`} className="pt-4 text-[12px] font-semibold text-muted">{screen}</h3>
-          <ul className="divide-y divide-ink/6">
-            {items.map((c) => (
-              <Row
-                key={c.category}
-                c={c}
-                busy={setFourEyes.isPending}
-                onAskOff={setConfirmOff}
-                onTurnOn={(x) => run(x, true)}
-              />
-            ))}
-          </ul>
-        </section>
-      ))}
+      {canChange && (
+        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-ink/8 bg-white/95 px-5 py-3 backdrop-blur">
+          <label className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-ficium disabled:opacity-30"
+              aria-label="Select all"
+              checked={allPicked}
+              disabled={!pickable.length || busy}
+              onChange={(e) => toggle(pickable, e.target.checked)}
+            />
+            Select all
+          </label>
+          <span className="text-[12px] text-muted">
+            {all.length} controls · {all.length - offCount} on · {offCount} off
+          </span>
+          <div className="ml-auto flex flex-wrap gap-2">
+            <Btn size="sm" variant="secondary" icon={ShieldCheck} disabled={!offCount || busy}
+                 onClick={() => setConfirmAllOn(true)}>
+              Turn all on
+            </Btn>
+            <Btn size="sm" variant="danger" icon={ShieldOff} disabled={!picked.length || busy}
+                 onClick={() => setConfirmMany(true)}>
+              {picked.length ? `Switch off selected (${picked.length})` : 'Switch off selected'}
+            </Btn>
+          </div>
+        </div>
+      )}
+
+      {groups.map(([screen, items]) => {
+        const groupPickable = items.filter(selectable)
+        const groupAll = groupPickable.length > 0 && groupPickable.every((c) => selected.has(c.category))
+        return (
+          <section key={screen} aria-labelledby={`ctl-${screen}`} className="rounded-2xl border border-ink/8 bg-white px-5">
+            <div className="flex items-center gap-3 pt-4">
+              {canChange && (
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-ficium disabled:opacity-30"
+                  aria-label={`Select all in ${screen}`}
+                  checked={groupAll}
+                  disabled={!groupPickable.length || busy}
+                  onChange={(e) => toggle(groupPickable, e.target.checked)}
+                />
+              )}
+              <h3 id={`ctl-${screen}`} className="text-[12px] font-semibold text-muted">{screen}</h3>
+            </div>
+            <ul className="divide-y divide-ink/6">
+              {items.map((c) => (
+                <Row
+                  key={c.category}
+                  c={c}
+                  busy={busy}
+                  showTick={canChange}
+                  selected={selected.has(c.category)}
+                  onSelect={(x, on) => toggle([x], on)}
+                  onAskOff={setConfirmOff}
+                  onTurnOn={(x) => run(x, true)}
+                />
+              ))}
+            </ul>
+          </section>
+        )
+      })}
 
       <ConfirmModal
         open={!!confirmOff}
@@ -171,6 +311,28 @@ export function ControlsSetup() {
         confirmLabel="Send for approval"
         variant="warning"
         isPending={setFourEyes.isPending}
+      />
+
+      <ConfirmModal
+        open={confirmMany}
+        onClose={() => setConfirmMany(false)}
+        onConfirm={switchOffPicked}
+        title={`Switch off four-eyes for ${plural(picked.length, 'action')}?`}
+        description={`${picked.map((c) => c.label).join(' · ')}. One request goes to a second admin, who approves or rejects all of them together. Once approved, each takes effect as soon as one person does it, and is recorded as one-person in the audit trail.`}
+        confirmLabel="Send for approval"
+        variant="warning"
+        isPending={disableMany.isPending}
+      />
+
+      <ConfirmModal
+        open={confirmAllOn}
+        onClose={() => setConfirmAllOn(false)}
+        onConfirm={turnAllOn}
+        title="Turn four-eyes on for every action?"
+        description={`${plural(offCount, 'action')} will need a second person again, starting now. Any request waiting to switch one of them off is withdrawn.`}
+        confirmLabel="Turn all on"
+        variant="warning"
+        isPending={enableAll.isPending}
       />
     </div>
   )
