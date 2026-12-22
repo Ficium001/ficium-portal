@@ -9,6 +9,7 @@
 // renders the right input per declared type and reports validity so the
 // composer can block sending until every placeholder is satisfied.
 // =============================================================
+import { currency } from "@/shared/lib/market";
 import type { ReactNode } from "react";
 
 export type ParamSpec = {
@@ -125,7 +126,7 @@ export default function TemplateParamFields({
               type="text"
               placeholder={
                 spec.type === "label_amount_list"
-                  ? "e.g. Arrangement fee MUR 5000, Valuation MUR 3000"
+                  ? `e.g. Arrangement fee ${currency()} 5000, Valuation ${currency()} 3000`
                   : "Comma-separated"
               }
               value={asArray.join(", ")}

@@ -3,6 +3,7 @@
  * when, and how much it used them in the last 30 days. Read-only: Ficium grants
  * modules (Portal Admin); banks see them here. GET /v1/entitlements/me + /usage.
  */
+import { locale } from '@/shared/lib/market'
 import { useQuery } from '@tanstack/react-query'
 import { DataRow, DataTable, EmptyState, InlineAlert, SkeletonCard, StatusBadge, Td } from '@/institution/components/primitives'
 import { portalApi } from '@/shared/lib/portalApi'
@@ -29,7 +30,7 @@ const BILLING_LABELS: Record<string, string> = {
 }
 
 const fmtDate = (s: string | null) =>
-  s ? new Date(s).toLocaleDateString('en-MU', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'
+  s ? new Date(s).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '—'
 
 export function statusOf(e: Entitlement): { tone: string; label: string } {
   if (e.status === 'active') return { tone: 'active', label: 'Included' }
@@ -76,7 +77,7 @@ export function PlanUsageTab() {
               <Td>{e.entitled ? `${fmtDate(e.valid_from)} – ${e.valid_to ? fmtDate(e.valid_to) : 'open-ended'}` : '—'}</Td>
               <Td>
                 {lines.length
-                  ? lines.map((l) => `${Number(l.quantity).toLocaleString('en-MU')} ${UNIT_LABELS[l.unit] ?? l.unit}`).join(', ')
+                  ? lines.map((l) => `${Number(l.quantity).toLocaleString(locale())} ${UNIT_LABELS[l.unit] ?? l.unit}`).join(', ')
                   : e.entitled ? 'None' : '—'}
               </Td>
             </DataRow>

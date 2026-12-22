@@ -12,6 +12,7 @@
  * @owner Ficium Engineering
  */
 
+import { currency } from "@/shared/lib/market";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { portalApi } from "@/shared/lib/portalApi";
@@ -43,7 +44,7 @@ function fmtRate(r: number | null | undefined) {
   return r != null ? `${(r * 100).toFixed(2)}%` : "—";
 }
 function fmtAmt(a: number | null | undefined) {
-  return a != null ? `MUR ${Number(a).toLocaleString()}` : "—";
+  return a != null ? `${currency()} ${Number(a).toLocaleString()}` : "—";
 }
 
 interface Limits { minRate: string; maxRate: string; minAmount: string; maxAmount: string; minTerm: string; maxTerm: string }
@@ -150,7 +151,7 @@ const BENEFIT_UNITS: Record<string, { units: BenefitUnit[]; required: boolean }>
   insurance:     { units: ["mur"], required: false },
 };
 const UNIT_LABEL: Record<BenefitUnit, string> = {
-  pct_pa: "% p.a. off the rate", pct: "% of the fee", mur: "MUR",
+  pct_pa: "% p.a. off the rate", pct: "% of the fee", mur: currency(),
 };
 const UNIT_MAX: Record<BenefitUnit, number> = { pct_pa: 5, pct: 100, mur: 10_000_000 };
 
@@ -158,7 +159,7 @@ const UNIT_MAX: Record<BenefitUnit, number> = { pct_pa: 5, pct: 100, mur: 10_000
 function benefitPreview(cat: string, amount: number, unit: BenefitUnit): string {
   if (unit === "pct_pa") return `${amount}% p.a. off the rate`;
   if (unit === "pct") return `${amount}% of the fee waived`;
-  const mur = `MUR ${amount.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+  const mur = `${currency()} ${amount.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
   return cat === "fee_waiver" ? `${mur} fee waived`
        : cat === "reward"     ? `${mur} cashback`
        : cat === "insurance"  ? `Cover up to ${mur}`
@@ -246,7 +247,7 @@ function BenefitForm({
 
       <FormField label="Conditions" hint="When the benefit applies, in the borrower's words.">
         <input className={inputCls} value={form.conditions} onChange={e => set("conditions", e.target.value)}
-          placeholder="e.g. For loans above MUR 500,000" />
+          placeholder={`e.g. For loans above ${currency()} 500,000`} />
       </FormField>
 
       <FormField label="Expires on">
@@ -528,8 +529,8 @@ function ProductRow({
                 {[
                   { field: "minRate",   label: "Min rate (%)",     placeholder: rc?.min_rate   ? `${(rc.min_rate * 100).toFixed(2)}` : "e.g. 7.5"     },
                   { field: "maxRate",   label: "Max rate (%)",     placeholder: rc?.max_rate   ? `${(rc.max_rate * 100).toFixed(2)}` : "e.g. 18.0"    },
-                  { field: "minAmount", label: "Min amount (MUR)", placeholder: rc?.min_amount ? `${rc.min_amount}` : "e.g. 50000"   },
-                  { field: "maxAmount", label: "Max amount (MUR)", placeholder: rc?.max_amount ? `${rc.max_amount}` : "e.g. 2000000" },
+                  { field: "minAmount", label: `Min amount (${currency()})`, placeholder: rc?.min_amount ? `${rc.min_amount}` : "e.g. 50000"   },
+                  { field: "maxAmount", label: `Max amount (${currency()})`, placeholder: rc?.max_amount ? `${rc.max_amount}` : "e.g. 2000000" },
                   { field: "minTerm",   label: "Min term (months)", placeholder: rc?.min_term_months ? `${rc.min_term_months}` : "e.g. 6" },
                   { field: "maxTerm",   label: "Max term (months)", placeholder: rc?.max_term_months ? `${rc.max_term_months}` : "e.g. 84" },
                 ].map(({ field, label, placeholder }) => (

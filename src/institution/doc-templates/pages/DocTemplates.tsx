@@ -16,6 +16,7 @@
  * @dataSource useDocTemplates → ficium-portal-api /institution/doc-templates
  * @owner Ficium Engineering
  */
+import { currency } from '@/shared/lib/market'
 import { useMemo, useRef, useState } from 'react'
 import {
   FileType2, Plus, Upload, CheckCircle2, XCircle, Copy, Check,
@@ -240,7 +241,7 @@ function GenerateModal({ template, onClose }: { template: DocTemplate; onClose: 
                 <option value="">Select a deal…</option>
                 {pipelines!.map(p => (
                   <option key={p.id} value={p.id}>
-                    {p.consumer_ref} — {p.product_label} · MUR {Number(p.deal_amount).toLocaleString()} · {p.deal_term_months} mo
+                    {p.consumer_ref} — {p.product_label} · {currency()} {Number(p.deal_amount).toLocaleString()} · {p.deal_term_months} mo
                   </option>
                 ))}
               </select>

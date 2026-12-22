@@ -4,9 +4,4 @@
 // duplicates of formatDistanceToNow, formatRate, formatAmount,
 // shortId — all consolidated in src/shared/lib/format.ts.
 // =============================================================
-export {
-  formatDistanceToNow,
-  formatRate,
-  formatAmount,
-  
-} from "@/shared/lib/format";
+export { formatDistanceToNow } from "@/shared/lib/format";

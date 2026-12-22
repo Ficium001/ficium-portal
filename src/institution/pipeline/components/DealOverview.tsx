@@ -1,6 +1,7 @@
 /**
  * DealOverview — the deal page's first tab: terms, borrower, processing stages.
  */
+import { locale } from "@/shared/lib/market";
 import { CheckCircle2 } from "lucide-react";
 import type { PipelineDetail } from "@/institution/pipeline/types/pipeline";
 import { DealSummaryPanel }      from "./DealSummaryPanel";
@@ -9,7 +10,7 @@ import { StageCard }             from "./StageCard";
 import { CreditDecisionHistory } from "./CreditDecisionHistory";
 
 const fmtDate = (s: string | null) =>
-  s ? new Date(s).toLocaleDateString("en-MU", { day: "numeric", month: "short", year: "numeric" }) : "—";
+  s ? new Date(s).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" }) : "—";
 
 export function DealOverview({ deal }: { deal: PipelineDetail }) {
   const activeStageId = deal.stages.find(

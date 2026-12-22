@@ -1,73 +1,121 @@
-import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { vi, describe, it, expect, beforeEach } from "vitest";
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const withdraw = vi.fn();
-const submitBid = vi.fn();
-const bids = [
-  { id: "b-live", request_id: "r1", status: "submitted", rate: 0.05, amount_offered: 100000, term_months: 12 },
-  { id: "b-won", request_id: "r2", status: "accepted", rate: 0.05, amount_offered: 100000, term_months: 12 },
-];
+const get = vi.fn(); const post = vi.fn()
+vi.mock('@/shared/lib/portalApi', () => ({ portalApi: { get: (p: string) => get(p), post: (p: string, b: unknown) => post(p, b) }, PortalApiError: class extends Error {} }))
+vi.mock('@/shared/hooks/useModuleAccess', () => ({ useModuleAccess: () => ({ allowed: true, isLoading: false }) }))
 
-vi.mock("@/institution/hooks/useInstitution", () => ({
-  useMyBids: () => ({ data: bids, isLoading: false }),
-  useMyInstitution: () => ({ data: { modules: ["marketplace"] } }),
-  useWithdrawBid: () => ({ mutateAsync: withdraw, isPending: false }),
-  useSubmitBid: () => ({ mutateAsync: submitBid, isPending: false }),
-}));
-vi.mock("@/shared/lib/portalApi", () => ({ portalApi: { get: vi.fn().mockResolvedValue(null) } }));
+import InstitutionBids from './InstitutionBids'
+import BidDetail from './BidDetail'
+import PriceOffer from './PriceOffer'
 
-import InstitutionBids from "./InstitutionBids";
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const soon = new Date(Date.now() + 5 * 86_400_000).toISOString()
+const quote = { pricing: 'instalment_loan', fees: [{ label: 'Processing fee', when: 'upfront', amount: 5000 }], upfront_fees: 5000, monthly_fees: 0, monthly_repayment: 8837.11, monthly_total: 8837.11, total_repaid: 2125906.4, cost_of_credit: 1125906.4, apr: 0.0882, apr_label: 'Annual cost', apr_note: 'Every fee counted.' }
+const bid = {
+  id: 'b1', request_id: 'r1', status: 'submitted', consumer_ref: 'AB12', product_label: 'Home Loan', pricing: 'instalment_loan', currency: 'MUR',
+  rate: 0.0875, rate_type: 'fixed', amount_offered: 1000000, term_months: 240, rate_valid_days: 30, fee_structure: { fees: [], quote }, conditions_text: 'Life cover',
+  requested_amount: 1000000, requested_term_months: 240, submitted_at: soon, submitted_via: 'portal', accept_by: soon, bid_window_closes_at: soon, updated_at: soon,
+  version: 1, can_improve: true, closed_reason: null, withdraw_reason: null, pipeline_id: null, identity_disclosed: false, disclosure: 'named',
+}
+const req = { request_id: 'r2', consumer_ref: 'CD34', product_code: 'home_loan', product_label: 'Home Loan', pricing: 'instalment_loan', amount: 500000, currency: 'MUR', term_months: 120, max_rate: '9', ficium_risk_tier: 'B', bid_window_closes_at: soon, licensed: true }
+const ws = {
+  market: { country: 'MU', country_name: 'Mauritius', currency: 'MUR', status: 'live', acceptance_days: 7, max_improvements: 1, default_validity_days: 30, max_validity_days: 180, disclosure: 'bank_choice', late_charges_required: false, reference_required: false },
+  can: { price: true, withdraw: true, approve: false }, counts: { to_price: 1, awaiting: 0, live: 1, won: 1, lost: 1 }, win_rate_pct: 50,
+  to_price: [req, { ...req, request_id: 'r3', licensed: false }], awaiting: [], live: [bid],
+  won: [{ ...bid, id: 'b2', status: 'accepted', pipeline_id: 'p9' }], lost: [{ ...bid, id: 'b3', status: 'rejected', closed_reason: 'another_offer' }],
+}
 
-const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-const btn = (host: HTMLElement, text: string) =>
-  [...host.querySelectorAll("button")].find((b) => b.textContent?.trim().includes(text)) as HTMLButtonElement | undefined;
-
-async function render() {
-  const host = document.createElement("div");
-  document.body.appendChild(host);
-  const qc = new QueryClient();
+const wait = (ms = 0) => act(async () => { await new Promise((r) => setTimeout(r, ms)) })
+async function open(path: string) {
+  const host = document.createElement('div'); document.body.appendChild(host)
   await act(async () => {
-    createRoot(host).render(<QueryClientProvider client={qc}><InstitutionBids /></QueryClientProvider>);
-  });
-  return host;
+    createRoot(host).render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={[path]}><Routes>
+          <Route path="/bids" element={<InstitutionBids />} /><Route path="/bids/new/:requestId" element={<PriceOffer />} />
+          <Route path="/bids/:bidId" element={<BidDetail />} /><Route path="/bids/:bidId/improve" element={<PriceOffer />} />
+        </Routes></MemoryRouter>
+      </QueryClientProvider>)
+  })
+  await wait(); await wait()
+  return host
+}
+const btn = (h: ParentNode, t: string) => [...h.querySelectorAll('button')].find((b) => b.textContent?.includes(t)) as HTMLButtonElement
+async function type(h: HTMLElement, label: string, v: string) {
+  const el = h.querySelector(`[aria-label="${label}"]`) as HTMLInputElement | HTMLTextAreaElement
+  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+  await act(async () => { Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })) })
 }
 
-async function expand(host: HTMLElement, bidIndex: number) {
-  const rows = [...host.querySelectorAll("tbody tr")];
-  await act(async () => { (rows[bidIndex] as HTMLElement).click(); });
-  await settle();
-}
+beforeEach(() => {
+  document.body.innerHTML = ''; get.mockReset(); post.mockReset()
+  get.mockImplementation((p: string) => Promise.resolve(
+    p === '/marketplace/workspace' ? ws : p === '/marketplace/bids/b1'
+      ? { ...bid, versions: [], allocations: [], benefits: [], waiting: null, can: { improve: true, withdraw: true },
+          timeline: [{ at: soon, kind: 'bid.submit', text: 'Asha priced the offer', note: null }] } : []))
+})
 
-describe("InstitutionBids withdraw", () => {
-  beforeEach(() => { withdraw.mockReset(); submitBid.mockReset(); document.body.innerHTML = ""; });
+describe('Bids', () => {
+  it('opens on what needs a price, and does not offer to price an unlicensed product', async () => {
+    const h = await open('/bids')
+    expect(h.querySelector('[role=tab][aria-selected=true]')?.textContent).toContain('To price')
+    expect([...h.querySelectorAll('a')].filter((a) => a.textContent?.includes('Price it')).map((a) => a.getAttribute('href'))).toEqual(['/bids/new/r2'])
+    expect(h.textContent).toContain('Not licensed')
+  })
+  it('compares live offers by APR, opens a win in Deals and says why an offer lost', async () => {
+    expect((await open('/bids?stage=live')).textContent).toContain('8.82%')
+    expect((await open('/bids?stage=won')).querySelector('a[href="/deals/p9"]')).toBeTruthy()
+    expect((await open('/bids?stage=lost')).textContent).toContain('Client chose another offer')
+  })
+})
 
-  it("withdraws through the withdraw endpoint with the reason, never by submitting a bid", async () => {
-    withdraw.mockResolvedValue({ action_id: "a1", status: "pending_approval" });
-    const host = await render();
-    await expand(host, 0);
-    await act(async () => { btn(document.body, "Withdraw bid")!.click(); });
+describe('pricing', () => {
+  it('sends exactly the terms that were quoted, once the API finds no problem', async () => {
+    post.mockImplementation((p: string) => Promise.resolve(p === '/marketplace/quote'
+      ? { problem: null, warnings: ['Look twice.'], terms: { fees: [], quote }, accept_by: soon } : { action_id: 'a', status: 'pending_approval', bid_id: null }))
+    const h = await open('/bids/new/r2')
+    expect(btn(h, 'Send offer').disabled).toBe(true)
+    await type(h, 'Rate, % a year', '8.75'); await wait(420); await wait()
+    expect(h.textContent).toContain('8.82%'); expect(h.textContent).toContain('Annual cost: Every fee counted.'); expect(h.textContent).not.toContain('APR'); expect(h.textContent).toContain('Look twice.')
+    await act(async () => { btn(h, 'Send offer').click() }); await wait()
+    const sent = post.mock.calls.find(([p]) => p === '/marketplace/bids')![1]
+    expect(sent).toMatchObject({ request_id: 'r2', rate: 0.0875, amount_offered: 500000, term_months: 120, rate_valid_days: 30 })
+    expect(h.textContent).toContain('Sent to a colleague to approve')
+  })
+  it('will not send while the API has a reason against it', async () => {
+    post.mockResolvedValue({ problem: 'Outside your product limits.', warnings: [], terms: { fees: [], quote }, accept_by: soon })
+    const h = await open('/bids/new/r2')
+    await type(h, 'Rate, % a year', '2'); await wait(420); await wait()
+    expect(h.textContent).toContain('Outside your product limits.')
+    expect(btn(h, 'Send offer').disabled).toBe(true)
+  })
+  it('improves through the improve endpoint without resending what cannot change', async () => {
+    post.mockImplementation((p: string) => Promise.resolve(p === '/marketplace/quote'
+      ? { problem: null, warnings: [], terms: { fees: [], quote }, accept_by: soon } : { action_id: 'a', status: 'live', bid_id: 'b1' }))
+    const h = await open('/bids/b1/improve')
+    await type(h, 'Rate, % a year', '8.5'); await wait(420); await wait()
+    await act(async () => { btn(h, 'Send better terms').click() }); await wait()
+    const [path, body] = post.mock.calls.find(([p]) => p !== '/marketplace/quote')!
+    expect(path).toBe('/marketplace/bids/b1/improve')
+    expect(Object.keys(body).sort()).toEqual(['amount_offered', 'fee_structure', 'rate', 'rate_valid_days'])
+    expect(body.rate).toBe(0.085); expect(h.textContent).toContain('The client sees the better terms now')
+  })
+})
 
-    const note = document.body.querySelector("textarea") as HTMLTextAreaElement;
-    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
-    await act(async () => {
-      setter.call(note, "Pricing changed");
-      note.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    await act(async () => { btn(document.body, "Submit withdrawal")!.click(); });
-    await settle();
-
-    expect(withdraw).toHaveBeenCalledWith({ bidId: "b-live", reason: "Pricing changed" });
-    expect(submitBid).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain("stays live until a second person approves");
-  });
-
-  it("offers no withdraw on an accepted bid", async () => {
-    const host = await render();
-    await expand(host, 1);
-    expect(btn(document.body, "Withdraw bid")).toBeUndefined();
-  });
-});
+describe('one offer', () => {
+  it('withdraws with a reason', async () => {
+    post.mockResolvedValue({ action_id: 'a', status: 'withdrawn' })
+    const h = await open('/bids/b1')
+    expect(h.textContent).toContain('Asha priced the offer')
+    await act(async () => { btn(h, 'Withdraw').click() })
+    const note = document.body.querySelector('textarea')!
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'Repriced'); note.dispatchEvent(new Event('input', { bubbles: true })) })
+    await act(async () => { btn(document.body, 'Withdraw offer').click() }); await wait()
+    expect(post).toHaveBeenCalledWith('/marketplace/bids/b1/withdraw', { reason: 'Repriced' })
+  })
+})

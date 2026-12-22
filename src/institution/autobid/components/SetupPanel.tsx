@@ -4,6 +4,7 @@
  * auto-bid, bank-wide daily limits and products. Every change is a request a
  * second person approves; switching OFF is instant (Overview).
  */
+import { currency, locale } from '@/shared/lib/market'
 import { useEffect, useState } from 'react'
 import { Send, Check, X, KeyRound, PlugZap } from 'lucide-react'
 import { Btn, ConfirmModal, FormField, InlineAlert, StatusBadge, inputCls } from '@/institution/components/primitives'
@@ -123,7 +124,7 @@ function EngineTools({ o }: { o: AutobidOverview }) {
       <div className="text-[13px] font-semibold text-ink">Your decision engine</div>
       <div className="text-[12px] text-muted break-all">{c.engine_url}</div>
       <div className="text-[12px] text-muted">
-        Signing secret {c.engine_secret_set_at ? `set ${new Date(c.engine_secret_set_at).toLocaleDateString('en-MU')}` : 'not set'}
+        Signing secret {c.engine_secret_set_at ? `set ${new Date(c.engine_secret_set_at).toLocaleDateString(locale())}` : 'not set'}
         {' · '}contract <code>{o.decision_contract}</code>
       </div>
       {error && <InlineAlert variant="error">{error}</InlineAlert>}
@@ -172,7 +173,7 @@ function History() {
             <span className="text-ink">{changeRows(h.before, h.proposed).map((r) => `${r.field}: ${r.after}`).join(' · ') || '—'}</span>
             <span className="text-muted">
               asked by {h.proposed_by_name ?? '—'}{h.decided_by_name ? `, ${h.status} by ${h.decided_by_name}` : ''}
-              {' · '}{new Date(h.decided_at ?? h.created_at).toLocaleDateString('en-MU')}
+              {' · '}{new Date(h.decided_at ?? h.created_at).toLocaleDateString(locale())}
             </span>
           </li>
         ))}
@@ -283,7 +284,7 @@ export function SetupPanel({ o }: { o: AutobidOverview }) {
             <input type="number" min={1} max={10000} className={inputCls} aria-label="Bank max bids per day"
                    value={draft.max_bids_per_day} onChange={(e) => set('max_bids_per_day', Number(e.target.value))} />
           </FormField>
-          <FormField label="Amount a day, whole bank (MUR)" required>
+          <FormField label={`Amount a day, whole bank (${currency()})`} required>
             <input type="number" min={1} className={inputCls} aria-label="Bank max amount per day"
                    value={draft.max_amount_per_day} onChange={(e) => set('max_amount_per_day', Number(e.target.value))} />
           </FormField>
