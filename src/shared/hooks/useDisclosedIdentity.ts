@@ -5,7 +5,9 @@
 // (portal admin site, four-eyes). When it bids with its name AND the
 // borrower agreed, the borrower side sends this bank — and only this
 // bank — the borrower's identity once it has bid (contract 1.11.0,
-// portal-api db/107). 404 otherwise: anonymous bank, no consent, or
+// portal-api db/107). Items Ficium lets every bank see from posting
+// (db/113) come here too. Any item may be missing. 404 when there is
+// nothing: anonymous client, anonymous bank, no consent, or
 // not received yet. Same 5-minute cache as the acceptance reveal.
 // =============================================================
 import { useQuery } from '@tanstack/react-query'
@@ -14,8 +16,8 @@ import { portalApi } from '@/shared/lib/portalApi'
 
 export interface DisclosedIdentity {
   request_id:       string
-  bid_id:           string
-  full_name:        string
+  bid_id?:          string | null
+  full_name?:       string | null
   email?:           string | null
   phone?:           string | null
   address?:         string | null

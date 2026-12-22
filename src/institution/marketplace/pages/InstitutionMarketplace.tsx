@@ -165,7 +165,7 @@ function RequestCard({
         {(healthScore || request.client_monthly_income || request.client_employment_status) && (
           <div className="bg-ink/2.5 rounded-lg px-3 py-2.5 mb-4">
             <div className="text-[10px] font-bold text-muted uppercase tracking-wider mb-2">
-              Client signals{request.client_name ? "" : " (anonymised)"}
+              Client signals{request.client_details_shared ? "" : " (anonymised)"}
             </div>
             <div className="grid grid-cols-3 gap-2">
               {healthScore && (

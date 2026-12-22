@@ -80,18 +80,18 @@ function useBidReveal(bidId: string | null) {
 // Phase 2 borrower identity panel (shown on accepted bids only)
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Before acceptance: shared because this bank bid with its name and the borrower agreed.
+// Before acceptance: the items Ficium allows at this stage and the client agreed to share.
 function DisclosedIdentityPanel({ requestId }: { requestId: string }) {
   const { data: who } = useDisclosedIdentity(requestId, true)
   if (!who) return null
   return (
     <div className="mt-3 bg-emerald-50 border border-emerald-200 rounded-xl p-4 space-y-1.5">
-      <div className="text-[11px] font-bold text-emerald-700 uppercase tracking-widest">Client named to you</div>
-      <div className="text-[14px] font-bold text-ink">{who.full_name}</div>
+      <div className="text-[11px] font-bold text-emerald-700 uppercase tracking-widest">Client details shared</div>
+      {who.full_name && <div className="text-[14px] font-bold text-ink">{who.full_name}</div>}
       {who.email && <a href={`mailto:${who.email}`} className="block text-[13px] text-ficium hover:underline">{who.email}</a>}
       {who.phone && <a href={`tel:${who.phone}`} className="block text-[13px] text-ficium hover:underline">{who.phone}</a>}
       {who.document_number && <div className="text-[12px] text-ink/80">NIC {who.document_number}</div>}
-      <p className="text-[11px] text-emerald-700">Shared because you bid with your name and the client agreed.</p>
+      <p className="text-[11px] text-emerald-700">Shared before acceptance with the client's agreement.</p>
     </div>
   )
 }
@@ -193,7 +193,6 @@ function BidDetailPanel({
             </div>
             <div className="space-y-2">
               {[
-                ...(bid.client_name ? [["Client", bid.client_name]] : []),
                 ["Request ref",   bid.request_id ? `${bid.request_id.slice(0, 12)}…` : "—"],
                 ["Rate type",     bid.rate_type ?? "—"],
                 ["Submitted via", bid.submitted_via ?? "—"],
