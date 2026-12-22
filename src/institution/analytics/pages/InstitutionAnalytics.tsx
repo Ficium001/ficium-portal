@@ -17,6 +17,7 @@
  * @owner Ficium Engineering
  */
 
+import { currency } from '@/shared/lib/market'
 import { useMemo } from 'react'
 import {
   BarChart2, TrendingUp, TrendingDown, Award, Zap,
@@ -35,10 +36,10 @@ import type { ChartPoint } from '@/shared/ui/dashboard/LineChart'
 
 // ─── Helpers ──────────────────────────────────────────────────
 
-function fmtMUR(v: number): string {
-  if (v >= 1_000_000) return `MUR ${(v / 1_000_000).toFixed(1)}M`
-  if (v >= 1_000)     return `MUR ${Math.round(v / 1_000)}K`
-  return `MUR ${v.toLocaleString()}`
+function fmtMoney(v: number): string {
+  if (v >= 1_000_000) return `${currency()} ${(v / 1_000_000).toFixed(1)}M`
+  if (v >= 1_000)     return `${currency()} ${Math.round(v / 1_000)}K`
+  return `${currency()} ${v.toLocaleString()}`
 }
 
 function WinRateBadge({ pct }: { pct: number }) {
@@ -73,7 +74,7 @@ function KpiStrip({ summary, isLoading }: {
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
       <KpiCard label="Total bids"   value={s.total_bids}                   icon={BarChart2} />
       <KpiCard label="Win rate"     value={`${s.win_rate_pct}%`}           icon={Award} />
-      <KpiCard label="Deal value"   value={fmtMUR(s.total_deal_value_mur)} icon={DollarSign} />
+      <KpiCard label="Deal value"   value={fmtMoney(s.total_deal_value)} icon={DollarSign} />
       <KpiCard label="Avg rate"     value={`${s.avg_rate_offered_pct}%`}   icon={Target} />
     </div>
   )
@@ -166,7 +167,7 @@ function ByProductTable({ analytics, isLoading }: {
               <Td className="text-muted">{p.accepted}</Td>
               <Td><WinRateBadge pct={p.win_rate_pct} /></Td>
               <Td className="font-bold text-ficium">{p.avg_rate_pct}%</Td>
-              <Td className="font-semibold text-ink">{fmtMUR(p.total_value_mur)}</Td>
+              <Td className="font-semibold text-ink">{fmtMoney(p.total_value)}</Td>
             </DataRow>
           ))}
         </DataTable>

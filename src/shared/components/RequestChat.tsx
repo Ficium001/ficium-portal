@@ -12,6 +12,7 @@
  * in the App DB, which the portal has no client for. Polling via
  * ficium-portal-api is the only path, and it backs off when the tab is hidden.
  */
+import { locale } from "@/shared/lib/market";
 import { useEffect, useRef, useState } from "react";
 import { Lock, MessageSquare, Send } from "lucide-react";
 
@@ -44,7 +45,7 @@ function renderTemplate(bodyTemplate: string, params: ParamValues): string {
 }
 
 function fmtTime(iso: string) {
-  return new Date(iso).toLocaleString("en-MU", {
+  return new Date(iso).toLocaleString(locale(), {
     day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
   });
 }

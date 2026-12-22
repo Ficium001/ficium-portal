@@ -16,6 +16,7 @@
  * @owner Ficium Engineering
  */
 
+import { locale } from '@/shared/lib/market';
 import { useLive } from "@/institution/hooks/useLive";
 import { useMemo } from 'react'
 import { getTokenPayload } from '@/shared/lib/ficiumAuth'
@@ -42,7 +43,14 @@ function greeting(): string {
   return 'Good evening'
 }
 
-function fmtMUR(v: number): string {
+/** Offers clients decided on or let run out; not live ones, nor ones the bank withdrew. */
+function winRatePct(bids: { status: string }[]): number {
+  const won = bids.filter(b => b.status === 'accepted').length
+  const decided = won + bids.filter(b => b.status === 'rejected' || b.status === 'expired').length
+  return decided > 0 ? Math.round((won / decided) * 100) : 0
+}
+
+function fmtMoney(v: number): string {
   if (v >= 1_000_000) return `Rs ${(v / 1_000_000).toFixed(1)}M`
   if (v >= 1_000)     return `Rs ${(v / 1_000).toFixed(0)}K`
   return `Rs ${v.toLocaleString()}`
@@ -70,9 +78,8 @@ function InstitutionHero() {
   const { data: pending = [] }     = usePendingActions()
 
   const open      = marketplace.filter(r => r.status === 'open' || r.status === 'bidding')
-  const accepted  = bids.filter(b => b.status === 'accepted').length
   const active    = bids.filter(b => b.status === 'submitted').length
-  const winRate   = bids.length > 0 ? Math.round((accepted / bids.length) * 100) : 0
+  const winRate   = winRatePct(bids)
 
   const stats: HeroStat[] = [
     { label: 'Open requests',     value: open.length },
@@ -89,7 +96,7 @@ function InstitutionHero() {
   const { live } = useLive()
   const notLive = live === false
   const dateLabel = new Date()
-    .toLocaleDateString('en-MU', { weekday: 'short', day: 'numeric', month: 'short' })
+    .toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })
     .toUpperCase()
 
   return (
@@ -186,7 +193,7 @@ function NewRequests() {
                 </div>
 
                 <div className='font-display font-bold tracking-display text-[24px] text-ink'>
-                  {fmtMUR(Number(req.amount) || 0)}
+                  {fmtMoney(Number(req.amount) || 0)}
                   <span className='font-body font-medium tracking-normal text-[12.5px] text-muted ml-1.5'>
                     {req.term_months ? `· ${req.term_months} months` : ''}
                   </span>
@@ -236,10 +243,10 @@ function BiddingPulse() {
     const now = new Date()
     for (let i = 6; i >= 0; i--) {
       const d = new Date(now); d.setDate(d.getDate() - i)
-      days[d.toLocaleDateString('en-MU', { month: 'short', day: 'numeric' })] = 0
+      days[d.toLocaleDateString(locale(), { month: 'short', day: 'numeric' })] = 0
     }
     bids.forEach(b => {
-      const label = new Date(b.submitted_at).toLocaleDateString('en-MU', { month: 'short', day: 'numeric' })
+      const label = new Date(b.submitted_at).toLocaleDateString(locale(), { month: 'short', day: 'numeric' })
       if (label in days) days[label] = (days[label] ?? 0) + 1
     })
     return Object.entries(days).map(([label, value]) => ({ label, value }))
@@ -286,7 +293,7 @@ function BiddingPulse() {
                     : b.status === 'expired' ? 'warn'
                     : 'blue'
                   }
-                  title={`${titleCase(b.product_label ?? b.product_type ?? 'Bid')} — ${fmtMUR(Number(b.amount_offered) || 0)}`}
+                  title={`${titleCase(b.product_label ?? b.product_type ?? 'Bid')} — ${fmtMoney(Number(b.amount_offered) || 0)}`}
                   detail={titleCase(b.status)}
                   time={timeAgo(b.submitted_at)}
                   last={i === recent.length - 1}
@@ -306,7 +313,7 @@ function Standing() {
   const { data: marketplace = [] }        = useMarketplace(undefined, { enabled: useLive().live === true })
 
   const accepted = bids.filter(b => b.status === 'accepted').length
-  const winRate  = bids.length > 0 ? Math.round((accepted / bids.length) * 100) : 0
+  const winRate  = winRatePct(bids)
 
   return (
     <Reveal as='section' className='mt-12'>
@@ -359,7 +366,7 @@ function BidsAndCallout() {
   const callout = pending.length > 0
     ? {
         title: `${pending.length} bid${pending.length > 1 ? 's are' : ' is'} stuck in approvals.`,
-        body: 'Bids only reach clients after a checker signs off. Clearing the queue gets your offers in front of clients today.',
+        body: 'Nothing in this queue takes effect until a second person approves it.',
         cta: 'Open approvals',
         to: '/inbox?section=bids',
       }
@@ -410,7 +417,7 @@ function BidsAndCallout() {
                       {titleCase(b.product_label ?? b.product_type ?? 'Bid')}
                     </div>
                     <div className='text-[11.5px] text-muted'>
-                      {fmtMUR(Number(b.amount_offered) || 0)} · {timeAgo(b.submitted_at)}
+                      {fmtMoney(Number(b.amount_offered) || 0)} · {timeAgo(b.submitted_at)}
                     </div>
                   </div>
                   <Tag tone={statusTone(b.status)}>{b.status.replace(/_/g, ' ')}</Tag>

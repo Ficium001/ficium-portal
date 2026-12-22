@@ -26,6 +26,7 @@
  *             useSimulateRouting → ficium-portal-api /approval-engine/*
  * @owner Ficium Engineering
  */
+import { currency } from '@/shared/lib/market'
 import { useState } from 'react'
 import { Users, GitBranch, Route, Plus, ChevronUp, ChevronDown, Trash2, UserPlus, Repeat } from 'lucide-react'
 import {
@@ -403,7 +404,7 @@ function TemplateBuilderModal({
         <div className="grid grid-cols-2 gap-3">
           <FormField label="Template name" required>
             <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)}
-              placeholder="Secured lending > MUR 5M" />
+              placeholder={`Secured lending > ${currency()} 5M`} />
           </FormField>
           <FormField label="Applies to">
             <select className={inputCls} value={entityType}
@@ -557,7 +558,7 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
             <div className="flex flex-wrap items-end gap-2">
               <FormField label="Priority"><input type="number" min={1} max={9998} className={inputCls + ' w-20'}
                 value={priority} onChange={(e) => setPriority(e.target.value)} /></FormField>
-              <FormField label="Max amount (MUR)"><input type="number" className={inputCls + ' w-36'}
+              <FormField label={`Max amount (${currency()})`}><input type="number" className={inputCls + ' w-36'}
                 value={amountMax} onChange={(e) => setAmountMax(e.target.value)} placeholder="any" /></FormField>
               <FormField label="Secured">
                 <select className={inputCls} value={secured} onChange={(e) => setSecured(e.target.value as typeof secured)}>
@@ -591,7 +592,7 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
         <p className="font-semibold text-ink text-[13px]">Simulator</p>
         <p className="text-[11px] text-muted mt-0.5">Runs the exact production evaluator.</p>
         <div className="mt-3 space-y-2.5">
-          <FormField label="Amount (MUR)"><input type="number" className={inputCls}
+          <FormField label={`Amount (${currency()})`}><input type="number" className={inputCls}
             value={simAmount} onChange={(e) => setSimAmount(e.target.value)} /></FormField>
           <FormField label="Risk tier"><input className={inputCls}
             value={simTier} onChange={(e) => setSimTier(e.target.value)} placeholder="A–E" /></FormField>

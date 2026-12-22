@@ -1,3 +1,4 @@
+import { currency } from '@/shared/lib/market'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCastApprovalVote } from '@/institution/hooks/useApprovalEngine'
@@ -119,7 +120,7 @@ export function DecisionDrawer({
 
 /** A facility snapshot in the order a credit approver reads it. */
 function facilityRows(s: Record<string, unknown>): [string, string][] {
-  const ccy = typeof s.currency === 'string' ? s.currency : 'MUR'
+  const ccy = typeof s.currency === 'string' ? s.currency : currency()
   const out: [string, string][] = []
   if (s.borrower_name) out.push(['Borrower', String(s.borrower_name)])
   if (s.consumer_ref) out.push(['Reference', String(s.consumer_ref)])

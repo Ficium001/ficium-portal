@@ -1,4 +1,5 @@
 /** ActivityPanel — every autobid evaluation for this bank, newest first, with why. */
+import { locale } from '@/shared/lib/market'
 import { useState } from 'react'
 import { DataRow, DataTable, EmptyState, FilterPills, SkeletonCard, StatusBadge, Td } from '@/institution/components/primitives'
 import { useExecutions } from '../hooks/useAutobid'
@@ -41,7 +42,7 @@ export function ActivityPanel() {
         <DataTable headers={['When', 'Request', 'Outcome', 'Rule', 'Detail']}>
           {data.map((e) => (
             <DataRow key={e.id}>
-              <Td>{new Date(e.occurred_at).toLocaleString('en-MU', { dateStyle: 'medium', timeStyle: 'short' })}</Td>
+              <Td>{new Date(e.occurred_at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}</Td>
               <Td><code className="text-[11px]">{e.loan_request_id.slice(0, 8)}</code></Td>
               <Td>
                 <StatusBadge status={OUTCOMES[e.outcome as Outcome]?.tone ?? 'inactive'}

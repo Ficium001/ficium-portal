@@ -28,6 +28,7 @@
  * @lastReviewed 2025-08
  */
 
+import { locale } from "@/shared/lib/market";
 import { useState, useMemo, useCallback } from "react";
 import { ScrollText, Download, Search, X, Filter, Users } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -75,8 +76,8 @@ function fmtDate(iso: string | null | undefined): { date: string; time: string }
   const d = new Date(iso);
   if (isNaN(d.getTime())) return { date: "—", time: "—" };
   return {
-    date: d.toLocaleDateString("en-MU", { day: "2-digit", month: "short", year: "numeric" }),
-    time: d.toLocaleTimeString("en-MU", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+    date: d.toLocaleDateString(locale(), { day: "2-digit", month: "short", year: "numeric" }),
+    time: d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
   };
 }
 

@@ -23,6 +23,7 @@
  * @owner Ficium Engineering
  */
 
+import { locale } from "@/shared/lib/market";
 import { useMemo, useState } from "react";
 import { Plus, Shield, Pencil, Trash2, Clock, ChevronDown, ChevronRight } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -607,7 +608,7 @@ export default function GroupsTab({ isAdmin }: { isAdmin: boolean }) {
                     </div>
                   </Td>
                   <Td className="text-muted text-[12px]">
-                    {new Date(g.created_at).toLocaleDateString("en-MU", { day: "numeric", month: "short", year: "numeric" })}
+                    {new Date(g.created_at).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" })}
                   </Td>
                   <Td>
                     {isAdmin && !g.is_system && (

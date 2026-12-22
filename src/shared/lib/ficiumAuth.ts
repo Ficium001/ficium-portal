@@ -8,13 +8,13 @@
 // only, so bank, role and name come from portal-api GET /session and are
 // cached for this tab.
 // =============================================================
+import { SESSION_CONTEXT_KEY } from './market'
 import { config } from './config'
 
 // No fallback to a service's own address: every deployment sets it in
 // /config.js or VITE_ values. A missing value points at .invalid (never
 // resolves), so a misconfigured site fails closed instead of bypassing Cloudflare.
 const API_URL = config.apiUrl ?? 'https://api-url-not-configured.invalid'
-const CTX_KEY = 'ficium_ctx'
 
 /** Hand the browser to the Worker, which sends it to Keycloak
  *  and brings it back to `returnTo` (a path on this site). */
@@ -25,15 +25,15 @@ export function startSignIn(returnTo = '/dashboard'): void {
 function clearLocal(): void {
   sessionStorage.removeItem('ficium_at')
   sessionStorage.removeItem('ficium_at_exp')
-  sessionStorage.removeItem(CTX_KEY)
+  sessionStorage.removeItem(SESSION_CONTEXT_KEY)
 }
 
 /** The caller's bank, role and name as portal-api resolved them. */
 async function loadSession(token: string): Promise<void> {
   try {
     const res = await fetch(`${API_URL}/session`, { headers: { Authorization: `Bearer ${token}` } })
-    if (res.ok) sessionStorage.setItem(CTX_KEY, JSON.stringify(await res.json()))
-    else sessionStorage.removeItem(CTX_KEY)
+    if (res.ok) sessionStorage.setItem(SESSION_CONTEXT_KEY, JSON.stringify(await res.json()))
+    else sessionStorage.removeItem(SESSION_CONTEXT_KEY)
   } catch { /* keep the previous context; the next refresh retries */ }
 }
 
@@ -129,7 +129,7 @@ export function getTokenPayload(): Record<string, unknown> | null {
     const [, payload] = token.split('.')
     if (!payload) return null
     const claims = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')))
-    const ctx = JSON.parse(sessionStorage.getItem(CTX_KEY) ?? 'null')
+    const ctx = JSON.parse(sessionStorage.getItem(SESSION_CONTEXT_KEY) ?? 'null')
     return ctx ? { ...claims, ...ctx } : claims
   } catch { return null }
 }

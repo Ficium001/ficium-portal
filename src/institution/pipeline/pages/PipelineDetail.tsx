@@ -9,6 +9,7 @@
  *
  * The active tab lives in ?tab= so a deal can be linked to a specific tab.
  */
+import { locale } from "@/shared/lib/market";
 import { useState } from "react";
 import { useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { ChevronLeft, XCircle } from "lucide-react";
@@ -23,7 +24,7 @@ import { DEAL_TABS }        from "@/app/registry/select";
 const TAB_KEYS = DEAL_TABS.map((t) => t.moduleKey);
 
 const fmtDate = (s: string | null) =>
-  s ? new Date(s).toLocaleDateString("en-MU", { day: "numeric", month: "short", year: "numeric" }) : "—";
+  s ? new Date(s).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" }) : "—";
 
 export function PipelineDetail() {
   const { id }   = useParams<{ id: string }>();

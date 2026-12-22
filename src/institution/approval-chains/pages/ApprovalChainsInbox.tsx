@@ -12,6 +12,7 @@
  * @dataSource useApprovalInbox → ficium-portal-api /approval-engine/inbox
  * @owner Ficium Engineering
  */
+import { currency } from '@/shared/lib/market'
 import { useState } from 'react'
 import { Inbox } from 'lucide-react'
 import { useApprovalInbox } from '@/institution/hooks/useApprovalEngine'
@@ -23,7 +24,7 @@ import { PageFrame } from '@/shared/components/PageFrame'
 
 function summarise(snapshot: Record<string, unknown>): string {
   const parts: string[] = []
-  const ccy = typeof snapshot.currency === 'string' ? snapshot.currency : 'MUR'
+  const ccy = typeof snapshot.currency === 'string' ? snapshot.currency : currency()
   if (snapshot.amount != null) parts.push(`${ccy} ${Number(snapshot.amount).toLocaleString()}`)
   if (snapshot.product_label) parts.push(String(snapshot.product_label))
   else if (snapshot.product_type) parts.push(String(snapshot.product_type).replace(/_/g, ' '))

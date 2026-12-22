@@ -14,6 +14,7 @@
  * @dataSource useCreateEnvelope → ficium-portal-api POST /esign/envelopes
  * @owner Ficium Engineering
  */
+import { currency } from '@/shared/lib/market'
 import { useState } from 'react'
 import { Send } from 'lucide-react'
 import { useCreateEnvelope } from '@/institution/esign/hooks/useEsign'
@@ -128,7 +129,7 @@ export function EnvelopeCreateModal({
 
 
         <FormField label="Envelope title" required hint="Shown to the borrower on the signing page and in emails.">
-          <input className={inputCls} value={title} onChange={e => setTitle(e.target.value)} placeholder="Home loan offer letter — MUR 4,500,000" />
+          <input className={inputCls} value={title} onChange={e => setTitle(e.target.value)} placeholder={`Home loan offer letter — ${currency()} 4,500,000`} />
         </FormField>
 
         <FormField
