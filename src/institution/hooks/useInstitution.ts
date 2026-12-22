@@ -8,7 +8,6 @@
 //   useMyInstitution, useMyRole, useInstitutionUsers   → /institutions /members
 //   useMarketplace                                      → /marketplace/requests
 //   useMyBids                                          → /marketplace/my-bids
-//   useSubmitBid                                       → /approvals/submit
 //   usePendingActions, useApprovalQueue(+Counts), useApproveAction, useRejectAction → /approvals/*
 //   useWebhooks                                        → /webhooks
 //   useProducts                                        → /products
@@ -19,7 +18,7 @@ import { portalApi } from '@/shared/lib/portalApi'
 import type {
   Institution, InstitutionUser, InstitutionMember, InstitutionBid,
   MarketplaceRequest, PendingAction, InstitutionWebhook, WebhookEventInfo,
-  Product, AuditEvent, BidPayload,
+  Product, AuditEvent,
   BenefitCategory, Benefit, DocType, InstitutionDoc, ComplianceGate,
   ApiKey, WebhookDeliveryPage,
   ApprovalQueueState, ApprovalQueuePage, ApprovalQueueCounts,
@@ -94,24 +93,6 @@ export function useMyBids(status?: string, options?: { enabled?: boolean }) {
   })
 }
 
-// ─── useSubmitBid ─── portal-api /approvals/submit ───────────
-export function useSubmitBid() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (payload: BidPayload) =>
-      portalApi.post<{ action_id: string }>('/approvals/submit', {
-        action_category: 'bid.submit',
-        resource_type:   'institution_bids',
-        resource_id:     null,
-        payload,
-      }).then(r => r.action_id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: QK.pendingActions })
-      qc.invalidateQueries({ queryKey: QK.myBids })
-    },
-  })
-}
-
 // ─── useWithdrawBid ─── portal-api /marketplace/bids/{id}/withdraw ───
 // Goes through governance as bid.withdraw (four-eyes on by default, switchable in
 // Setup > Controls). "withdrawn" means four-eyes is off and it already took effect.
@@ -132,7 +113,7 @@ export function useWithdrawBid() {
 // ─── useRejectRequest ─── portal-api /marketplace/requests/{id}/reject ───
 // Direct action, not routed through maker-checker: declining a request
 // commits no capital and carries none of the risk a bid does, so unlike
-// useSubmitBid it doesn't go through /approvals/submit.
+// an offer it doesn't go through governance.
 export function useRejectRequest() {
   const qc = useQueryClient()
   return useMutation({

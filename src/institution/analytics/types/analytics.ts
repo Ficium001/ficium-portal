@@ -18,7 +18,7 @@ export interface ProductPerformance {
   accepted:       number
   win_rate_pct:   number
   avg_rate_pct:   number
-  total_value_mur:number
+  total_value:number
 }
 
 export interface CompetitivenessPoint {
@@ -36,7 +36,7 @@ export interface AnalyticsSummary {
   expired_bids:         number
   win_rate_pct:         number
   avg_rate_offered_pct: number
-  total_deal_value_mur: number
+  total_deal_value: number
   avg_response_time_ms: number | null
 }
 

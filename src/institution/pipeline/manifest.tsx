@@ -1,3 +1,4 @@
+import { locale } from '@/shared/lib/market'
 import { useBadge } from '@/app/registry/useBadges'
 /** Deals — fulfilment: accepted bids moving through processing to completion. */
 import { lazy } from 'react'
@@ -13,7 +14,7 @@ const WorkflowsSetup       = lazy(() => import('@/institution/settings/pages/Wor
 const PipelineDetail       = lazy(() => import('./pages/PipelineDetail').then((m) => ({ default: m.PipelineDetail })))
 
 const fmtShort = (s: string | null) =>
-  s ? new Date(s).toLocaleDateString('en-MU', { day: 'numeric', month: 'short' }) : undefined
+  s ? new Date(s).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) : undefined
 
 function useDocumentsStep(deal: PipelineDetail, enabled: boolean) {
   const { data } = useDealDocuments(deal.id, enabled)

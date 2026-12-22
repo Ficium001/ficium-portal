@@ -103,6 +103,7 @@ export interface InstitutionBid {
   withdraw_reason?: string
   // Joined from views
   product_type?: string
+  product_code?: string
   requested_amount?: number
   currency?: string
   request_status?: string
@@ -379,18 +380,6 @@ export interface AuditEvent {
 }
 
 // ─── Bid submission payload ───────────────────────────────────
-export interface BidPayload {
-  request_id: string
-  rate: number
-  rate_type: 'fixed' | 'variable'
-  amount_offered: number
-  term_months: number
-  conditions?: Record<string, unknown>
-  submitted_via?: IntegrationMode
-  // Structured per-product counter-allocation for mixed_portfolio requests -
-  // separate from the blended rate/amount_offered/term_months above.
-  allocations?: { product_type: string; amount_offered: number; rate?: number; term_months?: number }[]
-}
 
 // ─── Portal navigation ────────────────────────────────────────
 

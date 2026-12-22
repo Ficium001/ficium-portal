@@ -9,6 +9,7 @@
  * An empty cell means "don't bid here". A tier switched off means "don't bid for that tier".
  * With a reference rate, every value is a margin over it (it may be negative).
  */
+import { currency, locale } from '@/shared/lib/market'
 import { Plus, X } from 'lucide-react'
 import type { RateGrid } from '../types'
 
@@ -81,9 +82,9 @@ export function toGrid(d: GridDraft, margin: boolean): RateGrid | string {
 }
 
 const fmtBand = (bands: string[], i: number, unit: string) => {
-  const lo = Number(bands[i] || 0).toLocaleString('en-MU')
+  const lo = Number(bands[i] || 0).toLocaleString(locale())
   return i + 1 < bands.length
-    ? `${lo} – ${Number(bands[i + 1] || 0).toLocaleString('en-MU')} ${unit}`
+    ? `${lo} – ${Number(bands[i + 1] || 0).toLocaleString(locale())} ${unit}`
     : `${lo}+ ${unit}`
 }
 
@@ -201,7 +202,7 @@ export function RateGridEditor({
           return (
             <div key={which}>
               <div className="text-[12px] font-semibold text-ink mb-1">
-                {which === 'amount' ? 'Amount bands (MUR, from)' : 'Term bands (months, from)'}
+                {which === 'amount' ? `Amount bands (${currency()}, from)` : 'Term bands (months, from)'}
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 {bands.map((b, i) => (
@@ -256,7 +257,7 @@ export function RateGridEditor({
                       <td key={ti}>
                         <div className="relative">
                           <input className={`${cellCls} ${v === '' ? 'bg-cream' : ''}`} inputMode="decimal" placeholder="no bid"
-                                 aria-label={`${k === ANY_TIER ? 'Any tier' : `Tier ${k}`}, ${fmtBand(d.amountBands, ai, 'MUR')}, ${fmtBand(d.termBands, ti, 'months')}`}
+                                 aria-label={`${k === ANY_TIER ? 'Any tier' : `Tier ${k}`}, ${fmtBand(d.amountBands, ai, currency())}, ${fmtBand(d.termBands, ti, 'months')}`}
                                  value={v} onChange={(e) => setCell(k, ai, ti, e.target.value)} />
                           {v !== '' && <span className="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-muted pointer-events-none">{unit}</span>}
                         </div>

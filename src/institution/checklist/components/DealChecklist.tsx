@@ -9,6 +9,7 @@
  * A stage can't move on while a mandatory document of that stage isn't
  * verified or waived; the server enforces it, this screen explains it.
  */
+import { locale } from '@/shared/lib/market'
 import { useRef, useState } from 'react'
 import { CheckCircle2, Circle, Download, FileText, Upload, XCircle, MinusCircle, Clock } from 'lucide-react'
 import { Btn, EmptyState, InlineAlert, SkeletonCard } from '@/institution/components/primitives'
@@ -26,7 +27,7 @@ const STATUS: Record<DocStatus, { label: string; cls: string; Icon: typeof Circl
 }
 
 const fmt = (s: string | null) =>
-  s ? new Date(s).toLocaleDateString('en-MU', { day: 'numeric', month: 'short' }) : ''
+  s ? new Date(s).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) : ''
 
 function groupByStage(docs: DealDocument[]) {
   const groups = new Map<string, { label: string; stageStatus: string | null; docs: DealDocument[] }>()

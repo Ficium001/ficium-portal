@@ -9,6 +9,7 @@
  * Admins ask for changes (the API refuses anyone else, and the form shows why); everyone with
  * the Products page can read them and their history.
  */
+import { locale } from '@/shared/lib/market'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { History, Landmark, Pencil, Plus } from 'lucide-react'
@@ -33,7 +34,7 @@ const SUGGESTED = [
 ]
 
 const pct = (v: number | string) => `${Number(v)}%`
-const when = (s: string) => new Date(s).toLocaleString('en-MU', { dateStyle: 'medium', timeStyle: 'short' })
+const when = (s: string) => new Date(s).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })
 
 function EditModal({ existing, taken, onClose }: { existing: ReferenceRate | null; taken: string[]; onClose: () => void }) {
   const qc = useQueryClient()

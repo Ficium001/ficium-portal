@@ -12,6 +12,7 @@
  * @owner Ficium Engineering
  */
 
+import { locale } from '@/shared/lib/market'
 import { useNavigate, Link } from 'react-router-dom'
 import { Users, ShieldCheck, ScrollText, GitMerge, UserPlus, Settings } from 'lucide-react'
 import {
@@ -61,7 +62,7 @@ function AdminHero() {
   const pendingCount   = pending.filter(a => a.action_status === 'pending' && !a.action_category.startsWith('bid.')).length
   const unassigned     = members.filter((m) => !m.custom_group_id).length
   const dateLabel      = new Date()
-    .toLocaleDateString('en-MU', { weekday: 'short', day: 'numeric', month: 'short' })
+    .toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })
     .toUpperCase()
 
   const stats: HeroStat[] = [

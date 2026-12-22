@@ -3,6 +3,7 @@
  * made it: Ficium's approval engine, an officer recording it, or the bank's
  * credit system over the API.
  */
+import { locale } from "@/shared/lib/market";
 import type { CreditDecision, CreditOutcome } from "@/institution/pipeline/types/pipeline";
 
 const OUTCOME: Record<CreditOutcome, { label: string; cls: string }> = {
@@ -19,7 +20,7 @@ const SOURCE: Record<CreditDecision["source"], string> = {
 };
 
 const fmt = (s: string) =>
-  new Date(s).toLocaleDateString("en-MU", { day: "numeric", month: "short", year: "numeric" });
+  new Date(s).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
 
 export function CreditDecisionHistory({ decisions }: { decisions: CreditDecision[] }) {
   if (!decisions?.length) return null;

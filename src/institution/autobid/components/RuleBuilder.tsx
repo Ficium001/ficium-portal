@@ -10,6 +10,7 @@
  * Saving makes a draft; it does nothing until someone submits it and a second
  * person approves it.
  */
+import { currency } from '@/shared/lib/market'
 import { useMemo, useState } from 'react'
 import { Plus, Trash2, Eye, Save, Wand2 } from 'lucide-react'
 import { Btn, FormField, InlineAlert, Modal, inputCls } from '@/institution/components/primitives'
@@ -435,7 +436,7 @@ export function RuleBuilder({
               <input type="number" min={1} max={10000} className={inputCls} aria-label="Max bids per day"
                      value={maxBids} onChange={(e) => setMaxBids(e.target.value)} />
             </FormField>
-            <FormField label="Amount a day (MUR)" required>
+            <FormField label={`Amount a day (${currency()})`} required>
               <input type="number" min={1} className={inputCls} aria-label="Max amount per day"
                      value={maxAmount} onChange={(e) => setMaxAmount(e.target.value)} />
             </FormField>

@@ -6,6 +6,7 @@
  * Both sides choose from set messages until the client accepts the bank's offer, then write
  * freely. The API decides who may write and when; this component shows what it answers.
  */
+import { locale } from "@/shared/lib/market";
 import { useState } from "react";
 import { Lock, MessageSquare, Send } from "lucide-react";
 
@@ -37,7 +38,7 @@ const fieldCls =
   "w-full text-[13px] rounded-xl border border-ink/12 px-3.5 py-2.5 bg-white focus:outline-none focus:border-ficium/50";
 
 function fmtTime(iso: string) {
-  return new Date(iso).toLocaleString("en-MU", {
+  return new Date(iso).toLocaleString(locale(), {
     day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
   });
 }

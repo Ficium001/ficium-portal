@@ -34,6 +34,7 @@
  * @lastReviewed 2025-08
  */
 
+import { currency } from "@/shared/lib/market";
 import { useState, useCallback } from "react";
 import {
   Clock, CheckCircle, XCircle, AlertTriangle, ChevronDown,
@@ -58,6 +59,7 @@ import { SectionTabs, type SectionTab } from "@/shared/components/SectionTabs"
 
 const ACTION_META: Record<string, { icon: string; label: string; risk: "low" | "medium" | "high" }> = {
   "bid.submit":              { icon: "⚡", label: "Bid submission",        risk: "medium" },
+  "bid.improve":             { icon: "↑", label: "Better terms on a bid",  risk: "medium" },
   "bid.withdraw":            { icon: "↩", label: "Bid withdrawal",         risk: "medium" },
   "webhook.create":          { icon: "🔗", label: "Webhook endpoint added", risk: "high"   },
   "webhook.delete":          { icon: "✂", label: "Webhook endpoint removed",risk: "high"   },
@@ -86,7 +88,7 @@ function ActionSummary({ action }: { action: PendingAction }) {
   const rows: { label: string; value: string }[] = [];
 
   if (action.action_category === "bid.submit") {
-    if (p.amount_offered) rows.push({ label: "Amount offered", value: `MUR ${Number(p.amount_offered).toLocaleString()}` });
+    if (p.amount_offered) rows.push({ label: "Amount offered", value: `${currency()} ${Number(p.amount_offered).toLocaleString()}` });
     if (p.rate)           rows.push({ label: "Interest rate",  value: `${(Number(p.rate) * 100).toFixed(2)}%` });
     if (p.rate_type)      rows.push({ label: "Rate type",      value: String(p.rate_type) });
     if (p.term_months)    rows.push({ label: "Loan term",      value: `${p.term_months} months` });
@@ -147,14 +149,14 @@ function ClientDossier({ action }: { action: PendingAction }) {
 
   if (!dossier && !client) return null;
 
-  const fmtMUR = (v: unknown) =>
+  const fmtMoney = (v: unknown) =>
     typeof v === "number" && v > 0
-      ? v >= 1_000_000 ? `MUR ${(v / 1_000_000).toFixed(1)}M` : `MUR ${Number(v).toLocaleString()}`
+      ? v >= 1_000_000 ? `${currency()} ${(v / 1_000_000).toFixed(1)}M` : `${currency()} ${Number(v).toLocaleString()}`
       : "—";
 
   const rows = [
-    { label: "Monthly income",   value: fmtMUR(dossier?.monthly_income)                          },
-    { label: "Net worth",        value: fmtMUR(dossier?.total_net_worth)                          },
+    { label: "Monthly income",   value: fmtMoney(dossier?.monthly_income)                          },
+    { label: "Net worth",        value: fmtMoney(dossier?.total_net_worth)                          },
     { label: "Employment",       value: dossier?.employment_status ? String(dossier.employment_status).replace(/_/g, " ") : "—" },
     { label: "Health score",     value: typeof dossier?.health_score     === "number" ? `${dossier.health_score}/100` : "—" },
     { label: "Risk score",       value: typeof dossier?.risk_score       === "number" ? `${dossier.risk_score}/100`   : "—" },

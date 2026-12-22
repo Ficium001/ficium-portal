@@ -12,6 +12,7 @@
  * @owner Ficium Engineering
  */
 
+import { locale } from '@/shared/lib/market'
 import { useEffect, useRef, useState } from 'react'
 import { useInView, usePrefersReducedMotion } from './Reveal'
 
@@ -58,7 +59,7 @@ export default function CountUp({
   }, [inView, value, reduced])
 
   let text = display.toFixed(decimals)
-  if (format === 'comma') text = Number(text).toLocaleString('en-MU')
+  if (format === 'comma') text = Number(text).toLocaleString(locale())
 
   return (
     <span ref={ref} className={className}>
