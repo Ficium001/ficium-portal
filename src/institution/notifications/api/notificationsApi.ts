@@ -3,6 +3,7 @@
 // Through ficium-portal-api. Portal users sign in with Keycloak, so a
 // direct Supabase read had no session and returned 401 (every 30 s).
 // =============================================================
+import { locale } from '@/shared/lib/market'
 import { portalApi } from '@/shared/lib/portalApi'
 import type { PortalNotification } from '../types/notifications'
 
@@ -24,5 +25,5 @@ export function portalTimeAgo(iso: string): string {
   if (s < 3600)  return `${Math.floor(s / 60)}m ago`
   if (s < 86400) return `${Math.floor(s / 3600)}h ago`
   if (s < 604800) return `${Math.floor(s / 86400)}d ago`
-  return new Date(iso).toLocaleDateString('en-MU', { day: 'numeric', month: 'short' })
+  return new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })
 }

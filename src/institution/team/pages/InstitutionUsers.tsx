@@ -4,6 +4,7 @@
  * @access protected — inst:team
  */
 
+import { locale } from "@/shared/lib/market";
 import { useMemo, useState } from "react";
 import {
   Plus, Users, Clock, Shield, Search, X, Edit2,
@@ -472,7 +473,7 @@ function UserDrawer({
           {/* Member since */}
           <div>
             <span className="text-[12px] font-semibold text-muted uppercase tracking-wider block mb-1">Member since</span>
-            <p className="text-[13px] text-ink">{new Date(member.created_at).toLocaleDateString("en-MU", { day: "numeric", month: "long", year: "numeric" })}</p>
+            <p className="text-[13px] text-ink">{new Date(member.created_at).toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" })}</p>
           </div>
 
           {/* Admin actions */}
@@ -753,7 +754,7 @@ export default function InstitutionUsers() {
                   <Td><RoleBadge role={m.member_role ?? m.role ?? "viewer"} /></Td>
                   <Td><StatusBadge active={isActive} /></Td>
                   <Td className="text-muted text-[12px]">
-                    {new Date(m.created_at).toLocaleDateString("en-MU", { day: "numeric", month: "short", year: "numeric" })}
+                    {new Date(m.created_at).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" })}
                   </Td>
                   <Td>
                     <ChevronRight className="w-4 h-4 text-muted" />

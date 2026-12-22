@@ -1,3 +1,4 @@
+import { locale } from "@/shared/lib/market";
 import { useState }            from "react";
 import { CheckCircle2, Clock, AlertTriangle, Lock, FileText, Landmark, XCircle } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -9,7 +10,7 @@ import { CreditDecisionForm } from "./CreditDecisionForm";
 /* ── Helpers ─────────────────────────────────────────────────────────────── */
 const fmtDate = (s: string | null) =>
   s
-    ? new Date(s).toLocaleDateString("en-MU", {
+    ? new Date(s).toLocaleDateString(locale(), {
         day: "numeric", month: "short", year: "numeric",
       })
     : "—";

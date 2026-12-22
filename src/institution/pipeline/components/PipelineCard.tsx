@@ -1,11 +1,12 @@
+import { currency, locale } from "@/shared/lib/market";
 import { useNavigate }         from "react-router-dom";
 import { AlertTriangle, CheckCircle2, ChevronRight, Clock } from "lucide-react";
 import { ProgressBar }         from "./ProgressBar";
 import type { PipelineSummary } from "@/institution/pipeline/types/pipeline";
 
 /* ── Helpers ─────────────────────────────────────────────────────────────── */
-const fmtMUR = (v: number) =>
-  `MUR ${Number(v).toLocaleString("en-MU", { maximumFractionDigits: 0 })}`;
+const fmtMoney = (v: number) =>
+  `${currency()} ${Number(v).toLocaleString(locale(), { maximumFractionDigits: 0 })}`;
 
 function slaLabel(dueAt: string | null, breached: boolean): string {
   if (!dueAt) return "";
@@ -41,7 +42,7 @@ export function PipelineCard({ pipeline }: PipelineCardProps) {
             {pipeline.product_label}
           </div>
           <div className="text-[13px] text-muted mt-0.5">
-            {fmtMUR(pipeline.deal_amount)} ·{" "}
+            {fmtMoney(pipeline.deal_amount)} ·{" "}
             {(pipeline.deal_rate * 100).toFixed(2)}% ·{" "}
             {pipeline.deal_term_months}m
           </div>

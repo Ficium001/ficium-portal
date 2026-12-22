@@ -20,24 +20,23 @@
  * @dataSource
  *   useMarketplace    → marketplace_requests / requests (30 s auto-refetch)
  *   useProducts       → products table (1 hr cache)
- *   useSubmitBid      → submit_for_approval() RPC (mutation)
  *   useIntelligence   → intelligence view (5 min cache)
  *
  * @owner Ficium Engineering
  * @lastReviewed 2025-08
  */
 
+import { currency } from "@/shared/lib/market";
 import { useLive } from "@/institution/hooks/useLive";
 import { NotLiveNotice } from "@/shared/components/NotLiveBanner";
 import { useState, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import { RefreshCw, SlidersHorizontal, BarChart2 } from "lucide-react";
 import {
-  useMarketplace, useProducts, useSubmitBid, useRejectRequest, useMyInstitution,
+  useMarketplace, useProducts, useRejectRequest, useMyInstitution,
 } from "@/institution/hooks/useInstitution";
 import { useIntelligence } from "@/shared/lib/intelligence";
 import { RequestDetailDrawer }  from "@/institution/marketplace/components/RequestDetailDrawer";
-import { BidModal }             from "@/institution/marketplace/components/BidModal";
-import type { BidForm }         from "@/institution/marketplace/components/BidModal";
 import type { MarketplaceRequest } from "@/institution/types/institution";
 import {
   SectionHeader, LiveBadge, InlineAlert, FilterPills,
@@ -48,10 +47,10 @@ import {
 // Helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
-function fmtMUR(v: number): string {
-  if (v >= 1_000_000) return `MUR ${(v / 1_000_000).toFixed(1)}M`;
-  if (v >= 1_000)     return `MUR ${Math.round(v / 1_000)}K`;
-  return `MUR ${v.toLocaleString()}`;
+function fmtMoney(v: number): string {
+  if (v >= 1_000_000) return `${currency()} ${(v / 1_000_000).toFixed(1)}M`;
+  if (v >= 1_000)     return `${currency()} ${Math.round(v / 1_000)}K`;
+  return `${currency()} ${v.toLocaleString()}`;
 }
 
 function timeUntil(iso: string): string {
@@ -91,7 +90,7 @@ function RequestCard({
           ? "border-ink/5 opacity-75"
           : "border-ink/[0.07] hover:border-ficium/30 hover:shadow-md"
       }`}
-      aria-label={`${request.product_label ?? request.product_type} request — ${fmtMUR(Number(request.amount))}`}
+      aria-label={`${request.product_label ?? request.product_type} request — ${fmtMoney(Number(request.amount))}`}
     >
       {/* Header */}
       <div className="px-5 pt-4 pb-3 border-b border-ink/6">
@@ -144,7 +143,7 @@ function RequestCard({
               Amount
             </div>
             <div className="text-[20px] font-bold text-ink tracking-tight leading-none">
-              {fmtMUR(Number(request.amount))}
+              {fmtMoney(Number(request.amount))}
             </div>
           </div>
           {request.term_months && (
@@ -182,7 +181,7 @@ function RequestCard({
                 <div>
                   <div className="text-[10px] text-muted">Mo. income</div>
                   <div className="text-[14px] font-bold text-ink">
-                    {fmtMUR(request.client_monthly_income)}
+                    {fmtMoney(request.client_monthly_income)}
                   </div>
                 </div>
               )}
@@ -219,9 +218,9 @@ function RequestCard({
             <button
               onClick={onBid}
               className="flex-1 text-[12px] font-bold bg-ficium text-white rounded-lg py-2 hover:bg-ficium-deep transition-colors"
-              aria-label="Submit bid for this request"
+              aria-label="Price an offer for this request"
             >
-              Submit bid
+              Price an offer
             </button>
           )}
         </div>
@@ -262,7 +261,7 @@ function IntelStrip() {
               <div className="text-[22px] font-extrabold text-ficium leading-none mb-0.5">
                 {r.avg_rate_pct}%
               </div>
-              <div className="text-[10px] text-muted mb-1.5">market avg APR</div>
+              <div className="text-[10px] text-muted mb-1.5">market average rate</div>
               <div className="space-y-0.5 border-t border-ink/6 pt-1.5">
                 <div className="text-[10px] text-muted">
                   Range{" "}
@@ -304,13 +303,11 @@ export default function InstitutionMarketplace() {
   const { live }                                    = useLive();
   const { data: requests = [], isLoading, refetch } = useMarketplace(undefined, { enabled: live === true });
   const { data: products  = [] }                    = useProducts();
-  const submitBid                                   = useSubmitBid();
   const rejectRequest                                = useRejectRequest();
 
   const [productFilter,  setProductFilter]  = useState("all");
   const [detailRequest,  setDetailRequest]  = useState<MarketplaceRequest | null>(null);
-  const [biddingRequest, setBiddingRequest] = useState<MarketplaceRequest | null>(null);
-  const [bidSuccessId,   setBidSuccessId]   = useState<string | null>(null);
+  const navigate = useNavigate();
   const [declineSuccessId, setDeclineSuccessId] = useState<string | null>(null);
 
   const modules  = institution?.modules ?? [];
@@ -328,27 +325,6 @@ export default function InstitutionMarketplace() {
   const filtered = requests.filter(
     (r) => productFilter === "all" || r.product_type === productFilter
   );
-
-  const handleBidSubmit = useCallback(async (data: BidForm) => {
-    if (!biddingRequest) return;
-    try {
-      const id = await submitBid.mutateAsync({
-        request_id:     biddingRequest.id,
-        rate:           data.rate,
-        rate_type:      data.rate_type,
-        amount_offered: data.amount_offered,
-        term_months:    data.term_months,
-        conditions:     data.notes ? { notes: data.notes } : undefined,
-        submitted_via:  "portal",
-        allocations:    data.allocations,
-      });
-      setBidSuccessId(id as string);
-      setBiddingRequest(null);
-      setDetailRequest(null);
-    } catch {
-      /* error surfaced via submitBid.error */
-    }
-  }, [biddingRequest, submitBid]);
 
   const handleReject = useCallback(async (reason: string) => {
     if (!detailRequest) return;
@@ -383,26 +359,6 @@ export default function InstitutionMarketplace() {
 
       <IntelStrip />
 
-      <InlineAlert variant="info">
-        Bids require a second admin to approve in{" "}
-        <a href="/inbox?section=bids" className="font-semibold underline underline-offset-2">
-          Approvals
-        </a>{" "}
-        before submission to the client.
-      </InlineAlert>
-
-      {bidSuccessId && (
-        <div className="mt-4">
-          <InlineAlert
-            variant="success"
-            onDismiss={() => setBidSuccessId(null)}
-          >
-            Bid submitted for maker-checker approval — action{" "}
-            <code className="font-mono text-[11px]">{bidSuccessId.slice(0, 8)}…</code>
-          </InlineAlert>
-        </div>
-      )}
-
       <div className="flex items-center gap-3 mt-5 mb-5">
         <SlidersHorizontal className="w-4 h-4 text-muted shrink-0" aria-hidden />
         <FilterPills
@@ -429,7 +385,7 @@ export default function InstitutionMarketplace() {
               request={req}
               canBid={canBid}
               onOpen={() => setDetailRequest(req)}
-              onBid={() => setBiddingRequest(req)}
+              onBid={() => navigate(`/bids/new/${req.id}`)}
             />
           ))}
         </div>
@@ -447,19 +403,10 @@ export default function InstitutionMarketplace() {
         <RequestDetailDrawer
           request={detailRequest}
           onClose={() => setDetailRequest(null)}
-          onBid={() => setBiddingRequest(detailRequest)}
+          onBid={() => navigate(`/bids/new/${detailRequest.id}`)}
           onReject={handleReject}
           isRejecting={rejectRequest.isPending}
           rejectError={rejectRequest.error?.message}
-        />
-      )}
-      {biddingRequest && (
-        <BidModal
-          request={biddingRequest}
-          onClose={() => setBiddingRequest(null)}
-          onSubmit={handleBidSubmit}
-          isSubmitting={submitBid.isPending}
-          error={submitBid.error?.message}
         />
       )}
     </main>

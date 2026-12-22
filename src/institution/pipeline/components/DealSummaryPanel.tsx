@@ -1,5 +1,6 @@
-const fmtMUR = (v: number) =>
-  `MUR ${Number(v).toLocaleString("en-MU", { maximumFractionDigits: 0 })}`;
+import { currency, locale } from '@/shared/lib/market'
+const fmtMoney = (v: number) =>
+  `${currency()} ${Number(v).toLocaleString(locale(), { maximumFractionDigits: 0 })}`;
 
 interface DealSummaryPanelProps {
   amount:     number;
@@ -9,7 +10,7 @@ interface DealSummaryPanelProps {
 
 export function DealSummaryPanel({ amount, rate, termMonths }: DealSummaryPanelProps) {
   const items = [
-    { label: "Deal amount", value: fmtMUR(amount) },
+    { label: "Deal amount", value: fmtMoney(amount) },
     { label: "Rate",        value: `${(rate * 100).toFixed(2)}%` },
     { label: "Term",        value: `${termMonths}m` },
   ];

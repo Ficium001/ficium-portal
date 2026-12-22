@@ -3,6 +3,7 @@
 // Computes analytics client-side from existing /marketplace/my-bids
 // endpoint — zero new serverless functions.
 // =============================================================
+import { locale } from '@/shared/lib/market'
 import { portalApi } from '@/shared/lib/portalApi'
 import type { InstitutionBid } from '@/institution/types/institution'
 import type {
@@ -10,7 +11,7 @@ import type {
 } from '../types/analytics'
 
 function isoDateLabel(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-MU', { month: 'short', day: 'numeric' })
+  return new Date(iso).toLocaleDateString(locale(), { month: 'short', day: 'numeric' })
 }
 
 function ratePct(bid: InstitutionBid): number {
@@ -28,7 +29,9 @@ export async function fetchInstitutionAnalytics(days = 30): Promise<InstitutionA
   const accepted = recent.filter(b => b.status === 'accepted')
   const rejected = recent.filter(b => b.status === 'rejected')
   const expired  = recent.filter(b => b.status === 'expired')
-  const winRate  = recent.length > 0 ? Math.round((accepted.length / recent.length) * 100) : 0
+  // Same rule as the Bids page: only offers a client decided on or let run out.
+  const decided  = accepted.length + rejected.length + expired.length
+  const winRate  = decided > 0 ? Math.round((accepted.length / decided) * 100) : 0
   const avgRate  = recent.length > 0
     ? parseFloat((recent.reduce((s, b) => s + ratePct(b), 0) / recent.length).toFixed(2))
     : 0
@@ -46,7 +49,7 @@ export async function fetchInstitutionAnalytics(days = 30): Promise<InstitutionA
     expired_bids:         expired.length,
     win_rate_pct:         winRate,
     avg_rate_offered_pct: avgRate,
-    total_deal_value_mur: totalDealValue,
+    total_deal_value: totalDealValue,
     avg_response_time_ms: avgResponseMs,
   }
 
@@ -54,7 +57,7 @@ export async function fetchInstitutionAnalytics(days = 30): Promise<InstitutionA
   const trendMap: Record<string, { bids: number; accepted: number; rejected: number }> = {}
   for (let i = days - 1; i >= 0; i--) {
     const d = new Date(); d.setDate(d.getDate() - i)
-    trendMap[d.toLocaleDateString('en-MU', { month: 'short', day: 'numeric' })] = { bids: 0, accepted: 0, rejected: 0 }
+    trendMap[d.toLocaleDateString(locale(), { month: 'short', day: 'numeric' })] = { bids: 0, accepted: 0, rejected: 0 }
   }
   recent.forEach(b => {
     const label = isoDateLabel(b.submitted_at)
@@ -68,7 +71,7 @@ export async function fetchInstitutionAnalytics(days = 30): Promise<InstitutionA
   // ── By product ────────────────────────────────────────────
   const productMap: Record<string, InstitutionBid[]> = {}
   recent.forEach(b => {
-    const key = b.product_type ?? 'unknown'
+    const key = b.product_code ?? b.product_type ?? 'unknown'
     if (!productMap[key]) productMap[key] = []
     productMap[key].push(b)
   })
@@ -84,7 +87,7 @@ export async function fetchInstitutionAnalytics(days = 30): Promise<InstitutionA
       avg_rate_pct:    items.length > 0
         ? parseFloat((items.reduce((s, b) => s + ratePct(b), 0) / items.length).toFixed(2))
         : 0,
-      total_value_mur: acc.reduce((s, b) => s + (b.amount_offered ?? 0), 0),
+      total_value: acc.reduce((s, b) => s + (b.amount_offered ?? 0), 0),
     }
   }).sort((a, b) => b.total_bids - a.total_bids)
 

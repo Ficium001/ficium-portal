@@ -1,7 +1,8 @@
+import { locale } from '@/shared/lib/market'
 import type { DealDocument } from './types'
 
 const day = (s: string) =>
-  new Date(s).toLocaleDateString('en-MU', { day: 'numeric', month: 'short', year: 'numeric' })
+  new Date(s).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })
 
 /**
  * Who supplied a deal document's file. For borrower uploads, also where it came

@@ -1,3 +1,4 @@
+import { currency, locale, market } from "@/shared/lib/market";
 import { useState }        from "react";
 import { X, FileText, MessageSquare, Download, User, DollarSign, TrendingUp, Zap, Briefcase, AlertCircle, Layers } from "lucide-react";
 import RequestChat         from "@/shared/components/RequestChat";
@@ -15,8 +16,8 @@ interface Props {
   rejectError?: string;
 }
 
-const fmt     = (v: number) => v >= 1_000_000 ? `MUR ${(v / 1_000_000).toFixed(1)}M` : `MUR ${Number(v).toLocaleString()}`;
-const fmtDate = (s: string) => new Date(s).toLocaleDateString("en-MU", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const fmt     = (v: number) => v >= 1_000_000 ? `${currency()} ${(v / 1_000_000).toFixed(1)}M` : `${currency()} ${Number(v).toLocaleString()}`;
+const fmtDate = (s: string) => new Date(s).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const dash    = (v: string | number | null | undefined) => (v != null && v !== "") ? String(v) : "—";
 const fmtType = (s?: string | null) => s ? s.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()) : "—";
 
@@ -76,7 +77,7 @@ const CREDIT_PRODUCT_CODES = new Set([
 
 // ── PDF Report Generator ──────────────────────────────────────────────────────
 function buildPDFHtml(f: ReturnType<typeof useFields>, request: MarketplaceRequest, markerNote: string, approverNote: string, isCredit: boolean): string {
-  const genDate = new Date().toLocaleString("en-MU", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const genDate = new Date().toLocaleString(locale(), { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
   const c = {
     purple: "#4F46E5", purpleDark: "#3730A3", purpleLight: "#EEF2FF",
@@ -229,7 +230,7 @@ function buildPDFHtml(f: ReturnType<typeof useFields>, request: MarketplaceReque
           ${tierBadge}
         </div>` +
         statCard("Age", f.age != null ? `${f.age} yrs` : "—") +
-        statCard("Net Worth", f.netWorthBand ? `${f.netWorthBand} MUR` : "—")
+        statCard("Net Worth", f.netWorthBand ? `${f.netWorthBand} ${currency()}` : "—")
       )}
       ${isCredit ? `
       <div style="height:10px;"></div>
@@ -375,7 +376,7 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
                     <div className="col-span-2 text-[15px] font-bold text-ink">{identity.full_name}</div>
                     {identity.email && <a href={`mailto:${identity.email}`} className="text-ficium hover:underline">{identity.email}</a>}
                     {identity.phone && <a href={`tel:${identity.phone}`} className="text-ficium hover:underline">{identity.phone}</a>}
-                    {identity.document_number && <div><span className="text-muted">NIC </span>{identity.document_number}</div>}
+                    {identity.document_number && <div><span className="text-muted">{market().id_document_label} </span>{identity.document_number}</div>}
                     {identity.date_of_birth && <div><span className="text-muted">Born </span>{fmtDate(identity.date_of_birth)}</div>}
                     {identity.address && <div className="col-span-2 text-ink/80">{identity.address}</div>}
                   </div>
@@ -431,7 +432,7 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
                     <ProfileStat label="KYC" value={f.kycVerified != null ? (f.kycVerified ? "Verified" : "Pending") : "—"} accent={f.kycVerified ? "green" : f.kycVerified === false ? "red" : undefined} />
                     <ProfileStat label="Risk tier" value={dash(f.riskTier)} accent={accentTier(f.riskTier)} />
                     <ProfileStat label="Age" value={f.age != null ? `${f.age} yrs` : "—"} />
-                    <ProfileStat label="Net worth" value={f.netWorthBand ? `${f.netWorthBand} MUR` : "—"} />
+                    <ProfileStat label="Net worth" value={f.netWorthBand ? `${f.netWorthBand} ${currency()}` : "—"} />
                     {isCredit && (
                       <>
                         <ProfileStat label="Credit score" value={f.healthScore != null ? `${f.healthScore}/100` : "—"} accent={accentScore(f.healthScore)} />

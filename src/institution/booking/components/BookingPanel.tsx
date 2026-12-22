@@ -14,12 +14,13 @@
  * The bank's own system can post the same record through
  * POST /v1/pipeline/{id}/booking; either way it shows up here.
  */
+import { currency, locale } from '@/shared/lib/market'
 import { useState } from 'react'
 import { Landmark, Pencil, CircleSlash } from 'lucide-react'
 import type { PipelineDetail } from '@/institution/pipeline/types/pipeline'
 import { Btn, FormField, InlineAlert, SkeletonCard, inputCls } from '@/institution/components/primitives'
 import { PortalApiError } from '@/shared/lib/portalApi'
-import { formatMUR } from '@/shared/lib/format'
+import { formatAmount } from '@/shared/lib/format'
 import { useBooking, useBookingRequirements, useCloseBooking, useSaveBooking } from '../hooks/useBooking'
 import type { Booking } from '../types'
 
@@ -29,7 +30,7 @@ const today = () => {
   return d.toISOString().slice(0, 10)
 }
 const fmtDate = (s: string | null) =>
-  s ? new Date(s).toLocaleDateString('en-MU', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'
+  s ? new Date(s).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '—'
 
 function BookingForm({
   deal, existing, onDone,
@@ -98,8 +99,8 @@ function BookingForm({
           <input type="date" className={inputCls} aria-label="Booked on" value={bookedOn}
                  min={minDate} max={today()} onChange={(e) => setBookedOn(e.target.value)} />
         </FormField>
-        <FormField label={askMonthly ? 'First amount paid in (MUR)' : 'Disbursed amount (MUR)'} required
-                   hint={deal.deal_amount ? `Accepted amount ${formatMUR(deal.deal_amount)}` : undefined}>
+        <FormField label={askMonthly ? `First amount paid in (${currency()})` : `Disbursed amount (${currency()})`} required
+                   hint={deal.deal_amount ? `Accepted amount ${formatAmount(deal.deal_amount)}` : undefined}>
           <input type="number" inputMode="decimal" min={0} step="0.01" className={inputCls}
                  aria-label="Disbursed amount" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </FormField>
@@ -108,7 +109,7 @@ function BookingForm({
                  min={minDate} max={today()} onChange={(e) => setDisbOn(e.target.value)} />
         </FormField>
         {askMonthly && (
-          <FormField label="Monthly amount committed (MUR)" required
+          <FormField label={`Monthly amount committed (${currency()})`} required
                      hint="The regular contribution the client signed up for. 0 if none.">
             <input type="number" inputMode="decimal" min={0} step="0.01" className={inputCls}
                    aria-label="Monthly amount" value={monthly} onChange={(e) => setMonthly(e.target.value)} />
@@ -185,10 +186,10 @@ function BookingRecord({ booking, dealId, onCorrect }: { booking: Booking; dealI
   const rows: [string, string][] = [
     ['Core banking reference', booking.core_reference],
     ['Booked on',              fmtDate(booking.booked_on)],
-    [booking.monthly_amount != null ? 'First amount' : 'Disbursed amount', formatMUR(booking.disbursed_amount)],
+    [booking.monthly_amount != null ? 'First amount' : 'Disbursed amount', formatAmount(booking.disbursed_amount)],
     ['Disbursed on',           fmtDate(booking.disbursed_on)],
   ]
-  if (booking.monthly_amount != null) rows.push(['Monthly amount', formatMUR(booking.monthly_amount)])
+  if (booking.monthly_amount != null) rows.push(['Monthly amount', formatAmount(booking.monthly_amount)])
   if (booking.term_months != null) rows.push(['Term', `${booking.term_months} months`])
   rows.push(['Recorded via', booking.source === 'api' ? 'Core banking API' : `Portal${booking.recorded_by_name ? `, ${booking.recorded_by_name}` : ''}`])
   if (booking.corrected_count > 0) rows.push(['Corrections', String(booking.corrected_count)])

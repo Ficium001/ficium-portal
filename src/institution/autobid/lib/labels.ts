@@ -1,9 +1,10 @@
 /** Plain-language labels for autobid's vocabulary, modes and outcomes. */
+import { currency, locale } from '@/shared/lib/market'
 import type { ApprovalMode, DecisionMode, Op, Outcome, PricingTrace, RuleAction } from '../types'
 
 export const FIELD_LABELS: Record<string, string> = {
   product: 'Product',
-  amount: 'Amount requested (MUR)',
+  amount: 'Amount requested',
   term_months: 'Term (months)',
   currency: 'Currency',
   risk_tier: 'Ficium risk tier',
@@ -13,11 +14,11 @@ export const FIELD_LABELS: Record<string, string> = {
   employment_status: 'Employment status',
   employment_type: 'Employment type',
   years_employed: 'Years employed',
-  gross_monthly_income: 'Gross monthly income (MUR)',
+  gross_monthly_income: 'Gross monthly income',
   dsr_current_pct: 'Debt service ratio now (%)',
   dsr_post_pct: 'Debt service ratio after (%)',
   has_existing_loans: 'Has existing loans',
-  existing_monthly_repayment: 'Existing monthly repayment (MUR)',
+  existing_monthly_repayment: 'Existing monthly repayment',
   net_worth_band: 'Net worth band',
   affordability_score: 'Affordability score',
   age: 'Age',
@@ -26,8 +27,8 @@ export const FIELD_LABELS: Record<string, string> = {
   risk_appetite: 'Risk appetite',
   investment_horizon: 'Investment horizon',
   liquidity_pref: 'Liquidity preference',
-  target_amount: 'Target amount (MUR)',
-  monthly_contribution: 'Monthly contribution (MUR)',
+  target_amount: 'Target amount',
+  monthly_contribution: 'Monthly contribution',
 }
 
 export const OP_LABELS: Record<Op, string> = {
@@ -106,4 +107,4 @@ export const RULE_TONE: Record<string, string> = {
   rejected: 'rejected', retired: 'withdrawn',
 }
 
-export const mur = (n: number) => `MUR ${Math.round(n).toLocaleString('en-MU')}`
+export const mur = (n: number) => `${currency()} ${Math.round(n).toLocaleString(locale())}`

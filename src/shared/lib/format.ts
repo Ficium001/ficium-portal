@@ -1,3 +1,4 @@
+import { currency as homeCurrency, locale } from '@/shared/lib/market'
 // =============================================================
 // Ficium — Shared formatting utilities
 // Single source of truth for all display-formatting helpers.
@@ -8,14 +9,6 @@
 //   - src/individual/requests/api/requests.ts
 //   - src/institution/lib/utils.ts
 // =============================================================
-
-/**
- * Format a Mauritian Rupee amount.
- * e.g. 250000 → "Rs 250,000"
- */
-export function formatMUR(amount: number): string {
-  return `Rs ${Number(amount).toLocaleString("en-MU")}`;
-}
 
 /**
  * Map a snake_case product type key to a human-readable label.
@@ -42,16 +35,16 @@ export function formatProductType(t: string): string {
  */
 export function formatRate(rate: number | null | undefined): string {
   if (rate == null) return "—";
-  return (rate * 100).toFixed(2) + "%";
+  return new Intl.NumberFormat("en", { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(Number(rate) * 100) + "%";
 }
 
 /**
  * Format a generic currency amount.
- * e.g. formatAmount(5000) → "MUR 5,000"
+ * e.g. formatAmount(5000) → "MUR 5,000"; the bank's own currency unless one is given
  */
-export function formatAmount(amount: number | null | undefined, currency = "MUR"): string {
+export function formatAmount(amount: number | null | undefined, currency = homeCurrency()): string {
   if (amount == null) return "—";
-  return `${currency} ${Number(amount).toLocaleString("en-MU")}`;
+  return `${currency} ${Number(amount).toLocaleString(locale())}`;
 }
 
 /**

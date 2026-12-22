@@ -1,21 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
-  formatMUR,
   formatProductType,
   formatRate,
   formatAmount,
   formatDistanceToNow,
   shortId,
 } from "./format";
-
-describe("formatMUR", () => {
-  it("prefixes Rs and groups thousands", () => {
-    expect(formatMUR(250000)).toBe("Rs 250,000");
-  });
-  it("handles zero", () => {
-    expect(formatMUR(0)).toBe("Rs 0");
-  });
-});
 
 describe("formatProductType", () => {
   it("maps known snake_case keys to friendly labels", () => {

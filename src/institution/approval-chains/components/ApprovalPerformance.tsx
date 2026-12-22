@@ -3,6 +3,7 @@
  * and deals lost while waiting in committee (the borrower's window closed first).
  * GET /approval-engine/analytics (inst:approvals or institution admin).
  */
+import { currency, locale } from '@/shared/lib/market'
 import { useQuery } from '@tanstack/react-query'
 import { Timer, AlertTriangle, TrendingDown } from 'lucide-react'
 import { DataRow, DataTable, KpiCard, SkeletonCard, Td } from '@/institution/components/primitives'
@@ -45,7 +46,7 @@ export function ApprovalPerformance() {
         <KpiCard label="Stage deadlines missed" value={breaches} sub={`of ${decided} stage decisions`}
                  icon={AlertTriangle} alert={breaches > 0} />
         <KpiCard label="Deals lost waiting for approval" value={lost}
-                 sub={lost ? `MUR ${Math.round(lostAmount).toLocaleString('en-MU')}` : 'The borrower’s window closed first'}
+                 sub={lost ? `${currency()} ${Math.round(lostAmount).toLocaleString(locale())}` : 'The borrower’s window closed first'}
                  icon={TrendingDown} alert={lost > 0} />
       </div>
       {rows.length > 0 && (
