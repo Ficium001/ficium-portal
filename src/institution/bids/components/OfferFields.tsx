@@ -101,7 +101,7 @@ export function OfferFields({ form, set, refs, limits, pricing, currency, improv
 
       <fieldset>
         <legend className="text-[12px] font-semibold text-ink mb-1">Fees</legend>
-        <p className="text-[12px] text-muted mb-2">{loan ? 'State every fee. The client sees them, and the APR includes them.' : 'State every fee. The client sees them.'}</p>
+        <p className="text-[12px] text-muted mb-2">{loan ? 'State every fee. The client sees them, and they count in the yearly cost.' : 'State every fee. The client sees them.'}</p>
         <FeeEditor fees={form.fees} onChange={(fees) => set({ fees })} currency={currency} />
       </fieldset>
 

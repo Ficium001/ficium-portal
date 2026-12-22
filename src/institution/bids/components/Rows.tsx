@@ -51,10 +51,10 @@ export function ToPriceRow({ r, canPrice }: { r: ToPrice; canPrice: boolean }) {
 }
 
 const ASK = { 'bid.submit': 'New offer', 'bid.improve': 'Better terms', 'bid.withdraw': 'Withdrawal' } as const
-export function AwaitingRow({ a, canApprove }: { a: Awaiting; canApprove: boolean }) {
+export function AwaitingRow({ a, canApprove, aprLabel }: { a: Awaiting; canApprove: boolean; aprLabel: string }) {
   const pick = (f: string) => a.changes?.find((c) => c.field === f)?.after
   const figures = [
-    { label: 'APR', value: pick('APR') }, { label: 'Interest rate', value: pick('Interest rate') },
+    { label: aprLabel, value: pick(aprLabel) }, { label: 'Interest rate', value: pick('Interest rate') },
     { label: 'Amount', value: pick('Amount offered') }, { label: 'Reason', value: pick('Reason') },
     { label: 'Decide in', value: <Left at={a.decide_by} /> },
   ].filter((f) => f.value)

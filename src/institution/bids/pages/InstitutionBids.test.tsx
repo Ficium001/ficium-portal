@@ -15,7 +15,7 @@ import PriceOffer from './PriceOffer'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const soon = new Date(Date.now() + 5 * 86_400_000).toISOString()
-const quote = { pricing: 'instalment_loan', fees: [{ label: 'Processing fee', when: 'upfront', amount: 5000 }], upfront_fees: 5000, monthly_fees: 0, monthly_repayment: 8837.11, monthly_total: 8837.11, total_repaid: 2125906.4, cost_of_credit: 1125906.4, apr: 0.0882 }
+const quote = { pricing: 'instalment_loan', fees: [{ label: 'Processing fee', when: 'upfront', amount: 5000 }], upfront_fees: 5000, monthly_fees: 0, monthly_repayment: 8837.11, monthly_total: 8837.11, total_repaid: 2125906.4, cost_of_credit: 1125906.4, apr: 0.0882, apr_label: 'Annual cost', apr_note: 'Every fee counted.' }
 const bid = {
   id: 'b1', request_id: 'r1', status: 'submitted', consumer_ref: 'AB12', product_label: 'Home Loan', pricing: 'instalment_loan', currency: 'MUR',
   rate: 0.0875, rate_type: 'fixed', amount_offered: 1000000, term_months: 240, rate_valid_days: 30, fee_structure: { fees: [], quote }, conditions_text: 'Life cover',
@@ -81,7 +81,7 @@ describe('pricing', () => {
     const h = await open('/bids/new/r2')
     expect(btn(h, 'Send offer').disabled).toBe(true)
     await type(h, 'Rate, % a year', '8.75'); await wait(420); await wait()
-    expect(h.textContent).toContain('8.82%'); expect(h.textContent).toContain('Look twice.')
+    expect(h.textContent).toContain('8.82%'); expect(h.textContent).toContain('Annual cost: Every fee counted.'); expect(h.textContent).not.toContain('APR'); expect(h.textContent).toContain('Look twice.')
     await act(async () => { btn(h, 'Send offer').click() }); await wait()
     const sent = post.mock.calls.find(([p]) => p === '/marketplace/bids')![1]
     expect(sent).toMatchObject({ request_id: 'r2', rate: 0.0875, amount_offered: 500000, term_months: 120, rate_valid_days: 30 })

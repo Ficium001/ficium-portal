@@ -61,7 +61,7 @@ export default function InstitutionBids() {
   const stage = asked && STAGES.includes(asked) ? asked : firstStage(w)
   const rows = {
     to_price: w.to_price.map((r) => <ToPriceRow key={r.request_id} r={r} canPrice={w.can.price} />),
-    awaiting: w.awaiting.map((a) => <AwaitingRow key={a.action_id} a={a} canApprove={w.can.approve} />),
+    awaiting: w.awaiting.map((a) => <AwaitingRow key={a.action_id} a={a} canApprove={w.can.approve} aprLabel={w.market?.apr_label ?? 'APR'} />),
     live:     w.live.map((b) => <LiveRow key={b.id} b={b} />),
     won:      w.won.map((b) => <WonRow key={b.id} b={b} canOpenDeal={canOpenDeal} />),
     lost:     w.lost.map((b) => <LostRow key={b.id} b={b} />),

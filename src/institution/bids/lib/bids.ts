@@ -18,6 +18,8 @@ interface Quote {
   fees: { label: string; when: 'upfront' | 'monthly'; amount: number }[]
   upfront_fees: number; monthly_fees: number
   monthly_repayment?: number; monthly_total?: number; total_repaid?: number; cost_of_credit?: number; apr?: number
+  /** What this country calls the yearly cost with fees, and how it explains it. Set by Ficium. */
+  apr_label?: string; apr_note?: string
 }
 export interface FeeStructure {
   fees?: Fee[]
@@ -57,6 +59,7 @@ export interface Awaiting {
 export interface Market {
   country: string; country_name: string; currency: string; status: 'draft' | 'live' | null
   acceptance_days: number; max_improvements: number; default_validity_days: number; max_validity_days: number
+  apr_label?: string
   disclosure: 'bank_choice' | 'named_only'; late_charges_required: boolean; reference_required: boolean
 }
 export interface Workspace {
@@ -141,7 +144,7 @@ export const useReferences = () => useQuery<ReferenceRate[]>({
 // ── Words ───────────────────────────────────────────────────────────────────
 
 export const WHY_LOST: Record<ClosedReason, { short: string; help: string }> = {
-  another_offer:    { short: 'Client chose another offer', help: 'Compare your APR with the market range on Marketplace before the next one.' },
+  another_offer:    { short: 'Client chose another offer', help: 'Compare your price with the market range on Marketplace before the next one.' },
   withdrawn:        { short: 'You withdrew it', help: 'Your bank took this offer back.' },
   lapsed:           { short: 'Your offer ran out', help: 'It reached its end date before the client chose. A longer validity keeps you in the running.' },
   client_cancelled: { short: 'Client cancelled the request', help: 'Nobody won this one.' },
@@ -172,6 +175,6 @@ export function timeLeft(iso: string | null, now = Date.now()): { text: string; 
 export function headline(b: { rate: number; pricing: Pricing; fee_structure: FeeStructure }): { label: string; value: string } {
   const apr = b.fee_structure?.quote?.apr
   return b.pricing === 'instalment_loan' && apr != null
-    ? { label: 'APR', value: formatRate(apr) }
+    ? { label: b.fee_structure.quote?.apr_label ?? 'APR', value: formatRate(apr) }
     : { label: b.pricing === 'pays_customer' ? 'Rate paid' : 'Interest rate', value: formatRate(b.rate) }
 }
