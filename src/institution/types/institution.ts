@@ -94,6 +94,7 @@ export interface InstitutionBid {
   status: BidStatus
   /** The borrower's identity reached this bank before acceptance (named bid + borrower consent). */
   identity_disclosed?: boolean
+  client_name?: string | null
   submitted_via: IntegrationMode
   response_time_ms?: number
   submitted_at: string
@@ -204,6 +205,8 @@ export interface MarketplaceRequest {
   ficium_score?: number | null
   /** The borrower agreed to be named to banks that bid with their name (contract 1.11.0). */
   named_bidder_consent?: boolean
+  /** The client's name, while Ficium has client anonymity off and they agreed (portal-api db/113). */
+  client_name?: string | null
   already_bid?: boolean
   // Present only for mixed_portfolio (multi-product basket) requests
   allocation_mode?: 'client_specified' | 'institution_decides' | null

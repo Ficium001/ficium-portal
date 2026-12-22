@@ -193,6 +193,7 @@ function BidDetailPanel({
             </div>
             <div className="space-y-2">
               {[
+                ...(bid.client_name ? [["Client", bid.client_name]] : []),
                 ["Request ref",   bid.request_id ? `${bid.request_id.slice(0, 12)}…` : "—"],
                 ["Rate type",     bid.rate_type ?? "—"],
                 ["Submitted via", bid.submitted_via ?? "—"],

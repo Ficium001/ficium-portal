@@ -104,7 +104,7 @@ function ProfileTab({ institution }: { institution: Institution }) {
               <div className="text-[12px] text-muted mt-0.5">
                 {institution.bid_disclosure === "anonymous"
                   ? "Borrowers see \"Anonymous institution\" until they accept your offer, and you see anonymous borrowers."
-                  : "Borrowers see your name. A borrower who agreed to it is named to you once you bid."}
+                  : "Borrowers see your name. Ficium decides whether banks can bid anonymously."}
               </div>
             </div>
           </div>

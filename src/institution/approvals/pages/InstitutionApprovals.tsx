@@ -176,7 +176,7 @@ function ClientDossier({ action }: { action: PendingAction }) {
           </span>
         </div>
         <span className="text-[10px] text-muted bg-ink/5 px-2 py-1 rounded-full">
-          Anonymised · identity not disclosed
+          Contact details not disclosed
         </span>
       </div>
       <div className="bg-white border border-ink/8 rounded-xl overflow-hidden">
