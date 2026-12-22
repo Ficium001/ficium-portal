@@ -1,24 +1,19 @@
 /**
  * @component RequestChat
- * @description Institution-side chat thread for one marketplace request.
+ * @description The bank's conversation with one client about one request. Fills its parent, which
+ * must be a flex column with a limited height: messages scroll, the composer stays in view.
  *
- * Pre-acceptance the marketplace is anonymous, so BOTH sides are limited to
- * a catalogue of structured messages — free text only unlocks for the
- * institution that actually won the bid. That rule is enforced by a trigger
- * in the App DB; this component reads `can_send_free_text` off the thread
- * and shapes the composer to match rather than re-deciding it client-side.
- *
- * There is no Supabase realtime channel here on purpose: the messages live
- * in the App DB, which the portal has no client for. Polling via
- * ficium-portal-api is the only path, and it backs off when the tab is hidden.
+ * Both sides choose from set messages until the client accepts the bank's offer, then write
+ * freely. The API decides who may write and when; this component shows what it answers.
  */
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Lock, MessageSquare, Send } from "lucide-react";
 
-import { Btn } from "@/institution/components/primitives";
+import { Btn, InlineAlert } from "@/institution/components/primitives";
 import { PortalApiError } from "@/shared/lib/portalApi";
 import TemplateParamFields, {
   paramsComplete,
+  previewMessage,
   type ParamSpec,
   type ParamValues,
 } from "@/institution/marketplace/components/TemplateParamFields";
@@ -27,21 +22,19 @@ import {
   useRequestChat,
   useSendMessage,
   type ChatMessage,
+  type ClosedReason,
 } from "@/institution/marketplace/hooks/useRequestChat";
 
 const MAX_BODY_LEN = 2000;
 
-/** Mirror of the API's substitution so the sender previews the real body. */
-function renderTemplate(bodyTemplate: string, params: ParamValues): string {
-  let out = bodyTemplate;
-  for (const [key, value] of Object.entries(params)) {
-    const rendered = Array.isArray(value)
-      ? value.map(String).join(", ")
-      : String(value ?? "");
-    out = out.split("{" + key + "}").join(rendered);
-  }
-  return out;
-}
+const CLOSED: Record<ClosedReason, string> = {
+  no_offer:       "You can message this client once your offer is live.",
+  offer_ended:    "Your offer is no longer live, so this conversation is closed.",
+  other_accepted: "The client accepted another bank's offer, so this conversation is closed.",
+};
+
+const fieldCls =
+  "w-full text-[13px] rounded-xl border border-ink/12 px-3.5 py-2.5 bg-white focus:outline-none focus:border-ficium/50";
 
 function fmtTime(iso: string) {
   return new Date(iso).toLocaleString("en-MU", {
@@ -49,187 +42,159 @@ function fmtTime(iso: string) {
   });
 }
 
+function SendError({ error }: { error: Error | null }) {
+  if (!error) return null;
+  return (
+    <p role="alert" className="text-[12.5px] text-red-600">
+      {error instanceof PortalApiError ? error.message : "Not sent. Check your connection and try again."}
+    </p>
+  );
+}
+
 function Bubble({ message }: { message: ChatMessage }) {
   const mine = message.sender_type === "institution";
   return (
-    <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-      <div className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 ${
+    <li className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+      <div className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 ${
         mine ? "bg-ficium text-white" : "bg-cream border border-ink/[0.07] text-ink"
       }`}>
-        <div className={`text-[10px] font-bold uppercase tracking-wider mb-1 ${
-          mine ? "text-white/70" : "text-muted"
-        }`}>
+        <div className={`text-[11px] font-semibold mb-0.5 ${mine ? "text-white/80" : "text-muted"}`}>
           {message.sender_label}
-          {message.kind === "structured" && (
-            <span className={`ml-1.5 font-medium normal-case tracking-normal ${
-              mine ? "text-white/60" : "text-muted/70"
-            }`}>· template</span>
-          )}
         </div>
         <div className="text-[13px] whitespace-pre-wrap break-words">{message.body}</div>
-        <div className={`text-[10px] mt-1 ${mine ? "text-white/60" : "text-muted/70"}`}>
+        <div className={`text-[11px] mt-1 ${mine ? "text-white/80" : "text-muted"}`}>
           {fmtTime(message.created_at)}
         </div>
       </div>
-    </div>
+    </li>
+  );
+}
+
+function NoWriting({ text }: { text: string }) {
+  return (
+    <p className="flex items-center gap-2 text-[12.5px] text-muted">
+      <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden /> {text}
+    </p>
+  );
+}
+
+function FreeComposer({ requestId }: { requestId: string }) {
+  const send = useSendMessage(requestId);
+  const [text, setText] = useState("");
+  const body = text.trim();
+  return (
+    <form
+      className="space-y-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (body && !send.isPending) send.mutate({ kind: "free", body }, { onSuccess: () => setText("") });
+      }}
+    >
+      <textarea
+        aria-label="Message to the client"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        maxLength={MAX_BODY_LEN}
+        placeholder="Write to the client…"
+        rows={2}
+        className={`${fieldCls} resize-none`}
+      />
+      <SendError error={send.error} />
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-[11px] text-muted tabular-nums">
+          {text.length > MAX_BODY_LEN * 0.9 && `${text.length}/${MAX_BODY_LEN}`}
+        </span>
+        <Btn type="submit" disabled={!body} loading={send.isPending} icon={Send}>Send</Btn>
+      </div>
+    </form>
+  );
+}
+
+function SetMessageComposer({ requestId, knowsClient, currency }: {
+  requestId: string;
+  knowsClient: boolean;
+  currency: string | null;
+}) {
+  const send = useSendMessage(requestId);
+  const { data: templates, isError } = useMessageTemplates(requestId, true);
+  const [code, setCode] = useState("");
+  const [params, setParams] = useState<ParamValues>({});
+
+  const template = templates?.find((t) => t.code === code);
+  const schema = template?.params_schema as Record<string, ParamSpec> | undefined;
+  const ready = Boolean(template) && paramsComplete(schema, params);
+  const choose = (next: string) => { setCode(next); setParams({}); send.reset(); };
+
+  return (
+    <form
+      className="space-y-2.5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ready && !send.isPending) {
+          send.mutate({ kind: "structured", template_code: code, params }, { onSuccess: () => choose("") });
+        }
+      }}
+    >
+      <select aria-label="Message" value={code} onChange={(e) => choose(e.target.value)} className={fieldCls}>
+        <option value="">Choose a message…</option>
+        {(templates ?? []).map((t) => (
+          <option key={t.code} value={t.code}>{t.label}</option>
+        ))}
+      </select>
+
+      <TemplateParamFields schema={schema} values={params} currency={currency} onChange={setParams} />
+
+      {template && (
+        <div className="border border-ink/[0.07] rounded-xl px-3.5 py-2.5">
+          <div className="text-[11px] font-semibold text-muted mb-0.5">The client will read</div>
+          <p className="text-[13px] text-ink break-words">{previewMessage(template.body_template, schema, params)}</p>
+        </div>
+      )}
+
+      {isError && <p role="alert" className="text-[12.5px] text-red-600">The messages could not be loaded. Reload the page to try again.</p>}
+      <SendError error={send.error} />
+      <div className="flex items-end justify-between gap-4">
+        <p className="text-[11px] text-muted">
+          Both sides choose from set messages until the client accepts your offer.
+          {!knowsClient && " You don't see who the client is until then."}
+        </p>
+        <Btn type="submit" disabled={!ready} loading={send.isPending} icon={Send}>Send</Btn>
+      </div>
+    </form>
   );
 }
 
 export default function RequestChat({ requestId }: { requestId: string }) {
   const { data: thread, isLoading, error } = useRequestChat(requestId);
-  const { data: templates } = useMessageTemplates();
-  const sendMessage = useSendMessage(requestId);
 
-  const [templateCode, setTemplateCode] = useState("");
-  const [templateParams, setTemplateParams] = useState<ParamValues>({});
-  const [freeText, setFreeText] = useState("");
-  const [sendError, setSendError] = useState<string | null>(null);
-  const endRef = useRef<HTMLDivElement>(null);
-
-  const messages = thread?.messages ?? [];
-
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "nearest" });
-  }, [messages.length]);
-
-  const canFreeText = thread?.can_send_free_text ?? false;
-  const isOpen = thread?.is_open ?? false;
-
-  const selectedTemplate = (templates ?? []).find((t) => t.code === templateCode);
-  const selectedSchema = selectedTemplate?.params_schema as
-    | Record<string, ParamSpec>
-    | undefined;
-
-  const submit = () => {
-    setSendError(null);
-    const input = canFreeText
-      ? { kind: "free" as const, body: freeText.trim() }
-      : { kind: "structured" as const, template_code: templateCode, params: templateParams };
-
-    sendMessage.mutate(input, {
-      onSuccess: () => {
-        setFreeText("");
-        setTemplateCode("");
-        setTemplateParams({});
-      },
-      onError: (err) => {
-        // The App DB trigger surfaces thread-frozen / ineligible-free-text
-        // rejections as 409. Show its message rather than a generic failure.
-        setSendError(err instanceof PortalApiError ? err.message : "Could not send message.");
-      },
-    });
-  };
-
-  const canSubmit = !sendMessage.isPending && isOpen &&
-    (canFreeText
-      ? freeText.trim().length > 0
-      : templateCode.length > 0 && paramsComplete(selectedSchema, templateParams));
-
-  if (isLoading) {
-    return (
-      <div className="bg-ink/3 border border-ink/[0.07] rounded-xl p-6 text-center">
-        <p className="text-[13px] text-muted">Loading conversation…</p>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="bg-red-50 border border-red-200 rounded-xl p-4">
-        <p className="text-[13px] text-red-700">
-          {error instanceof PortalApiError ? error.message : "Could not load conversation."}
-        </p>
-      </div>
-    );
+  if (isLoading) return <p className="p-6 text-center text-[13px] text-muted">Loading conversation…</p>;
+  if (!thread) {
+    return <div className="p-4"><InlineAlert variant="error">{error?.message ?? "The conversation could not be loaded."}</InlineAlert></div>;
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      {/* Thread */}
-      <div className="flex flex-col gap-2.5 max-h-[46vh] overflow-y-auto pr-1">
-        {messages.length === 0 ? (
-          <div className="bg-ink/3 border border-ink/[0.07] rounded-xl p-6 text-center">
-            <MessageSquare className="w-5 h-5 text-muted/50 mx-auto mb-2" />
+    <div className="flex-1 min-h-0 flex flex-col">
+      {/* Reversed, so the newest message stays in view when one arrives or the form below grows.
+          Gives up its height before the form does. */}
+      <div className="flex-[1_999_auto] min-h-[120px] overflow-y-auto flex flex-col-reverse">
+        {thread.messages.length === 0 ? (
+          <div className="m-auto py-8 text-center">
+            <MessageSquare className="w-5 h-5 text-muted/50 mx-auto mb-2" aria-hidden />
             <p className="text-[13px] text-muted">No messages yet.</p>
-            <p className="text-[11px] text-muted/70 mt-1">
-              Send a structured question to the borrower — identity stays hidden.
-            </p>
           </div>
         ) : (
-          messages.map((m) => <Bubble key={m.id} message={m} />)
+          <ul aria-label="Messages" className="mb-auto space-y-2.5 px-4 sm:px-5 py-4">
+            {thread.messages.map((m) => <Bubble key={m.id} message={m} />)}
+          </ul>
         )}
-        <div ref={endRef} />
       </div>
-
-      {/* Composer */}
-      {!isOpen ? (
-        <div className="flex items-center gap-2 bg-ink/3 border border-ink/[0.07] rounded-xl px-3.5 py-3">
-          <Lock className="w-3.5 h-3.5 text-muted shrink-0" />
-          <p className="text-[12px] text-muted">
-            This conversation is closed — the request is no longer live for your institution.
-          </p>
-        </div>
-      ) : canFreeText ? (
-        <div className="space-y-2">
-          <div className="flex items-end gap-2">
-            <textarea
-              value={freeText}
-              onChange={(e) => setFreeText(e.target.value.slice(0, MAX_BODY_LEN))}
-              placeholder="Message the borrower…"
-              rows={2}
-              className="flex-1 text-[13px] rounded-xl border border-ink/12 px-3.5 py-2.5 resize-none focus:outline-none focus:border-ficium/50"
-            />
-            <Btn onClick={submit} disabled={!canSubmit} loading={sendMessage.isPending} icon={Send}>
-              Send
-            </Btn>
-          </div>
-          <p className="text-[10px] text-muted/70 text-right">
-            {freeText.length}/{MAX_BODY_LEN}
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <select
-              value={templateCode}
-              onChange={(e) => { setTemplateCode(e.target.value); setTemplateParams({}); }}
-              className="flex-1 text-[13px] rounded-xl border border-ink/12 px-3.5 py-2.5 bg-white focus:outline-none focus:border-ficium/50"
-            >
-              <option value="">Select a message…</option>
-              {(templates ?? []).map((t) => (
-                <option key={t.code} value={t.code}>{t.label}</option>
-              ))}
-            </select>
-            <Btn onClick={submit} disabled={!canSubmit} loading={sendMessage.isPending} icon={Send}>
-              Send
-            </Btn>
-          </div>
-
-          <TemplateParamFields
-            schema={selectedSchema}
-            values={templateParams}
-            onChange={setTemplateParams}
-          />
-
-          {selectedTemplate && (
-            <div className="bg-white border border-ink/[0.07] rounded-xl px-3.5 py-2.5">
-              <div className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1">
-                Preview
-              </div>
-              <p className="text-[13px] text-ink">
-                {renderTemplate(selectedTemplate.body_template, templateParams)}
-              </p>
-            </div>
-          )}
-
-          <p className="text-[10px] text-muted/70">
-            Pre-acceptance messages are template-only to keep the borrower anonymous.
-            Free text unlocks once your bid is accepted.
-          </p>
-        </div>
-      )}
-
-      {sendError && <p className="text-[12px] text-red-600">{sendError}</p>}
+      <div className="min-h-0 overflow-y-auto border-t border-ink/[0.07] px-4 sm:px-5 py-3.5">
+        {thread.closed_reason ? <NoWriting text={CLOSED[thread.closed_reason]} />
+          : !thread.can_send ? <NoWriting text="Your role can read client messages but not send them." />
+          // Keyed: a message written for one client must never be left in the box for the next.
+          : thread.can_send_free_text ? <FreeComposer key={requestId} requestId={requestId} />
+          : <SetMessageComposer key={requestId} requestId={requestId} knowsClient={thread.knows_client} currency={thread.currency} />}
+      </div>
     </div>
   );
 }

@@ -5,7 +5,7 @@ origination flow:
 
 | Stage | What happens | Today |
 |---|---|---|
-| Origination | Find a request, make an offer | Marketplace, My bids |
+| Origination | Find a request, make an offer, answer the client | Marketplace, My bids, Messages |
 | Authorisation | Second pair of eyes (maker-checker) | Inbox: Bids, Credit, Team & setup |
 | Fulfilment | Accepted offer becomes a deal, is processed, and is booked in the bank's core system | Deals: overview, documents, signatures, booking, messages |
 | Servicing | Booked loan is serviced | *(no module yet)* |

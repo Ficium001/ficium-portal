@@ -20,7 +20,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   BellOff, CheckCheck,
   CheckCircle, XCircle, Clock, Zap,
-  TrendingUp, ShieldAlert, AlertTriangle,
+  TrendingUp, ShieldAlert, AlertTriangle, MessageSquare,
 } from 'lucide-react'
 import {
   usePortalNotifications,
@@ -48,6 +48,7 @@ const KIND_CONFIG: Record<PortalNotificationKind, {
   pipeline_approved:   { icon: CheckCircle,   bg: 'bg-emerald-50', fg: 'text-emerald-600', label: 'Pipeline', actionRequired: false },
   approval_needed:     { icon: AlertTriangle, bg: 'bg-amber-50',   fg: 'text-amber-600',   label: 'Approval', actionRequired: true  },
   compliance_expiring: { icon: ShieldAlert,   bg: 'bg-red-50',     fg: 'text-red-500',     label: 'Compliance', actionRequired: true },
+  client_message:      { icon: MessageSquare, bg: 'bg-ficium/10',  fg: 'text-ficium',      label: 'Message',  actionRequired: false },
   system:              { icon: Zap,           bg: 'bg-ficium/10',  fg: 'text-ficium',      label: 'System',   actionRequired: false },
 }
 

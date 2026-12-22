@@ -12,6 +12,7 @@ export type PortalNotificationKind =
   | 'pipeline_approved'
   | 'approval_needed'
   | 'compliance_expiring'
+  | 'client_message'
   | 'system'
 
 export interface PortalNotification {
