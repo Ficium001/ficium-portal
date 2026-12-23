@@ -39,6 +39,7 @@ import {
   SectionHeader, StatusBadge, InlineAlert,
   Btn,
 } from "@/institution/components/primitives";
+import { ClientContactTime }    from "@/institution/settings/components/ClientContactTime";
 import { ApiKeysTab }           from "@/institution/settings/components/ApiKeysTab";
 import { WebhooksTab }          from "@/institution/settings/components/WebhooksTab";
 import { PlanUsageTab }         from "@/institution/settings/components/PlanUsageTab";
@@ -79,6 +80,7 @@ function ProfileTab({ institution }: { institution: Institution }) {
 
   return (
     <div className="space-y-5">
+      <ClientContactTime />
       <div className="bg-white rounded-xl border border-ink/[0.07] overflow-hidden">
         <div className="px-5 py-4 border-b border-ink/[0.07] flex items-center justify-between">
           <h2 className="font-display font-bold text-[15px] text-ink">Institution profile</h2>
