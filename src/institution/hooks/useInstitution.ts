@@ -13,14 +13,14 @@
 //   useProducts                                        → /products
 //   useAuditEvents                                     → /audit
 // =============================================================
-import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { portalApi } from '@/shared/lib/portalApi'
 import type {
   Institution, InstitutionUser, InstitutionMember, InstitutionBid,
   MarketplaceRequest, InstitutionWebhook, CreatedWebhook, WebhookEventInfo,
   Product, AuditEvent,
   BenefitCategory, Benefit, DocType, InstitutionDoc, ComplianceGate,
-  ApiKey, ApiKeyScope, CreatedApiKey, WebhookDeliveryPage, WebhookTestResult,
+  ApiKey, ApiKeyScope, ApiCallPage, CreatedApiKey, WebhookDeliveryPage, WebhookTestResult,
   ApprovalQueueState, ApprovalQueuePage, ApprovalQueueCounts,
 } from '@/institution/types/institution'
 import { poll30s, poll60s } from '@/shared/lib/polling'
@@ -366,6 +366,39 @@ export function useCreateApiKey() {
   })
 }
 
+/** A new key with the same rights; once approved, both work for `overlap_days`. */
+export function useReplaceApiKey() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; expires_days: number; overlap_days: number }) =>
+      portalApi.post<CreatedApiKey>(`/api-keys/${id}/replace`, body),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: QK.apiKeys })
+      qc.invalidateQueries({ queryKey: QK.pendingActions })
+    },
+  })
+}
+
+export interface ApiCallFilter { keyId: string; failed: boolean; q: string; until: string }
+
+export function useApiCalls({ keyId, failed, q, until }: ApiCallFilter, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: ['api-calls', keyId, failed, q, until],
+    queryFn: ({ pageParam }) => {
+      const p = new URLSearchParams({ result: failed ? 'failed' : 'all' })
+      if (keyId) p.set('key_id', keyId)
+      if (q) p.set('q', q)
+      if (until) p.set('until', until)
+      if (pageParam) { p.set('until', pageParam.until); p.set('before', String(pageParam.before)) }
+      return portalApi.get<ApiCallPage>(`/api-keys/calls?${p}`)
+    },
+    initialPageParam: null as ApiCallPage['next'],
+    getNextPageParam: (last) => last.next,
+    staleTime: 0,
+    enabled,
+  })
+}
+
 export function useRevokeApiKey() {
   const qc = useQueryClient()
   return useMutation({
@@ -433,6 +466,19 @@ export const useSwitchWebhook = () =>
 
 export const useDeleteWebhook = () =>
   useWebhookMutation((id: string) => portalApi.delete<void>(`/webhooks/${id}`))
+
+/** The new signing secret, shown once. The old one also signs for `keep_old_days`. */
+export const useReplaceSecret = () =>
+  useWebhookMutation(({ id, ...body }: { id: string; keep_old_days: number }) =>
+    portalApi.post<CreatedWebhook>(`/webhooks/${id}/secret`, body))
+
+export const useEndOldSecret = () =>
+  useWebhookMutation((id: string) => portalApi.post<InstitutionWebhook>(`/webhooks/${id}/secret/end-old`, {}))
+
+/** One event, or without `deliveryId` all that were not delivered. */
+export const useResendEvents = () =>
+  useWebhookMutation(({ id, deliveryId }: { id: string; deliveryId?: string }) =>
+    portalApi.post<{ events: number }>(`/webhooks/${id}/resend`, { delivery_id: deliveryId ?? null }))
 
 export const useTestWebhook = () =>
   useWebhookMutation((id: string) => portalApi.post<WebhookTestResult>(`/webhooks/${id}/test`, {}))

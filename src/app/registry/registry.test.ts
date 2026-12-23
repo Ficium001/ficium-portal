@@ -86,7 +86,7 @@ describe('module registry', () => {
     ])
     expect(SETUP_NAV.map((g) => `${g.label}: ${g.items.map((i) => i.label).join(', ')}`)).toEqual([
       'People and access: Team and groups, Sign-in security',
-      'Integrations: API keys, Webhooks',
+      'Integrations: API keys, API calls, Webhooks',
       'What you offer: Products and pricing, Document templates',
       'Rules and approvals: Deal workflows, Credit approval, Four-eyes controls',
       'Your bank: Bank profile, Compliance documents, Plan and usage',
