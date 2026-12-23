@@ -6,7 +6,7 @@
 // touching the existing maker-checker hooks (usePendingActions etc.) —
 // the two systems coexist; this module is additive.
 // =============================================================
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { portalApi } from '@/shared/lib/portalApi'
 import type {
   Committee, CommitteeMember, ApprovalTemplate, DoaRule, DoaConditions,
@@ -24,6 +24,13 @@ const AEQK = {
   analytics:  ['approval-engine', 'analytics'] as const,
   delegations: ['approval-engine', 'delegations'] as const,
 } as const
+
+/** A change to who approves credit: made now, or waiting for a second administrator. */
+interface Asked { status: 'executed' | 'pending_approval'; pending: boolean; action_id: string }
+
+/** Refreshes the list, and what waits for a second person. */
+const refresh = (qc: QueryClient, queryKey: readonly string[]) =>
+  Promise.all([queryKey, ['pending-actions'], ['portal-badges']].map((k) => qc.invalidateQueries({ queryKey: k })))
 
 // ─── Committees ───────────────────────────────────────────────
 
@@ -50,8 +57,8 @@ export function useAddCommitteeMember(committeeId: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: Pick<CommitteeMember, 'member_id' | 'role' | 'is_voting' | 'valid_from'>) =>
-      portalApi.post<{ id: string }>(`/approval-engine/committees/${committeeId}/members`, body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: AEQK.committees }),
+      portalApi.post<Asked>(`/approval-engine/committees/${committeeId}/members`, body),
+    onSuccess: () => refresh(qc, AEQK.committees),
   })
 }
 
@@ -59,8 +66,8 @@ export function useEndCommitteeMembership(committeeId: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (memberRowId: string) =>
-      portalApi.delete(`/approval-engine/committees/${committeeId}/members/${memberRowId}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: AEQK.committees }),
+      portalApi.delete<Asked>(`/approval-engine/committees/${committeeId}/members/${memberRowId}`),
+    onSuccess: () => refresh(qc, AEQK.committees),
   })
 }
 
@@ -79,8 +86,8 @@ export function useCreateDelegation() {
     mutationFn: (body: {
       from_member: string; to_member: string; scope?: string
       reason: string; valid_from: string; valid_to: string
-    }) => portalApi.post<{ id: string }>('/approval-engine/delegations', body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: AEQK.delegations }),
+    }) => portalApi.post<Asked>('/approval-engine/delegations', body),
+    onSuccess: () => refresh(qc, AEQK.delegations),
   })
 }
 
@@ -133,8 +140,8 @@ export function useCreateDoaRule(entityType: EntityType) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: { priority: number; conditions: DoaConditions; template_id: string }) =>
-      portalApi.post<{ id: string }>('/approval-engine/doa-rules', { entity_type: entityType, ...body }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: AEQK.doaRules(entityType) }),
+      portalApi.post<Asked>('/approval-engine/doa-rules', { entity_type: entityType, ...body }),
+    onSuccess: () => refresh(qc, AEQK.doaRules(entityType)),
   })
 }
 
