@@ -20,6 +20,26 @@ export class PortalApiError extends Error {
   }
 }
 
+interface ErrorBody {
+  detail?: string | { msg?: string }[] | { message?: string }
+  message?: string
+  request_id?: string
+}
+
+/** What the API said, in words: its own sentence, the fields it could not read, or the
+ *  request id to quote to Ficium when the fault is ours. */
+async function errorFrom(res: Response): Promise<PortalApiError> {
+  let body: ErrorBody | null = null
+  try { body = (await res.json()) as ErrorBody } catch { /* not JSON: a proxy's page */ }
+  const detail = body?.detail
+  const said =
+    typeof detail === "string" ? detail
+    : Array.isArray(detail) ? detail.map((d) => d.msg).filter(Boolean).join(". ")
+    : detail?.message ?? body?.message
+  const text = said || `Portal API error ${res.status}`
+  return new PortalApiError(res.status, body?.request_id ? `${text} (${body.request_id})` : text)
+}
+
 async function request<T>(
   path: string,
   init: RequestInit = {},
@@ -48,15 +68,8 @@ async function request<T>(
     throw new PortalApiError(401, "Session expired")
   }
 
-  if (!res.ok) {
-    let message = `Portal API error ${res.status}`
-    try {
-      const body = await res.json()
-      message = body?.detail ?? body?.message ?? message
-    } catch { /* ignore parse errors */ }
-    throw new PortalApiError(res.status, message)
-  }
-
+  if (!res.ok) throw await errorFrom(res)
+  if (res.status === 204) return undefined as T     // done, nothing to say (deletes)
   return res.json() as Promise<T>
 }
 
@@ -80,11 +93,7 @@ export const portalApi = {
       body: form,
     })
     if (res.status === 401) { await signOut(); throw new PortalApiError(401, "Session expired") }
-    if (!res.ok) {
-      let message = `Portal API error ${res.status}`
-      try { const b = await res.json(); message = b?.detail ?? b?.message ?? message } catch { /* ignore */ }
-      throw new PortalApiError(res.status, message)
-    }
+    if (!res.ok) throw await errorFrom(res)
     return res.json() as Promise<T>
   },
 
@@ -96,11 +105,7 @@ export const portalApi = {
       headers: { Authorization: `Bearer ${token}` },
     })
     if (res.status === 401) { await signOut(); throw new PortalApiError(401, "Session expired") }
-    if (!res.ok) {
-      let message = `Portal API error ${res.status}`
-      try { const b = await res.json(); message = b?.detail ?? b?.message ?? message } catch { /* ignore */ }
-      throw new PortalApiError(res.status, message)
-    }
+    if (!res.ok) throw await errorFrom(res)
     return res.blob()
   },
 }

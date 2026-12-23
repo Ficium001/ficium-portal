@@ -9,18 +9,18 @@
 //   useMarketplace                                      → /marketplace/requests
 //   useMyBids                                          → /marketplace/my-bids
 //   usePendingActions, useApprovalQueue(+Counts), useApproveAction, useRejectAction → /approvals/*
-//   useWebhooks                                        → /webhooks
+//   useWebhooks …, useApiKeys …                        → /webhooks /api-keys
 //   useProducts                                        → /products
 //   useAuditEvents                                     → /audit
 // =============================================================
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { portalApi } from '@/shared/lib/portalApi'
 import type {
   Institution, InstitutionUser, InstitutionMember, InstitutionBid,
-  MarketplaceRequest, PendingAction, InstitutionWebhook, WebhookEventInfo,
+  MarketplaceRequest, PendingAction, InstitutionWebhook, CreatedWebhook, WebhookEventInfo,
   Product, AuditEvent,
   BenefitCategory, Benefit, DocType, InstitutionDoc, ComplianceGate,
-  ApiKey, WebhookDeliveryPage,
+  ApiKey, ApiKeyScope, CreatedApiKey, WebhookDeliveryPage, WebhookTestResult,
   ApprovalQueueState, ApprovalQueuePage, ApprovalQueueCounts,
 } from '@/institution/types/institution'
 import { poll30s, poll60s } from '@/shared/lib/polling'
@@ -33,6 +33,8 @@ const QK = {
   pendingActions:   ['pending-actions'] as const,
   webhooks:         ['webhooks'] as const,
   webhookEvents:    ['webhook-events'] as const,
+  apiKeys:          ['api-keys'] as const,
+  apiKeyScopes:     ['api-key-scopes'] as const,
   products:         ['products'] as const,
   audit:            ['audit'] as const,
   benefitCats:      ['benefit-categories'] as const,
@@ -184,6 +186,12 @@ export function useApprovalQueueCounts(scope: 'bids' | 'internal') {
   })
 }
 
+/** A decision may have been about an API key or a webhook. */
+function refreshIntegrations(qc: QueryClient) {
+  qc.invalidateQueries({ queryKey: QK.apiKeys })
+  qc.invalidateQueries({ queryKey: QK.webhooks })
+}
+
 // ─── useApproveAction ─── portal-api /approvals/{id}/approve ─
 export function useApproveAction() {
   const qc = useQueryClient()
@@ -194,6 +202,7 @@ export function useApproveAction() {
       qc.invalidateQueries({ queryKey: QK.pendingActions })
       qc.invalidateQueries({ queryKey: QK.myBids })
       qc.invalidateQueries({ queryKey: QK.audit })
+      refreshIntegrations(qc)
     },
   })
 }
@@ -207,25 +216,8 @@ export function useRejectAction() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: QK.pendingActions })
       qc.invalidateQueries({ queryKey: QK.audit })
+      refreshIntegrations(qc)
     },
-  })
-}
-
-// ─── useWebhooks ─── portal-api /webhooks ────────────────────
-export function useWebhooks() {
-  return useQuery<InstitutionWebhook[]>({
-    queryKey: QK.webhooks,
-    queryFn: () => portalApi.get<InstitutionWebhook[]>('/webhooks'),
-  })
-}
-
-// ─── useWebhookEvents ─── portal-api /webhooks/events ────────
-// The catalog lives on the server (one list for validation, docs and this screen).
-export function useWebhookEvents() {
-  return useQuery<WebhookEventInfo[]>({
-    queryKey: QK.webhookEvents,
-    queryFn: () => portalApi.get<WebhookEventInfo[]>('/webhooks/events'),
-    staleTime: 60 * 60 * 1000,
   })
 }
 
@@ -364,109 +356,105 @@ export function useRegisterDocument() {
   })
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// API Key hooks — /api-keys
-// ─────────────────────────────────────────────────────────────────────────────
-
-const QK_KEYS     = ['api-keys']  as const
-
-export function useApiKeys() {
+// ─── API keys ─── portal-api /api-keys (administrators only) ─
+// Creating asks a second administrator in the Inbox; revoking is immediate.
+export function useApiKeys(enabled: boolean) {
   return useQuery<ApiKey[]>({
-    queryKey: QK_KEYS,
+    queryKey: QK.apiKeys,
     queryFn:  () => portalApi.get<ApiKey[]>('/api-keys'),
-    staleTime: 30 * 1000,
+    refetchInterval: poll30s,        // somebody else approves it
+    enabled,
+  })
+}
+
+export function useApiKeyScopes(enabled: boolean) {
+  return useQuery<ApiKeyScope[]>({
+    queryKey: QK.apiKeyScopes,
+    queryFn:  () => portalApi.get<ApiKeyScope[]>('/api-keys/scopes'),
+    staleTime: 60 * 60 * 1000,
+    enabled,
   })
 }
 
 export function useCreateApiKey() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (payload: { label: string; scopes: string[]; expires_days?: number }) =>
-      portalApi.post<ApiKey>('/api-keys', payload),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QK_KEYS }),
-  })
-}
-
-export function useApproveApiKey() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) =>
-      portalApi.put<{ status: string }>(`/api-keys/${id}/approve`, {}),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QK_KEYS }),
+    mutationFn: (key: { label: string; scopes: string[]; expires_days: number }) =>
+      portalApi.post<CreatedApiKey>('/api-keys', key),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: QK.apiKeys })
+      qc.invalidateQueries({ queryKey: QK.pendingActions })
+    },
   })
 }
 
 export function useRevokeApiKey() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) =>
-      portalApi.post<{ status: string }>(`/api-keys/${id}/revoke`, {}),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QK_KEYS }),
+    mutationFn: (id: string) => portalApi.post<{ status: string }>(`/api-keys/${id}/revoke`, {}),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: QK.apiKeys })
+      qc.invalidateQueries({ queryKey: QK.pendingActions })
+    },
   })
 }
 
-export function useDeleteApiKey() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) =>
-      portalApi.delete<void>(`/api-keys/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QK_KEYS }),
+// ─── Webhooks ─── portal-api /webhooks (administrators only) ──
+// New endpoints and changes ask a second administrator; pause, resume and delete are immediate.
+export function useWebhooks(enabled: boolean) {
+  return useQuery<InstitutionWebhook[]>({
+    queryKey: QK.webhooks,
+    queryFn:  () => portalApi.get<InstitutionWebhook[]>('/webhooks'),
+    refetchInterval: poll30s,
+    enabled,
   })
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Webhook hooks — /webhooks
-// ─────────────────────────────────────────────────────────────────────────────
-
-export function useCreateWebhook() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (payload: {
-      label: string; endpoint_url: string; event_types: string[]
-      retry_max?: number; timeout_ms?: number
-    }) => portalApi.post<InstitutionWebhook>('/webhooks', payload),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QK.webhooks }),
+/** The catalog lives on the server: one list for validation, the guide and this screen. */
+export function useWebhookEvents() {
+  return useQuery<WebhookEventInfo[]>({
+    queryKey: QK.webhookEvents,
+    queryFn:  () => portalApi.get<WebhookEventInfo[]>('/webhooks/events'),
+    staleTime: 60 * 60 * 1000,
   })
 }
 
-export function useUpdateWebhook() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, ...body }: { id: string; active?: boolean; label?: string; event_types?: string[] }) =>
-      portalApi.put<InstitutionWebhook>(`/webhooks/${id}`, body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QK.webhooks }),
-  })
-}
-
-export function useDeleteWebhook() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) => portalApi.delete<void>(`/webhooks/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QK.webhooks }),
-  })
-}
-
-export function useTestWebhook() {
-  return useMutation({
-    mutationFn: (id: string) =>
-      portalApi.post<{ status: string }>(`/webhooks/${id}/test`, {}),
-  })
-}
-
-export function useWebhookDeliveries(webhookId: string | null) {
+export function useWebhookDeliveries(webhookId: string, limit: number) {
   return useQuery<WebhookDeliveryPage>({
-    queryKey: ['webhook-deliveries', webhookId],
-    queryFn:  () => portalApi.get<WebhookDeliveryPage>(`/webhooks/${webhookId}/deliveries?limit=25`),
-    enabled:  !!webhookId,
-    staleTime: 10 * 1000,
+    queryKey: [...QK.webhooks, webhookId, 'deliveries', limit],
+    queryFn:  () => portalApi.get<WebhookDeliveryPage>(`/webhooks/${webhookId}/deliveries?limit=${limit}`),
+    refetchInterval: poll30s,
+    placeholderData: (previous) => previous,
   })
 }
 
-export function useResetWebhookFailures() {
+/** After any change the endpoint and its log are read again (the log's key starts with QK.webhooks). */
+function useWebhookMutation<Input, Output>(mutationFn: (input: Input) => Promise<Output>) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) =>
-      portalApi.post<{ status: string }>(`/webhooks/${id}/reset-failures`, {}),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QK.webhooks }),
+    mutationFn,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: QK.webhooks })
+      qc.invalidateQueries({ queryKey: QK.pendingActions })
+    },
   })
 }
+
+export interface WebhookSettings { label: string; endpoint_url: string; event_types: string[] }
+
+export const useCreateWebhook = () =>
+  useWebhookMutation((hook: WebhookSettings) => portalApi.post<CreatedWebhook>('/webhooks', hook))
+
+export const useChangeWebhook = () =>
+  useWebhookMutation(({ id, ...changes }: Partial<WebhookSettings> & { id: string }) =>
+    portalApi.put<InstitutionWebhook>(`/webhooks/${id}`, changes))
+
+export const useSwitchWebhook = () =>
+  useWebhookMutation(({ id, on }: { id: string; on: boolean }) =>
+    portalApi.post<InstitutionWebhook>(`/webhooks/${id}/${on ? 'resume' : 'pause'}`, {}))
+
+export const useDeleteWebhook = () =>
+  useWebhookMutation((id: string) => portalApi.delete<void>(`/webhooks/${id}`))
+
+export const useTestWebhook = () =>
+  useWebhookMutation((id: string) => portalApi.post<WebhookTestResult>(`/webhooks/${id}/test`, {}))

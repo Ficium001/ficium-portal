@@ -1,16 +1,10 @@
 /**
  * @page InstitutionSettings
- * @route /settings
- * @access protected — admin (write), all roles (read)
+ * @route /setup?section=institution, and &tab=<key> for one tab (alerts link to webhooks)
+ * @access protected — inst:settings; API keys and webhooks for administrators only
  * @description
- *   Institution configuration hub. Tabbed into four sections:
- *     - Profile     — read-only institution identity; contact Ficium to update
- *     - Team        — member list; invite (maker-checker); role display
- *     - API keys    — generate / revoke integration keys (maker-checker)
- *     - SLA config  — bid window and auto-withdrawal minutes per product
- *
- *   Admin-only mutations (invite, generate key, revoke) all route
- *   through submit_for_approval() and appear in /approvals.
+ *   The bank itself: profile (read-only), API keys, webhooks, compliance documents, plan.
+ *   New keys, new endpoints and changes to one are approved by a second administrator (Inbox).
  *
  * @dataSource
  *   useMyInstitution   → institutions table (5 min cache)
@@ -23,6 +17,7 @@
 
 import { openSignedDocument } from '@/shared/lib/openDocument'
 import { useState, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Building2, Key, Clock, FolderCheck, Package,
   Upload, CheckCircle2, XCircle, AlertCircle, ExternalLink, ShieldCheck, ShieldAlert,
@@ -323,7 +318,13 @@ function DocumentsTab() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function InstitutionSettings() {
-  const [tab,            setTab] = useState<Tab>("profile");
+  const [params, setParams]      = useSearchParams();
+  const tab: Tab = TABS.find((t) => t.key === params.get("tab"))?.key ?? "profile";
+  const setTab = (key: Tab) => setParams((now) => {
+    const next = new URLSearchParams(now);
+    if (key === "profile") next.delete("tab"); else next.set("tab", key);
+    return next;
+  }, { replace: true });
   const { data: institution }    = useMyInstitution();
   const { data: role }           = useMyRole();
   const { data: myGroup }        = useMyGroup();
@@ -347,7 +348,7 @@ export default function InstitutionSettings() {
       <div
         role="tablist"
         aria-label="Settings sections"
-        className="flex gap-1 bg-ink/4 p-1 rounded-xl mb-6 w-fit"
+        className="flex gap-1 bg-ink/4 p-1 rounded-xl mb-6 w-fit max-w-full overflow-x-auto"
       >
         {visibleTabs.map((t) => (
           <button
@@ -356,7 +357,7 @@ export default function InstitutionSettings() {
             aria-selected={tab === t.key}
             onClick={() => setTab(t.key)}
             className={[
-              "flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium transition-all",
+              "flex items-center gap-2 shrink-0 px-4 py-2 rounded-lg text-[13px] font-medium transition-all",
               tab === t.key ? "bg-white shadow-xs text-ink" : "text-muted hover:text-ink",
             ].join(" ")}
           >
