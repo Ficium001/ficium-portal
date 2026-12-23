@@ -31,7 +31,7 @@ describe('PortalShell', () => {
   it('shows only the pages the group may open, with what waits, and marks the current one', async () => {
     s.perms = ['inst:dashboard', 'inst:bid_approval', 'inst:marketplace', 'inst:bids']; s.badges = { pending_bid_actions: 3 }
     await at('/bids/new/r1')
-    expect(links()).toEqual(['Dashboard', 'Offers to clients3', 'Requests', 'Bids', 'Messages'])
+    expect(links()).toEqual(['Dashboard', 'Requests', 'Bids', 'Messages', 'Offers to clients3'])
     expect(menu().querySelector('[aria-current=page]')?.textContent).toBe('Bids')
     expect(host.querySelector('[aria-label="Where you are"]')?.textContent).toContain('Details')
     expect(host.textContent).not.toContain('Setup')

@@ -43,7 +43,7 @@ Consequences for design:
 - Adding a capability means adding a `catalog.module` and granting it to a group,
   **not** editing the shell. The shell is a renderer of permissions.
 - **One menu in two parts.** First the daily work: Dashboard, then
-  Approvals (one page per queue), Marketplace, Deals, Insights. Then Setup,
+  Marketplace, Approvals (one page per queue), Deals, Insights. Then Setup,
   grouped by what is being set up, with the less used groups folded; Ctrl K finds any page. What
   waits for the person is on the Dashboard and beside the menu entry. Each deal
   shows its own lifecycle strip (accepted → processing → documents → signature →

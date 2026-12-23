@@ -76,11 +76,11 @@ describe('module registry', () => {
     }
   })
 
-  it('approvals come first, then the order a deal moves in; Setup follows, people and integrations first', () => {
+  it('the menu follows the order a deal moves in; Setup follows, people and integrations first', () => {
     expect(MAIN_NAV.map((g) => `${g.label}: ${g.items.map((i) => i.label).join(', ')}`)).toEqual([
       ': Dashboard',
-      'Approvals: Offers to clients, Credit decisions, Team and setup, Autobid changes',
       'Marketplace: Requests, Bids, Autobid, Messages',
+      'Approvals: Offers to clients, Credit decisions, Team and setup, Autobid changes',
       'Deals: All deals',
       'Insights: Analytics',
     ])
