@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Btn } from '@/institution/components/primitives'
 import { formatRate } from '@/shared/lib/format'
 import { Sub, type Column } from '@/shared/ui/list/DataList'
-import { WHY_LOST, dateTime, headline, money, timeLeft, type Awaiting, type Bid, type ToPrice } from '../lib/bids'
+import { WHY_LOST, dateTime, headline, isCounter, money, timeLeft, type Awaiting, type Bid, type ToPrice } from '../lib/bids'
 
 const Left = ({ at }: { at: string | null }) => {
   const t = timeLeft(at)
@@ -32,13 +32,15 @@ export const toPriceAction = (r: ToPrice, canPrice: boolean) => !r.licensed
   : canPrice ? <Link to={`/bids/new/${r.request_id}`} className={primary}>Price it</Link> : null
 
 const ASK = { 'bid.submit': 'New offer', 'bid.improve': 'Better terms', 'bid.withdraw': 'Withdrawal' } as const
+/** The line portal-api adds to a request when the offer is below what the client asked (db/123). */
+const ASKED_FOR = 'Counter-offer: client asked for'
 const asked = (a: Awaiting, field: string) => a.changes?.find((c) => c.field === field)?.after ?? null
 const by = (a: Awaiting) => a.is_mine ? 'You' : a.maker_role.startsWith('autobid') ? 'Autobid' : a.maker_role === 'api_key' ? a.label : a.maker_name ?? 'A colleague'
 export const awaitingColumns = (aprLabel: string): Column<Awaiting>[] => [
   product<Awaiting>(),
   { key: 'ask', label: 'What', sort: (a) => ASK[a.category], cell: (a) => <>{ASK[a.category]}{asked(a, 'Reason') && <Sub>{asked(a, 'Reason')}</Sub>}</> },
   { key: 'price', label: aprLabel, num: true, cell: (a) => asked(a, aprLabel) ?? asked(a, 'Interest rate') ?? '—' },
-  { key: 'amount', label: 'Amount', num: true, cell: (a) => asked(a, 'Amount offered') ?? '—' },
+  { key: 'amount', label: 'Amount', num: true, cell: (a) => <>{asked(a, 'Amount offered') ?? '—'}{asked(a, ASKED_FOR) && <Sub>Asked for {asked(a, ASKED_FOR)}</Sub>}</> },
   { key: 'by', label: 'Asked by', sort: by, cell: by },
   { key: 'due', label: 'Decide in', sort: (a) => time(a.decide_by), cell: (a) => <Left at={a.decide_by} /> },
 ]
@@ -47,7 +49,7 @@ export const awaitingAction = (a: Awaiting, canApprove: boolean) => a.is_mine
   : canApprove ? <Link to="/inbox?section=bids" className={primary}>Review</Link> : null
 
 const price: Column<Bid> = { key: 'price', label: 'Price', num: true, sort: (b) => b.rate, cell: (b) => { const h = headline(b); return <><span className="font-semibold">{h.value}</span><Sub>{h.label}</Sub></> } }
-const amount: Column<Bid> = { key: 'amount', label: 'Amount', num: true, sort: (b) => Number(b.amount_offered), cell: (b) => money(b.amount_offered, b.currency) }
+const amount: Column<Bid> = { key: 'amount', label: 'Amount', num: true, sort: (b) => Number(b.amount_offered), cell: (b) => <>{money(b.amount_offered, b.currency)}{isCounter(b) && <Sub>Asked for {money(b.requested_amount, b.currency)}</Sub>}</> }
 
 export const LIVE: Column<Bid>[] = [
   product<Bid>((b) => (b.version > 1 ? 'improved' : '')), price, amount,

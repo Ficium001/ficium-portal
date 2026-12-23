@@ -87,6 +87,7 @@ export default function BidDetail() {
                 <h2 className="text-[13px] font-bold text-ink mb-3">What the client sees</h2>
                 <ClientView terms={b.fee_structure} rate={b.rate} rateType={b.rate_type} amount={b.amount_offered} term={b.term_months}
                             pricing={b.pricing} currency={b.currency} acceptBy={b.accept_by} conditions={b.conditions_text}
+                            asked={Number(b.requested_amount)} counterReason={b.counter_reason}
                             lender={b.disclosure === 'anonymous' ? 'Anonymous institution (your name shows when they accept)' : undefined} />
                 {b.allocations.length > 0 && (
                   <ul className="mt-3 pt-3 border-t border-ink/6 text-[13px] space-y-1">

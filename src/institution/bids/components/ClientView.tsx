@@ -6,15 +6,17 @@ import { dateTime, money, type FeeStructure, type Pricing } from '../lib/bids'
 function Line({ label, children, strong }: { label: string; children: ReactNode; strong?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-2 border-b border-ink/6 last:border-0">
-      <dt className="text-[12.5px] text-muted">{label}</dt>
+      <dt className="shrink-0 text-[12.5px] text-muted">{label}</dt>
       <dd className={`text-right tabular-nums ${strong ? 'text-[15px] font-bold text-ink' : 'text-[13px] font-semibold text-ink'}`}>{children}</dd>
     </div>
   )
 }
 
-export function ClientView({ terms, rate, rateType, amount, term, pricing, currency, acceptBy, conditions, lender }: {
+export function ClientView({ terms, rate, rateType, amount, term, pricing, currency, acceptBy, conditions, lender, asked, counterReason }: {
   terms: FeeStructure; rate: number; rateType: string; amount: number; term: number
   pricing: Pricing; currency: string; acceptBy: string | null; conditions?: string | null; lender?: string
+  /** What the client asked for; a lower amount reads as a counter-offer. */
+  asked?: number; counterReason?: string | null
 }) {
   const q = terms.quote
   const loan = pricing === 'instalment_loan' && q
@@ -41,7 +43,11 @@ export function ClientView({ terms, rate, rateType, amount, term, pricing, curre
         {terms.reference && (
           <Line label="Follows">{terms.reference.label ?? terms.reference.code} {terms.reference.margin_pct >= 0 ? '+' : '−'} {Math.abs(terms.reference.margin_pct)}%</Line>
         )}
-        <Line label="Amount">{money(amount, currency)}</Line>
+        <Line label="Amount">
+          {money(amount, currency)}
+          {asked !== undefined && amount < asked && <div className="text-[12.5px] font-normal text-muted">{money(asked - amount, currency)} less than the client asked</div>}
+        </Line>
+        {asked !== undefined && amount < asked && counterReason && <Line label="Why less">{counterReason}</Line>}
         <Line label="Term">{term} months</Line>
         {q?.fees.map((f, i) => (
           <Line key={i} label={f.label}>{money(f.amount, currency)}{f.when === 'monthly' ? ' a month' : ''}</Line>

@@ -15,6 +15,7 @@ import {
   type Bid, type Market, type Pricing, type SendResult, type Target, type Terms,
 } from '../lib/bids'
 import { formFromBid, startForm, toTerms, type OfferForm } from '../lib/form'
+import { CounterOffer } from '../components/CounterOffer'
 import { ClientView } from '../components/ClientView'
 import { OfferFields } from '../components/OfferFields'
 
@@ -29,6 +30,8 @@ interface Subject {
   target: Target; title: string; summary: string; closes: string; currency: string; pricing: Pricing
   productCode?: string; productId?: string; start: OfferForm; before?: Bid
   split: { product_type: string; product_label: string }[]
+  /** What the client asked for. */
+  asked: number
 }
 
 function Editor({ s, market }: { s: Subject; market: Market | null }) {
@@ -41,7 +44,7 @@ function Editor({ s, market }: { s: Subject; market: Market | null }) {
   const navigate = useNavigate()
 
   const byCode = useMemo(() => Object.fromEntries(refs.filter((r) => r.is_active).map((r) => [r.code, Number(r.rate_pct)])), [refs])
-  const now = toTerms(form, byCode, s.pricing)
+  const now = toTerms(form, byCode, s.pricing, s.asked)
   const terms = 'terms' in now ? now.terms : null
   const settled = useDebounced<Terms | null>(terms, 350)
   const quote = useQuote(s.target, settled)
@@ -74,7 +77,7 @@ function Editor({ s, market }: { s: Subject; market: Market | null }) {
         <OfferFields form={form} set={(p) => setForm((f) => ({ ...f, ...p }))} refs={refs}
                      limits={limits.find((l) => l.product_id === productId && l.enabled)}
                      pricing={s.pricing} currency={s.currency} improving={improving}
-                     lateRequired={market?.late_charges_required ?? false} split={s.split} />
+                     lateRequired={market?.late_charges_required ?? false} split={s.split} asked={s.asked} />
       </section>
 
       <section className="lg:sticky lg:top-6 space-y-3" aria-live="polite">
@@ -93,10 +96,15 @@ function Editor({ s, market }: { s: Subject; market: Market | null }) {
                 <ClientView terms={quote.data.terms} rate={(settled ?? now.terms).rate} rateType={(settled ?? now.terms).rate_type}
                             amount={(settled ?? now.terms).amount_offered} term={(settled ?? now.terms).term_months}
                             pricing={s.pricing} currency={s.currency} acceptBy={quote.data.accept_by}
-                            conditions={form.conditions.trim() || s.before?.conditions_text} />
+                            conditions={form.conditions.trim() || s.before?.conditions_text}
+                            asked={s.asked} counterReason={form.counterReason.trim() || s.before?.counter_reason} />
               </div>
             )}
         </div>
+        {fresh && !improving && quote.data!.eligible && (
+          <CounterOffer found={quote.data!.eligible} amount={terms!.amount_offered} currency={s.currency}
+                        onUse={s.split.length ? undefined : (amount, reason) => setForm((f) => ({ ...f, amount: String(amount), counterReason: f.counterReason.trim() || reason }))} />
+        )}
         {fresh && problem && <InlineAlert variant="error">{problem}</InlineAlert>}
         {fresh && !problem && quote.data!.warnings.map((w) => <InlineAlert key={w} variant="warning">{w}</InlineAlert>)}
         {send.isError && <InlineAlert variant="error" onDismiss={send.reset}>{send.error.message}</InlineAlert>}
@@ -132,7 +140,7 @@ export default function PriceOffer() {
     subject = {
       target: { bid_id: b.id }, title: `Improve your offer`, currency: b.currency, pricing: b.pricing, closes: b.bid_window_closes_at,
       summary: `${b.product_label} · client asked for ${money(b.requested_amount, b.currency)} over ${b.requested_term_months} months`,
-      productId: (b as Bid & { product_id?: string }).product_id, start: formFromBid(b), before: b, split: [],
+      productId: (b as Bid & { product_id?: string }).product_id, start: formFromBid(b), before: b, split: [], asked: Number(b.requested_amount),
     }
   } else if (request?.licensed && ws.data) {
     const cap = request.max_rate ? Number(request.max_rate) : null
@@ -142,7 +150,7 @@ export default function PriceOffer() {
     start.split = Object.fromEntries(allocations.map((a) => [a.product_type, { amount: a.amount != null ? String(a.amount) : '', rate: '' }]))
     subject = {
       target: { request_id: request.request_id }, title: 'Price an offer', currency: request.currency, pricing: request.pricing,
-      closes: request.bid_window_closes_at, productCode: request.product_code, start, split: allocations,
+      closes: request.bid_window_closes_at, productCode: request.product_code, start, split: allocations, asked: Number(request.amount),
       summary: [
         request.product_label, `client asked for ${money(request.amount, request.currency)} over ${request.term_months} months`,
         cap ? `at most ${formatRate(cap > 1 ? cap / 100 : cap)}` : null,

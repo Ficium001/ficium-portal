@@ -55,9 +55,9 @@ interface Caps {
   min_rate?: number | null; max_rate?: number | null; min_amount?: number | null; max_amount?: number | null;
   min_term_months?: number | null; max_term_months?: number | null;
 }
-interface Limits { minRate: string; maxRate: string; minAmount: string; maxAmount: string; minTerm: string; maxTerm: string }
+interface Limits { minRate: string; maxRate: string; minAmount: string; maxAmount: string; minTerm: string; maxTerm: string; maxShare: string }
 type LimitMap = Record<string, Limits>;
-const emptyLimit = (): Limits => ({ minRate: "", maxRate: "", minAmount: "", maxAmount: "", minTerm: "", maxTerm: "" });
+const emptyLimit = (): Limits => ({ minRate: "", maxRate: "", minAmount: "", maxAmount: "", minTerm: "", maxTerm: "", maxShare: "" });
 
 /** One row of institution.product_config, as GET /institution/product-limits returns it. */
 interface ProductLimitRow {
@@ -70,6 +70,8 @@ interface ProductLimitRow {
   max_amount: number | string | null;
   min_term_months: number | null;
   max_term_months: number | null;
+  /** Most of a client's income all repayments may take, as a fraction. */
+  max_repayment_share?: number | string | null;
 }
 
 /** PUT /institution/product-limits answer: applied now, or waiting for a second person. */
@@ -85,8 +87,11 @@ const toLimit = (r: ProductLimitRow): Limits => ({
   minRate: pct(r.min_rate), maxRate: pct(r.max_rate),
   minAmount: num(r.min_amount), maxAmount: num(r.max_amount),
   minTerm: num(r.min_term_months), maxTerm: num(r.max_term_months),
+  maxShare: pct(r.max_repayment_share ?? null),
 });
 const fromPct = (v: string) => (v.trim() ? parseFloat(v) / 100 : null);
+/** Two decimals of a percent, without binary dust: the server takes four decimals. */
+const fromShare = (v: string) => (v.trim() ? Math.round(parseFloat(v) * 100) / 1e4 : null);
 const fromNum = (v: string) => (v.trim() ? parseFloat(v) : null);
 const fromInt = (v: string) => (v.trim() ? parseInt(v, 10) : null);
 
@@ -485,6 +490,15 @@ function ProductDetail({
                   </FormField>
                 ))}
               </div>
+              {product.pricing === "instalment_loan" && (
+                <div className="mb-4 max-w-md">
+                  <FormField label="Repayments, at most % of the client's income"
+                    hint="All the client's loans together, this one included. Above it, the pricing screen suggests a lower amount. It never blocks a bid.">
+                    <input type="number" min={1} max={100} value={limits.maxShare} placeholder="e.g. 40" className={inputCls}
+                      aria-label="Repayments, at most % of the client's income" onChange={e => onLimitChange("maxShare", e.target.value)} />
+                  </FormField>
+                </div>
+              )}
               <Btn variant="primary" size="sm" icon={saved ? Check : undefined} onClick={handleSave} loading={saving}>
                 {saved === "executed" ? "Saved" : saved === "pending_approval" ? "Sent for approval" : "Save limits"}
               </Btn>
@@ -537,7 +551,7 @@ export default function InstitutionProducts() {
   const setLimit  = (id: string, field: string, val: string) =>
     setLimits(prev => ({ ...prev, [id]: { ...getLimits(id), [field]: val } }));
 
-  const saveLimits = async (product: { id: string }) => {
+  const saveLimits = async (product: Product) => {
     const l = getLimits(product.id);
     const res = await portalApi.put<LimitsSubmitted>(`/institution/product-limits/${product.id}`, {
       min_rate:        fromPct(l.minRate),
@@ -546,6 +560,7 @@ export default function InstitutionProducts() {
       max_amount:      fromNum(l.maxAmount),
       min_term_months: fromInt(l.minTerm),
       max_term_months: fromInt(l.maxTerm),
+      ...(product.pricing === "instalment_loan" ? { max_repayment_share: fromShare(l.maxShare) } : {}),
     });
     await qc.invalidateQueries({ queryKey: LIMITS_QK });
     if (res.status === "executed") {
