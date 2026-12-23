@@ -17,7 +17,9 @@ export function market(): Market {
   if (raw === lastRaw) return last
   lastRaw = raw
   try {
-    last = { ...HOME, ...((JSON.parse(raw ?? 'null') as { market?: Partial<Market> } | null)?.market ?? {}) }
+    const given = (JSON.parse(raw ?? 'null') as { market?: Partial<Record<keyof Market, string | null>> } | null)?.market ?? {}
+    // A market without rules yet sends nulls, and a null locale breaks every date and number.
+    last = { ...HOME, ...Object.fromEntries(Object.entries(given).filter(([, v]) => v !== null)) }
   } catch { last = HOME }
   return last
 }
