@@ -42,6 +42,7 @@ import { SectionTabs } from '@/shared/components/SectionTabs'
 import { useUrlTab } from '@/shared/lib/useUrlTab'
 import { DataList, Sub } from '@/shared/ui/list/DataList'
 import { PortalApiError } from '@/shared/lib/portalApi'
+import { Refused, WaitingChanges } from './WaitingChanges'
 import type {
   Committee, StageDef, StageType, EntityType, DoaConditions, Delegation,
 } from '@/institution/types/approvalEngine'
@@ -123,6 +124,8 @@ function CommitteesSection({ isAdmin }: { isAdmin: boolean }) {
         )}
       />
 
+      <WaitingChanges kinds={['approval.member_add', 'approval.member_end']} />
+
       {committees.length === 0 ? (
         <EmptyState
           icon={Users}
@@ -176,6 +179,7 @@ function CommitteeCard({ committee, isAdmin }: { committee: Committee; isAdmin: 
               </span>
               {isAdmin && (
                 <button
+                  disabled={endMembership.isPending}
                   onClick={() => endMembership.mutate(m.id)}
                   className="text-[13px] text-red-600 hover:underline"
                 >
@@ -189,6 +193,8 @@ function CommitteeCard({ committee, isAdmin }: { committee: Committee; isAdmin: 
           <p className="py-2 text-[13px] text-muted">No active members.</p>
         )}
       </div>
+
+      <div className="mt-3 empty:hidden space-y-2"><Refused by={[addMember, endMembership]} /></div>
 
       {isAdmin && (
         <div className="mt-3 flex gap-2">
@@ -528,6 +534,8 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
           <option value="investment_mandate">Investment mandates</option>
         </select>
 
+        <WaitingChanges kinds={['approval.rule_add']} />
+
         <div className="space-y-2">
           {rules.map((r) => (
             <div key={r.id} className={`flex items-center justify-between rounded-xl border p-3 ${
@@ -572,12 +580,14 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
                   const conditions: DoaConditions = {}
                   if (amountMax) conditions.amount_max = Number(amountMax)
                   if (secured !== 'any') conditions.secured = secured === 'yes'
-                  createRule.mutate({ priority: Number(priority), conditions, template_id: templateId })
+                  createRule.mutate({ priority: Number(priority), conditions, template_id: templateId },
+                    { onSuccess: () => { setAmountMax(''); setSecured('any'); setTemplateId('') } })
                 }}
               >
                 Add
               </Btn>
             </div>
+            <div className="mt-3 empty:hidden"><Refused by={[createRule]} /></div>
           </div>
         )}
       </div>
@@ -659,6 +669,9 @@ function DelegationsSection({ isAdmin }: { isAdmin: boolean }) {
           <Btn icon={Plus} onClick={() => setShowCreate(true)}>New delegation</Btn>
         )}
       />
+
+      <WaitingChanges kinds={['approval.cover_add']} />
+      <Refused by={[revoke]} />
 
       <DataList id="delegations" label="Cover for absences" items={delegations} loading={isLoading} rowKey={(d) => d.id} initialSort={{ key: 'to', dir: 'desc' }}
         search={(d) => `${displayName(d.to_member)} ${displayName(d.from_member)} ${d.reason}`} searchHint="Search people or reason"
