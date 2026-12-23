@@ -1,16 +1,11 @@
 // =============================================================
-// Ficium Portal — request chat (institution side)
+// Ficium Portal — client messages (institution side)
 //
-// Chat rows live in the App DB (public.request_messages), NOT the
-// Portal DB, so there is no Supabase client in the portal that can
-// reach them. Everything goes through ficium-portal-api, which
-// proxies via a service session and scopes each query to the
-// caller's own institution_id from the JWT.
+// Threads live in the Portal DB (marketplace.request_message) and are
+// read and written through ficium-portal-api, which limits every query
+// to the caller's own institution and product scope.
 //
-// Note the response deliberately has no sender_id: the borrower's
-// auth.uid() is stable across every request they post, so exposing
-// it would let an institution correlate the same anonymous borrower
-// across the marketplace. `sender_label` is what the UI renders.
+// No response carries a client id: `sender_label` is what the UI shows.
 // =============================================================
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
@@ -29,7 +24,7 @@ export interface ChatMessage {
   created_at: string
 }
 
-export interface MessageTemplate {
+interface MessageTemplate {
   code: string
   label: string
   body_template: string
@@ -37,38 +32,76 @@ export interface MessageTemplate {
   sort_order: number
 }
 
-export interface ChatThread {
+/** Why nobody can write: no offer the client can see yet, our offer ended, or another bank was chosen. */
+export type ClosedReason = 'no_offer' | 'offer_ended' | 'other_accepted'
+
+interface ChatThread {
   messages: ChatMessage[]
   is_open: boolean
   is_winner: boolean
+  closed_reason: ClosedReason | null
+  /** False for a closed thread, and for a role that only reads. */
+  can_send: boolean
   can_send_free_text: boolean
+  /** The client's name and contact details have reached this bank. */
+  knows_client: boolean
+  currency: string | null
 }
 
-const requestChatKey = (requestId: string) =>
-  ['request-chat', requestId] as const
+/** One line of the Messages page. */
+export interface ChatThreadSummary {
+  request_id: string
+  client_ref: string | null
+  client_name: string | null
+  product_label: string
+  amount: number | string
+  currency: string
+  last_message_at: string
+  last_side: 'borrower' | 'institution'
+  last_body: string
+  /** When the client's first unanswered message was sent; null when nothing waits. */
+  waiting_since: string | null
+  is_open: boolean
+  is_winner: boolean
+  closed_reason: ClosedReason | null
+}
 
-const templatesKey = ['request-chat-templates'] as const
+const threadsKey = ['chat-threads'] as const
+const requestChatKey = (requestId: string) => ['request-chat', requestId] as const
 
-export function useRequestChat(requestId: string, enabled = true) {
-  useInvalidateOnVisible(requestChatKey(requestId))
+/** The bank's conversations: the ones waiting for an answer first. */
+export function useChatThreads(enabled = true) {
+  useInvalidateOnVisible(threadsKey)
   return useQuery({
-    queryKey: requestChatKey(requestId),
-    queryFn: () =>
-      portalApi.get<ChatThread>(`/marketplace/requests/${requestId}/messages`),
-    enabled: enabled && Boolean(requestId),
+    queryKey: threadsKey,
+    queryFn: () => portalApi.get<ChatThreadSummary[]>('/marketplace/messages'),
+    enabled,
+    staleTime: 0, // a waiting client shows as soon as the page opens
     refetchInterval: poll30s,
     refetchOnWindowFocus: true,
   })
 }
 
-export function useMessageTemplates(enabled = true) {
+export function useRequestChat(requestId: string) {
+  useInvalidateOnVisible(requestChatKey(requestId))
   return useQuery({
-    queryKey: templatesKey,
+    queryKey: requestChatKey(requestId),
     queryFn: () =>
-      portalApi.get<MessageTemplate[]>('/marketplace/requests/message-templates'),
+      portalApi.get<ChatThread>(`/marketplace/requests/${requestId}/messages`),
+    staleTime: 0,
+    refetchInterval: poll30s,
+    refetchOnWindowFocus: true,
+  })
+}
+
+/** The set messages that fit this request's product. */
+export function useMessageTemplates(requestId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['request-chat-templates', requestId],
+    queryFn: () =>
+      portalApi.get<MessageTemplate[]>(`/marketplace/requests/message-templates?request_id=${requestId}`),
     enabled,
-    // The catalogue is effectively static config — don't re-fetch it on
-    // every drawer open.
+    // Fixed per product: no need to ask again on every opening.
     staleTime: 30 * 60_000,
   })
 }
@@ -88,11 +121,11 @@ export function useSendMessage(requestId: string) {
         `/marketplace/requests/${requestId}/messages`,
         input,
       ),
-    onSuccess: () => {
-      // Refetch rather than push the returned row in: the API renders
-      // structured bodies server-side from the catalogue, and the thread
-      // state (is_open / can_send_free_text) can change on acceptance.
-      void queryClient.invalidateQueries({ queryKey: requestChatKey(requestId) })
-    },
+    // Refetch rather than push the returned row in: whether the thread is open can change
+    // too. Returned, so the form stays busy until the message shows.
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: requestChatKey(requestId) }),
+      queryClient.invalidateQueries({ queryKey: threadsKey }),
+    ]),
   })
 }
