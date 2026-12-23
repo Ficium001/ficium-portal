@@ -38,6 +38,8 @@ export interface Terms {
 export interface Eligible { amount: number | null; limited_by: 'income' | 'product'; share: number | null; asked_share: number | null }
 export interface QuoteResult {
   problem: string | null; warnings: string[]; terms: FeeStructure | null; accept_by: string | null; eligible?: Eligible | null
+  /** Share of the client's income all repayments take with this offer, interest and monthly fees included. */
+  repayment_share?: number | null
 }
 
 export type ClosedReason = 'another_offer' | 'withdrawn' | 'lapsed' | 'client_cancelled' | 'no_decision'

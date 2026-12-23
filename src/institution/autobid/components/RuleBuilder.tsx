@@ -167,7 +167,7 @@ export function RuleBuilder({
     }
     const action: RuleAction = {
       ...pricing, rate_type: rateType,
-      amount: amountMode === 'requested' ? { mode: 'requested' } : { mode: amountMode, value: Number(amountVal) },
+      amount: amountMode === 'requested' || amountMode === 'qualified' ? { mode: amountMode } : { mode: amountMode, value: Number(amountVal) },
       term: termMode === 'requested' ? { mode: 'requested' } : { mode: 'fixed', value: Number(termVal) },
       rate_valid_days: Number(validDays),
       ...(conditionsText.trim() ? { conditions: conditionsText.trim() } : {}),
@@ -398,14 +398,21 @@ export function RuleBuilder({
                 <select className={`${inputCls} w-auto`} aria-label="Amount mode" value={amountMode}
                         onChange={(e) => setAmountMode(e.target.value as RuleAction['amount']['mode'])}>
                   <option value="requested">What was requested</option>
+                  <option value="qualified">The most the client qualifies for</option>
                   <option value="pct_of_requested">% of requested</option>
                   <option value="fixed">Fixed amount (capped at requested)</option>
                 </select>
-                {amountMode !== 'requested' && (
+                {amountMode !== 'requested' && amountMode !== 'qualified' && (
                   <input type="number" className={`${inputCls} w-32`} aria-label="Amount value" value={amountVal}
                          onChange={(e) => setAmountVal(e.target.value)} />
                 )}
               </div>
+              {amountMode === 'qualified' && (
+                <p className="mt-1.5 text-[13px] text-muted">
+                  Never more than they asked. Uses your limits in Products and pricing and the income on the client’s
+                  Ficium profile. If the income isn’t known, there is no bid. The client reads why the offer is lower.
+                </p>
+              )}
             </FormField>
             <FormField label="Term">
               <div className="flex gap-2">
@@ -451,7 +458,7 @@ export function RuleBuilder({
           <InlineAlert variant="info">
             Over the last {preview.days} days this rule would have bid on <strong>{preview.would_bid}</strong> of{' '}
             {preview.requests_checked} requests, {mur(preview.total_amount)} in total.
-            {!!preview.declined_by_grid && <> The grid said no bid on {preview.declined_by_grid} that matched.</>}
+            {!!preview.declined_by_grid && <> It chose not to bid on {preview.declined_by_grid} that matched.</>}
             {preview.sample.length > 0 && (
               <ul className="mt-2 space-y-0.5 text-[13px]">
                 {preview.sample.slice(0, 5).map((s) => (

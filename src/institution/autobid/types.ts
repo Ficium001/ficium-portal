@@ -78,7 +78,8 @@ export interface RuleAction {
   /** Price as the bank's current reference rate (Setup › Products) plus each value as a margin. */
   reference?:      { code: string }
   rate_type:       'fixed' | 'variable'
-  amount:          { mode: 'requested' | 'fixed' | 'pct_of_requested'; value?: number }
+  /** qualified: the most the client qualifies for under the bank's limits, at most the amount asked. */
+  amount:          { mode: 'requested' | 'fixed' | 'pct_of_requested' | 'qualified'; value?: number }
   term:            { mode: 'requested' | 'fixed'; value?: number }
   rate_valid_days: number
   conditions?:     string

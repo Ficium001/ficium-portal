@@ -97,11 +97,12 @@ describe('pricing', () => {
   it('offers the most the client qualifies for, and tells them why it is less', async () => {
     const eligible = { amount: 320000, limited_by: 'income', share: 0.4, asked_share: 0.512 }
     post.mockImplementation((p: string) => Promise.resolve(p === '/marketplace/quote'
-      ? { problem: null, warnings: [], terms: { fees: [], quote }, accept_by: soon, eligible } : { action_id: 'a', status: 'pending_approval', bid_id: null }))
+      ? { problem: null, warnings: [], terms: { fees: [], quote }, accept_by: soon, eligible, repayment_share: 0.512 } : { action_id: 'a', status: 'pending_approval', bid_id: null }))
     const h = await open('/bids/new/r2')
     expect(h.querySelector('[aria-label="Why you offer less"]')).toBeNull()
     await type(h, 'Rate, % a year', '8.75'); await wait(420); await wait()
     expect(h.textContent).toContain('51.20% of the client’s income'); expect(h.textContent).toContain('Your limit is 40.00%')
+    expect(h.textContent).toContain('all repayments take 51.20% of the client’s income')
     await act(async () => { btn(h, 'Offer MUR 320,000').click() }); await wait(420); await wait()
     expect((h.querySelector('[aria-label="Amount"]') as HTMLInputElement).value).toBe('320000')
     expect(h.textContent).toContain('MUR 180,000 less than the client asked')
