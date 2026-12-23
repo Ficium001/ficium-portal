@@ -240,7 +240,7 @@ function buildPDFHtml(f: ReturnType<typeof useFields>, request: MarketplaceReque
         statCard("Credit Score", f.healthScore != null ? `${f.healthScore}/100` : "—", scoreColor(f.healthScore)) +
         statCard("Affordability", f.affordScore != null ? `${f.affordScore}/100` : "—", scoreColor(f.affordScore)) +
         statCard("DSR Current", f.dsrCurrent != null ? `${f.dsrCurrent}%` : "—", dsrColor(f.dsrCurrent)) +
-        statCard("DSR Post-Loan", f.dsrPost != null ? `${f.dsrPost}%` : "—", dsrColor(f.dsrPost))
+        statCard("DSR Post-Loan, Before Interest", f.dsrPost != null ? `${f.dsrPost}%` : "—", dsrColor(f.dsrPost))
       )}` : ""}
       <div style="margin-top:8px;font-size:10px;color:${c.muted};">${f.shared ? "Some client details are shared with the client's agreement. The rest follow if the client accepts." : "Client identity not disclosed at this stage."}</div>
     `)}
@@ -441,7 +441,7 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
                         <ProfileStat label="Credit score" value={f.healthScore != null ? `${f.healthScore}/100` : "—"} accent={accentScore(f.healthScore)} />
                         <ProfileStat label="Affordability" value={f.affordScore != null ? `${f.affordScore}/100` : "—"} accent={accentScore(f.affordScore)} />
                         <ProfileStat label="DSR current" value={f.dsrCurrent != null ? `${f.dsrCurrent}%` : "—"} accent={accentDSR(f.dsrCurrent)} />
-                        <ProfileStat label="DSR post-loan" value={f.dsrPost != null ? `${f.dsrPost}%` : "—"} accent={accentDSR(f.dsrPost)} />
+                        <ProfileStat label="DSR post-loan, before interest" value={f.dsrPost != null ? `${f.dsrPost}%` : "—"} accent={accentDSR(f.dsrPost)} />
                       </>
                     )}
                   </div>

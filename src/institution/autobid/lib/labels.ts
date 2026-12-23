@@ -16,7 +16,7 @@ export const FIELD_LABELS: Record<string, string> = {
   years_employed: 'Years employed',
   gross_monthly_income: 'Gross monthly income',
   dsr_current_pct: 'Debt service ratio now (%)',
-  dsr_post_pct: 'Debt service ratio after (%)',
+  dsr_post_pct: 'Debt service ratio after, at this rule’s price (%)',
   has_existing_loans: 'Has existing loans',
   existing_monthly_repayment: 'Existing monthly repayment',
   net_worth_band: 'Net worth band',
@@ -41,6 +41,10 @@ export const TIER_OP_LABELS: Partial<Record<Op, string>> = {
 /** One-line summary of how a rule prices: "9.9% fixed", "Grid 4×3×3 · PLR + margin". */
 export function pricingSummary(a: RuleAction | null | undefined): string {
   if (!a) return '—'
+  return a.amount?.mode === 'qualified' ? `${rateSummary(a)} · up to what the client qualifies for` : rateSummary(a)
+}
+
+function rateSummary(a: RuleAction): string {
   const ref = a.reference ? ` · ${a.reference.code} + margin` : ''
   if (a.grid) {
     const rows = Object.keys(a.grid.rates).length

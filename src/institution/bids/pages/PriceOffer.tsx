@@ -101,6 +101,11 @@ function Editor({ s, market }: { s: Subject; market: Market | null }) {
               </div>
             )}
         </div>
+        {fresh && quote.data!.repayment_share != null && (
+          <p className="text-[13px] text-muted">
+            With this offer, all repayments take <strong className="font-semibold text-ink">{formatRate(quote.data!.repayment_share)}</strong> of the client’s income. Only you see this.
+          </p>
+        )}
         {fresh && !improving && quote.data!.eligible && (
           <CounterOffer found={quote.data!.eligible} amount={terms!.amount_offered} currency={s.currency}
                         onUse={s.split.length ? undefined : (amount, reason) => setForm((f) => ({ ...f, amount: String(amount), counterReason: f.counterReason.trim() || reason }))} />

@@ -96,6 +96,8 @@ describe('pricing labels', () => {
                             reference: { code: 'PLR' }, rate_type: 'variable', amount: { mode: 'requested' },
                             term: { mode: 'requested' }, rate_valid_days: 14 }))
       .toBe('Rate grid 2×2×1 · PLR + margin · variable')
+    expect(pricingSummary({ rate_pct: 9.9, rate_type: 'fixed', amount: { mode: 'qualified' },
+                            term: { mode: 'requested' }, rate_valid_days: 14 })).toBe('9.9% fixed · up to what the client qualifies for')
   })
 
   it('explains a priced bid', () => {
