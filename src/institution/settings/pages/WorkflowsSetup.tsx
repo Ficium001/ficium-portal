@@ -12,7 +12,7 @@ export default function WorkflowsSetup() {
     <PageFrame className="p-6 lg:p-8 max-w-[1100px] mx-auto">
       <SectionHeader
         title="Workflows"
-        subtitle="What happens to a deal after acceptance, per product: stages, credit approval and required documents."
+        subtitle="When a client accepts your offer, the deal follows its product's workflow, stage by stage. Each product starts with a standard one: change it to match how your bank works."
       />
       <PipelineTemplatesTab />
     </PageFrame>

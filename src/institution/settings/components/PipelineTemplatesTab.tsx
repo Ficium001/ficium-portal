@@ -23,8 +23,9 @@ import {
   useCreatePipelineTemplate, useUpdateTemplate,
   useAddStageDef, useUpdateStageDef, useDeleteStageDef,
 } from "@/institution/pipeline/hooks/usePipeline";
+import { useProducts } from "@/institution/hooks/useInstitution";
 import {
-  SectionHeader, InlineAlert, Modal, FormField,
+  InlineAlert, Modal, FormField,
   inputCls, Btn, SkeletonCard,
 } from "@/institution/components/primitives";
 import type {
@@ -34,27 +35,19 @@ import type {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-// Maps catalog.product.code → display label
-const PRODUCT_LABELS: Record<string, string> = {
-  personal_loan:  "Personal Loan",
-  vehicle_loan:   "Vehicle Loan",
-  home_loan:      "Home Loan",
-  education_loan: "Education Loan",
-  business_loan:  "Business Loan",
-  credit_card:    "Credit Card",
-};
-
 const STAGE_KEY_LABELS: Record<StageKey, string> = {
-  credit_docs:   "Credit Documentation",
+  credit_docs:   "Documents",
   offer_letter:  "Offer Letter",
   legal_review:  "Legal Review",
-  board_approval:"Board / Management Approval",
+  board_approval:"Credit decision",
   disbursement:  "Disbursement",
   custom:        "Custom Stage",
 };
 
 const STAGE_KEYS = Object.keys(STAGE_KEY_LABELS) as StageKey[];
-const PRODUCT_CODES = Object.keys(PRODUCT_LABELS);
+
+/** 120 → "5 days"; 30 → "30 hours". */
+const timeAllowed = (h: number) => h >= 24 && h % 24 === 0 ? `${h / 24} day${h === 24 ? "" : "s"}` : `${h} hour${h === 1 ? "" : "s"}`;
 
 // ─── Create template modal ────────────────────────────────────────────────────
 
@@ -66,14 +59,15 @@ function CreateTemplateModal({
   onClose: () => void;
 }) {
   const [name,        setName]        = useState("");
-  const [productCode, setProductCode] = useState<string>("__default__");
+  const [productCode, setProductCode] = useState<string>(usedProductCodes.includes("__default__") ? "" : "__default__");
   const [description, setDescription] = useState("");
   const [error,       setError]       = useState("");
   const create = useCreatePipelineTemplate();
 
   async function handleSubmit() {
     setError("");
-    if (!name.trim()) { setError("Template name is required."); return; }
+    if (!name.trim()) { setError("Name the workflow."); return; }
+    if (!productCode) { setError("Choose a product."); return; }
     const payload: CreateTemplatePayload = {
       name:         name.trim(),
       product_code: productCode === "__default__" ? null : productCode,
@@ -84,31 +78,32 @@ function CreateTemplateModal({
       await create.mutateAsync(payload);
       onClose();
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Failed to create template.");
+      setError(e instanceof Error ? e.message : "That didn't save. Try again.");
     }
   }
 
-  const availableCodes = PRODUCT_CODES.filter(c => !usedProductCodes.includes(c));
+  const { data: products = [] } = useProducts();
+  const available      = products.filter(p => !usedProductCodes.includes(p.code));
   const defaultTaken   = usedProductCodes.includes("__default__");
 
   return (
-    <Modal open title="New pipeline template" onClose={onClose}>
+    <Modal open title="New workflow" onClose={onClose}>
       <div className="space-y-4 p-1">
         {error && <InlineAlert variant="error">{error}</InlineAlert>}
 
-        <FormField label="Template name" required>
+        <FormField label="Workflow name" required>
           <input
             className={inputCls}
             value={name}
             onChange={e => setName(e.target.value)}
-            placeholder="e.g. MCB Standard Loan Pipeline"
+            placeholder="e.g. Home loan, self-employed"
             autoFocus
           />
         </FormField>
 
         <FormField
-          label="Product scope"
-          hint="Default applies to any product without a specific template."
+          label="Product"
+          hint="The default covers any product without its own workflow."
           required
         >
           <select
@@ -116,13 +111,13 @@ function CreateTemplateModal({
             value={productCode}
             onChange={e => setProductCode(e.target.value)}
           >
-            {!defaultTaken && (
-              <option value="__default__">Default (all products)</option>
+            {defaultTaken ? <option value="">Choose a product</option> : (
+              <option value="__default__">Every product without its own workflow</option>
             )}
-            {availableCodes.map(c => (
-              <option key={c} value={c}>{PRODUCT_LABELS[c] ?? c}</option>
+            {available.map(p => (
+              <option key={p.code} value={p.code}>{p.label}</option>
             ))}
-            {availableCodes.length === 0 && defaultTaken && (
+            {available.length === 0 && defaultTaken && (
               <option disabled value="">All product types covered</option>
             )}
           </select>
@@ -134,7 +129,7 @@ function CreateTemplateModal({
             rows={2}
             value={description}
             onChange={e => setDescription(e.target.value)}
-            placeholder="Describe when this pipeline applies..."
+            placeholder="When to use this workflow"
           />
         </FormField>
 
@@ -145,7 +140,7 @@ function CreateTemplateModal({
             onClick={handleSubmit}
             disabled={create.isPending}
           >
-            {create.isPending ? "Creating…" : "Create template"}
+            {create.isPending ? "Creating…" : "Create workflow"}
           </Btn>
         </div>
       </div>
@@ -246,7 +241,7 @@ function StageModal({
             </select>
           </FormField>
 
-          <FormField label="SLA (hours)" hint="Default 48h">
+          <FormField label="Time allowed (hours)" hint="Counted from when the stage starts">
             <input
               className={inputCls}
               type="number"
@@ -276,7 +271,7 @@ function StageModal({
           />
         </FormField>
 
-        <FormField label="Borrower label" hint="What the borrower sees in their loan tracker. Leave blank to hide.">
+        <FormField label="Borrower label" hint="What the borrower reads in their app. Blank uses the stage label.">
           <input
             className={inputCls}
             value={bLabel}
@@ -292,7 +287,7 @@ function StageModal({
               className="w-4 h-4 rounded-sm accent-ficium" />
             <div>
               <div className="text-[13px] font-medium text-ink">Visible to borrower</div>
-              <div className="text-[11px] text-muted">Show this stage in the borrower's loan tracker</div>
+              <div className="text-[11px] text-muted">Show this stage in the borrower's app</div>
             </div>
           </label>
 
@@ -301,8 +296,8 @@ function StageModal({
               onChange={e => setRmc(e.target.checked)}
               className="w-4 h-4 rounded-sm accent-ficium" />
             <div>
-              <div className="text-[13px] font-medium text-ink">Requires maker-checker</div>
-              <div className="text-[11px] text-muted">Stage needs a second officer to approve before advancing</div>
+              <div className="text-[13px] font-medium text-ink">A second person signs it off</div>
+              <div className="text-[11px] text-muted">Whoever submits the stage can't approve it</div>
             </div>
           </label>
 
@@ -369,29 +364,31 @@ function TemplateCard({ template }: { template: PipelineTemplate }) {
   const deleteStage    = useDeleteStageDef(template.id);
 
   const scopeLabel = template.product_code
-    ? (PRODUCT_LABELS[template.product_code] ?? template.product_code)
-    : "All products (default)";
+    ? (template.product_label ?? template.product_code)
+    : "Every product without its own workflow";
 
   const noStages = template.stage_count === 0;
 
   function handleToggleActive() {
     setToggleError("");
     if (!template.is_active && noStages) {
-      setToggleError("Add at least one stage before activating this template.");
+      setToggleError("Add at least one stage before switching this on.");
       return;
     }
     updateTemplate.mutate(
       { is_active: !template.is_active },
       {
         onError: (e: unknown) =>
-          setToggleError(e instanceof Error ? e.message : "Failed to update template."),
+          setToggleError(e instanceof Error ? e.message : "That didn't save. Try again."),
       },
     );
   }
 
   async function handleDeleteStage(stageId: string) {
-    if (!confirm("Remove this stage?")) return;
-    await deleteStage.mutateAsync(stageId);
+    if (!confirm("Remove this stage and its place in the document checklist?")) return;
+    setToggleError("");
+    try { await deleteStage.mutateAsync(stageId); }
+    catch (e: unknown) { setToggleError(e instanceof Error ? e.message : "That stage couldn't be removed."); }
   }
 
   return (
@@ -415,12 +412,12 @@ function TemplateCard({ template }: { template: PipelineTemplate }) {
             )}
             {!template.is_active && (
               <span className="text-[10px] font-bold text-muted bg-ink/6 rounded-full px-2 py-0.5">
-                INACTIVE
+                Off
               </span>
             )}
           </div>
           <div className="text-[12px] text-muted mt-0.5">
-            {scopeLabel} · {template.stage_count} stage{template.stage_count !== 1 ? "s" : ""}
+            {scopeLabel !== template.name && `${scopeLabel} · `}{template.stage_count} stage{template.stage_count !== 1 ? "s" : ""}
           </div>
         </div>
 
@@ -428,6 +425,9 @@ function TemplateCard({ template }: { template: PipelineTemplate }) {
           {/* Active toggle */}
           <button
             onClick={handleToggleActive}
+            role="switch"
+            aria-checked={template.is_active}
+            aria-label={`${template.name} workflow`}
             disabled={updateTemplate.isPending}
             title={
               !template.is_active && noStages
@@ -438,13 +438,15 @@ function TemplateCard({ template }: { template: PipelineTemplate }) {
               template.is_active ? "bg-ficium" : "bg-ink/20"
             } ${!template.is_active && noStages ? "opacity-50 cursor-not-allowed" : ""}`}
           >
-            <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${
+            <span className={`absolute left-0 top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${
               template.is_active ? "translate-x-[18px]" : "translate-x-0.5"
             }`} />
           </button>
 
           <button
             onClick={() => setExpanded(v => !v)}
+            aria-expanded={expanded}
+            aria-label={`${expanded ? "Hide" : "Show"} the stages of ${template.name}`}
             className="w-7 h-7 flex items-center justify-center text-muted hover:text-ink"
           >
             {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
@@ -479,25 +481,22 @@ function TemplateCard({ template }: { template: PipelineTemplate }) {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-[13px] font-medium text-ink">{stage.label}</span>
-                          <span className="text-[10px] font-semibold text-muted bg-ink/6 rounded-sm px-1.5 py-0.5">
-                            {STAGE_KEY_LABELS[stage.stage_key]}
-                          </span>
                         </div>
 
                         {/* Stage flags */}
                         <div className="flex items-center gap-3 mt-1 flex-wrap">
                           <span className="flex items-center gap-1 text-[10px] text-muted">
-                            <Clock size={10} /> {stage.sla_hours}h SLA
+                            <Clock size={10} /> {timeAllowed(stage.sla_hours)}
                           </span>
                           {stage.approval_route && (
                             <span className="flex items-center gap-1 text-[10px] text-amber-700">
                               <CheckCircle2 size={10} />
-                              {stage.decision_source === "external" ? "Credit: your system" : "Credit approval"}
+                              {stage.decision_source === "external" ? "Decided in your credit system" : "Decided by your approvers here"}
                             </span>
                           )}
                           {stage.requires_maker_checker && !stage.approval_route && (
                             <span className="flex items-center gap-1 text-[10px] text-purple-700">
-                              <CheckCircle2 size={10} /> Maker-checker
+                              <CheckCircle2 size={10} /> Second person signs off
                             </span>
                           )}
 
@@ -505,12 +504,12 @@ function TemplateCard({ template }: { template: PipelineTemplate }) {
                             <span className="flex items-center gap-1 text-[10px] text-green-700">
                               <Eye size={10} />
                               {stage.borrower_label
-                                ? `"${stage.borrower_label}"`
-                                : "Borrower visible"}
+                                ? `Client sees "${stage.borrower_label}"`
+                                : "Client sees this stage"}
                             </span>
                           ) : (
                             <span className="flex items-center gap-1 text-[10px] text-muted">
-                              <EyeOff size={10} /> Hidden from borrower
+                              <EyeOff size={10} /> Hidden from the client
                             </span>
                           )}
                         </div>
@@ -525,6 +524,7 @@ function TemplateCard({ template }: { template: PipelineTemplate }) {
                       <div className="flex items-center gap-1 shrink-0">
                         <button
                           onClick={() => setStageModal(stage)}
+                          aria-label={`Edit ${stage.label}`}
                           className="w-7 h-7 flex items-center justify-center text-muted
                                      hover:text-ficium transition-colors rounded-lg hover:bg-ficium/8"
                         >
@@ -533,6 +533,7 @@ function TemplateCard({ template }: { template: PipelineTemplate }) {
                         <button
                           onClick={() => handleDeleteStage(stage.id)}
                           disabled={deleteStage.isPending}
+                          aria-label={`Remove ${stage.label}`}
                           className="w-7 h-7 flex items-center justify-center text-muted
                                      hover:text-red-500 transition-colors rounded-lg hover:bg-red-50"
                         >
@@ -546,7 +547,7 @@ function TemplateCard({ template }: { template: PipelineTemplate }) {
                 <div className="flex items-center gap-3 px-4 py-4 text-muted">
                   <AlertCircle size={16} className="shrink-0" />
                   <span className="text-[13px]">
-                    No stages yet. Pipelines cannot start without at least one stage.
+                    No stages yet. A deal needs at least one.
                   </span>
                 </div>
               )}
@@ -590,44 +591,20 @@ export function PipelineTemplatesTab() {
   const [showCreate, setShowCreate] = useState(false);
   const { data: templates = [], isLoading, error } = useTemplates();
 
-  // Track which product codes (and the default slot) are already taken
+  // Which products (and the default slot) already have a workflow in use
   const usedProductCodes = templates
     .filter(t => t.is_active)
     .map(t => t.product_code ?? "__default__");
 
-  const allSlotsTaken =
-    usedProductCodes.includes("__default__") &&
-    PRODUCT_CODES.every(c => usedProductCodes.includes(c));
-
   return (
     <div className="space-y-5">
-      <SectionHeader
-        title="Pipeline templates"
-        subtitle="Define the stages that run automatically when a borrower accepts your bid. The default template applies to any product without a specific one."
-        actions={
-          !allSlotsTaken && (
-            <Btn
-              variant="primary"
-              size="sm"
-              icon={Plus}
-              onClick={() => setShowCreate(true)}
-            >
-              New template
-            </Btn>
-          )
-        }
-      />
+      <div className="flex justify-end">
+        <Btn variant="primary" size="sm" icon={Plus} onClick={() => setShowCreate(true)}>New workflow</Btn>
+      </div>
 
       {error && (
-        <InlineAlert variant="error">Failed to load templates. Please refresh.</InlineAlert>
+        <InlineAlert variant="error">Your workflows could not be loaded. Please refresh.</InlineAlert>
       )}
-
-      <InlineAlert variant="info">
-        <strong>How it works:</strong> when a borrower accepts a bid, Ficium picks the
-        most specific active template for that product type, falling back to the
-        Default template. Stages run in order — maker-checker stages require a
-        second officer to approve before advancing.
-      </InlineAlert>
 
       {isLoading ? (
         <div className="space-y-3">
@@ -638,10 +615,9 @@ export function PipelineTemplatesTab() {
           <div className="w-12 h-12 rounded-2xl bg-ficium/10 flex items-center justify-center mb-3">
             <GitBranch size={22} className="text-ficium" />
           </div>
-          <div className="text-[15px] font-semibold text-ink">No templates yet</div>
+          <div className="text-[15px] font-semibold text-ink">No workflows yet</div>
           <div className="text-[13px] text-muted mt-1 max-w-xs">
-            Create a Default template to handle all loan types, then add
-            product-specific ones for tailored workflows.
+            One is added for you when Ficium switches a product on. You can also create your own.
           </div>
           <Btn
             variant="primary"
@@ -650,7 +626,7 @@ export function PipelineTemplatesTab() {
             onClick={() => setShowCreate(true)}
             className="mt-4"
           >
-            New template
+            New workflow
           </Btn>
         </div>
       ) : (
@@ -662,11 +638,6 @@ export function PipelineTemplatesTab() {
               (a.product_code ?? "").localeCompare(b.product_code ?? ""))
             .map(t => <TemplateCard key={t.id} template={t} />)
           }
-          {allSlotsTaken && (
-            <InlineAlert variant="info">
-              All product types are covered. Deactivate a template to replace it.
-            </InlineAlert>
-          )}
         </div>
       )}
 
