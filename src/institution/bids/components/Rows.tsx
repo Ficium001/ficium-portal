@@ -36,13 +36,14 @@ const Left = ({ at }: { at: string | null }) => {
   const t = timeLeft(at)
   return <span className={t.urgent ? 'text-bad' : ''}>{t.text}</span>
 }
-const who = (ref: string | null) => (ref ? `Client ${ref}` : 'Client')
+const who = (x: { consumer_ref: string | null; client_name?: string | null }) =>
+  x.client_name ?? (x.consumer_ref ? `Client ${x.consumer_ref}` : 'Client')
 
 export function ToPriceRow({ r, canPrice }: { r: ToPrice; canPrice: boolean }) {
   const cap = r.max_rate ? Number(r.max_rate) : null
   return (
     <Row main={r.product_label}
-         sub={<>{who(r.consumer_ref)}{r.ficium_risk_tier ? ` · tier ${r.ficium_risk_tier}` : ''}{cap ? ` · at most ${formatRate(cap > 1 ? cap / 100 : cap)}` : ''}</>}
+         sub={<>{who(r)}{r.ficium_risk_tier ? ` · tier ${r.ficium_risk_tier}` : ''}{cap ? ` · at most ${formatRate(cap > 1 ? cap / 100 : cap)}` : ''}</>}
          figures={[{ label: 'Wants', value: money(r.amount, r.currency) }, { label: 'Term', value: `${r.term_months} months` }, { label: 'Closes', value: <Left at={r.bid_window_closes_at} /> }]}
          end={!r.licensed ? <span className="text-[12px] text-muted max-w-40">Not licensed. Ask Ficium to switch it on.</span>
            : canPrice ? <Link to={`/bids/new/${r.request_id}`} className="inline-flex items-center gap-1.5 bg-ficium text-white text-[13px] font-semibold px-4 py-2 rounded-xl hover:bg-ficium-deep">Price it <ArrowRight className="w-3.5 h-3.5" aria-hidden /></Link>
@@ -60,7 +61,7 @@ export function AwaitingRow({ a, canApprove, aprLabel }: { a: Awaiting; canAppro
   ].filter((f) => f.value)
   const by = a.maker_role.startsWith('autobid') ? 'Autobid' : a.maker_role === 'api_key' ? a.label : a.maker_name ?? 'a colleague'
   return (
-    <Row main={`${ASK[a.category]}: ${a.product_label}`} sub={`${who(a.consumer_ref)} · asked by ${a.is_mine ? 'you' : by}`} figures={figures}
+    <Row main={`${ASK[a.category]}: ${a.product_label}`} sub={`${who(a)} · asked by ${a.is_mine ? 'you' : by}`} figures={figures}
          end={a.is_mine ? <span className="text-[12px] text-muted">Someone else approves</span>
            : canApprove ? <Link to="/inbox?section=bids" className="inline-flex items-center gap-1.5 bg-ficium text-white text-[13px] font-semibold px-4 py-2 rounded-xl hover:bg-ficium-deep">Review</Link> : null} />
   )
@@ -70,7 +71,7 @@ export function LiveRow({ b }: { b: Bid }) {
   const h = headline(b)
   return (
     <Row to={`/bids/${b.id}`} main={b.product_label}
-         sub={<>{who(b.consumer_ref)}{b.version > 1 ? ' · improved' : ''}{b.can_improve ? ' · can be improved' : ''}</>}
+         sub={<>{who(b)}{b.version > 1 ? ' · improved' : ''}{b.can_improve ? ' · can be improved' : ''}</>}
          figures={[{ label: h.label, value: h.value }, { label: 'Amount', value: money(b.amount_offered, b.currency) }, { label: 'Client can accept', value: <Left at={b.accept_by} /> }]} />
   )
 }
@@ -79,7 +80,7 @@ export function WonRow({ b, canOpenDeal }: { b: Bid; canOpenDeal: boolean }) {
   const h = headline(b)
   const deal = canOpenDeal && b.pipeline_id
   return (
-    <Row to={deal ? `/deals/${b.pipeline_id}` : `/bids/${b.id}`} main={b.product_label} sub={`${who(b.consumer_ref)} · accepted ${dateTime(b.updated_at)}`}
+    <Row to={deal ? `/deals/${b.pipeline_id}` : `/bids/${b.id}`} main={b.product_label} sub={`${who(b)} · accepted ${dateTime(b.updated_at)}`}
          figures={[{ label: h.label, value: h.value }, { label: 'Amount', value: money(b.amount_offered, b.currency) }]}
          end={<span className="text-[12.5px] font-semibold text-ficium">{deal ? 'Open the deal' : 'See the client'}</span>} />
   )
@@ -89,7 +90,7 @@ export function LostRow({ b }: { b: Bid }) {
   const h = headline(b)
   return (
     <Row to={`/bids/${b.id}`} main={b.product_label}
-         sub={<>{who(b.consumer_ref)} · {WHY_LOST[b.closed_reason ?? 'no_decision'].short}</>}
+         sub={<>{who(b)} · {WHY_LOST[b.closed_reason ?? 'no_decision'].short}</>}
          figures={[{ label: h.label, value: h.value }, { label: 'Amount', value: money(b.amount_offered, b.currency) }]} />
   )
 }

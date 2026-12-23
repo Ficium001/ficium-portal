@@ -36,7 +36,7 @@ export interface QuoteResult { problem: string | null; warnings: string[]; terms
 
 export type ClosedReason = 'another_offer' | 'withdrawn' | 'lapsed' | 'client_cancelled' | 'no_decision'
 export interface Bid {
-  id: string; request_id: string; status: string; consumer_ref: string | null
+  id: string; request_id: string; status: string; consumer_ref: string | null; client_name?: string | null
   product_label: string; pricing: Pricing; currency: string
   rate: number; rate_type: 'fixed' | 'variable'; amount_offered: number; term_months: number
   rate_valid_days: number | null; fee_structure: FeeStructure; conditions_text: string | null
@@ -46,7 +46,7 @@ export interface Bid {
   pipeline_id: string | null; identity_disclosed: boolean; disclosure: 'named' | 'anonymous'
 }
 export interface ToPrice {
-  request_id: string; consumer_ref: string | null; product_code: string; product_label: string; pricing: Pricing
+  request_id: string; consumer_ref: string | null; client_name?: string | null; product_code: string; product_label: string; pricing: Pricing
   amount: number; currency: string; term_months: number; max_rate: string | null
   ficium_risk_tier: string | null; bid_window_closes_at: string; licensed: boolean
 }
@@ -54,7 +54,7 @@ interface Change { field: string; before: string | null; after: string | null }
 export interface Awaiting {
   action_id: string; category: 'bid.submit' | 'bid.improve' | 'bid.withdraw'; label: string
   changes: Change[] | null; created_at: string; decide_by: string; maker_name: string | null; maker_role: string
-  is_mine: boolean; request_id: string; bid_id: string | null; consumer_ref: string | null; product_label: string
+  is_mine: boolean; request_id: string; bid_id: string | null; consumer_ref: string | null; client_name?: string | null; product_label: string
 }
 export interface Market {
   country: string; country_name: string; currency: string; status: 'draft' | 'live' | null

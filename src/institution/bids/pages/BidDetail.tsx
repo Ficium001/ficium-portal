@@ -66,7 +66,7 @@ export default function BidDetail() {
             <div>
               <h1 className="font-display font-bold text-[24px] text-ink">{b.product_label}</h1>
               <p className="text-[13.5px] text-muted mt-1">
-                Client {b.consumer_ref} asked for {money(b.requested_amount, b.currency)} over {b.requested_term_months} months
+                {b.client_name ?? `Client ${b.consumer_ref}`} asked for {money(b.requested_amount, b.currency)} over {b.requested_term_months} months
               </p>
             </div>
             <div className="flex flex-wrap gap-2">

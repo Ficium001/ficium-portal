@@ -99,6 +99,7 @@ function RequestCard({
             <div className="font-display font-bold text-[15px] text-ink leading-tight">
               {request.product_label ?? request.product_type.replace(/_/g, " ")}
             </div>
+            {request.client_name && <div className="text-[13px] font-semibold text-ink mt-0.5">{request.client_name}</div>}
             <div className="text-[11px] text-muted font-mono mt-0.5">
               ref {(request.consumer_ref ?? request.client_ref)?.slice(0, 8) ?? "—"}
             </div>
@@ -163,7 +164,7 @@ function RequestCard({
         {(healthScore || request.client_monthly_income || request.client_employment_status) && (
           <div className="bg-ink/2.5 rounded-lg px-3 py-2.5 mb-4">
             <div className="text-[10px] font-bold text-muted uppercase tracking-wider mb-2">
-              Client signals (anonymised)
+              Client signals{request.client_details_shared ? "" : " (anonymised)"}
             </div>
             <div className="grid grid-cols-3 gap-2">
               {healthScore && (
