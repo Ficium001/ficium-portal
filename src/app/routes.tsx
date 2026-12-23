@@ -39,8 +39,8 @@ const SignCeremony           = lazy(() => import('../public/esign/pages/SignCere
 
 function PageLoader() {
   return (
-    <div className='min-h-screen bg-[#f5f4f8] flex items-center justify-center'>
-      <div className='w-8 h-8 rounded-full border-2 border-ficium border-t-transparent animate-spin' aria-label='Loading' />
+    <div className='min-h-[60vh] bg-white flex items-center justify-center'>
+      <div className='w-7 h-8 rounded-full border-2 border-ficium border-t-transparent animate-spin' aria-label='Loading' />
     </div>
   )
 }
@@ -64,7 +64,7 @@ class ChunkErrorBoundary extends Component<
   render() {
     if (this.state.errored) {
       return (
-        <div className='min-h-screen bg-[#f5f4f8] flex flex-col items-center justify-center gap-4 px-6 text-center'>
+        <div className='min-h-screen bg-white flex flex-col items-center justify-center gap-4 px-6 text-center'>
           <p className='text-ink font-semibold'>Something went wrong loading this page.</p>
           <button onClick={() => { sessionStorage.removeItem('chunk_reload'); window.location.reload() }}
             className='px-4 py-2 bg-ficium text-white rounded-xl text-sm font-semibold'>
@@ -89,30 +89,24 @@ function S({ children }: { children: ReactNode }) {
 import { useMyGroup } from '@/shared/hooks/useMyGroup'
 import { useModuleAccess } from '@/shared/hooks/useModuleAccess'
 
-const InstitutionAdminDashboard = lazy(() => import('../institution/dashboard/pages/InstitutionAdminDashboard'))
-
 function DashboardRouter() {
   const { data: myGroup, isLoading } = useMyGroup()
   if (isLoading) return <PageLoader />
   if (myGroup?.user_type === 'admin') return <AdminMoved />
-  // Institution split — marketplace access = trading dashboard, otherwise admin dashboard
-  const permissions    = myGroup?.module_permissions ?? []
-  const hasMarketplace = permissions.includes('*') || permissions.includes('inst:marketplace')
-  if (hasMarketplace) return <S><InstitutionDashboard /></S>
-  return <S><InstitutionAdminDashboard /></S>
+  return <S><InstitutionDashboard /></S>
 }
 
 // Ficium staff administer the platform on the Portal Admin site now; the old
 // admin pages here were retired with portal-api's /admin/* routes.
 function AdminMoved() {
   return (
-    <main className='mx-auto max-w-lg p-8 text-center'>
-      <h1 className='text-xl font-semibold'>Platform admin has moved</h1>
-      <p className='mt-3 text-sm text-slate-600'>
+    <div className='mx-auto max-w-lg p-8 text-center'>
+      <h1 className='font-display text-[24px] font-bold'>Platform admin has moved</h1>
+      <p className='mt-3 text-[14px] text-muted'>
         Ficium staff now manage banks, compliance and audit on the Ficium Portal Admin site,
         with two-factor sign-in and four-eyes approval.
       </p>
-    </main>
+    </div>
   )
 }
 

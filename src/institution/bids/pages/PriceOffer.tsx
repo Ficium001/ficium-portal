@@ -3,6 +3,7 @@
  * Left: the terms. Right: exactly what the client will see, worked out by the API as you type,
  * with anything that would stop the offer said before it is sent.
  */
+import { PageFrame } from '@/shared/components/PageFrame'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, FileText } from 'lucide-react'
@@ -69,7 +70,7 @@ function Editor({ s, market }: { s: Subject; market: Market | null }) {
 
   return (
     <div className="grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-6 items-start">
-      <section className="bg-white rounded-xl border border-ink/[0.07] p-5 sm:p-6">
+      <section className="bg-white rounded-xl border border-line p-5 sm:p-6">
         <OfferFields form={form} set={(p) => setForm((f) => ({ ...f, ...p }))} refs={refs}
                      limits={limits.find((l) => l.product_id === productId && l.enabled)}
                      pricing={s.pricing} currency={s.currency} improving={improving}
@@ -77,7 +78,7 @@ function Editor({ s, market }: { s: Subject; market: Market | null }) {
       </section>
 
       <section className="lg:sticky lg:top-6 space-y-3" aria-live="polite">
-        <div className="bg-white rounded-xl border border-ink/[0.07] p-5">
+        <div className="bg-white rounded-xl border border-line p-5">
           <h2 className="text-[13px] font-bold text-ink mb-3">What the client sees</h2>
           {s.before && (
             <p className="text-[12.5px] text-muted mb-3">
@@ -103,11 +104,11 @@ function Editor({ s, market }: { s: Subject; market: Market | null }) {
              onClick={() => terms && send.mutate(terms, { onSuccess: setDone })}>
           {improving ? 'Send better terms' : 'Send offer'}
         </Btn>
-        <p className={`text-[12px] text-center ${left.urgent ? 'text-bad font-semibold' : 'text-muted'}`}>
+        <p className={`text-[13px] text-center ${left.urgent ? 'text-bad font-semibold' : 'text-muted'}`}>
           Bidding closes {dateTime(s.closes)} · {left.text}
         </p>
         {improving && market && (
-          <p className="text-[12px] text-muted text-center">
+          <p className="text-[13px] text-muted text-center">
             {market.max_improvements === 1 ? 'You can improve an offer once' : `You can improve an offer ${market.max_improvements} times`}, and only in the client’s favour.
           </p>
         )}
@@ -151,7 +152,7 @@ export default function PriceOffer() {
   }
 
   return (
-    <main className="p-4 sm:p-6 lg:p-8 max-w-[1200px] mx-auto">
+    <PageFrame>
       <Link to={bidId ? `/bids/${bidId}` : '/bids?stage=to_price'} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted hover:text-ink mb-3">
         <ArrowLeft className="w-4 h-4" aria-hidden /> {bidId ? 'Back to the offer' : 'Back to Bids'}
       </Link>
@@ -167,6 +168,6 @@ export default function PriceOffer() {
           description={bidId ? 'Bidding has closed, or it was already improved.' : request ? 'Ask Ficium to switch it on for your bank.' : 'It may have closed, or your bank already made an offer.'}
           action={<Link to="/bids" className="text-[13px] font-semibold text-ficium hover:underline">Go to Bids</Link>} />
       )}
-    </main>
+    </PageFrame>
   )
 }

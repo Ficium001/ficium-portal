@@ -17,8 +17,9 @@
 import { useMemo, useState } from 'react'
 import { Lock, ShieldCheck, ShieldOff } from 'lucide-react'
 import {
-  Btn, ConfirmModal, InlineAlert, SectionHeader, SkeletonCard,
+  Btn, ConfirmModal, FilterPills, Fold, InlineAlert, SectionHeader, SkeletonCard, inputCls,
 } from '@/institution/components/primitives'
+import { PageFrame } from '@/shared/components/PageFrame'
 import { PortalApiError } from '@/shared/lib/portalApi'
 import {
   useDisableManyFourEyes, useEnableAllFourEyes, useFourEyesControls, useSetFourEyes,
@@ -102,12 +103,12 @@ function Row({
             {c.label}
             {c.locked && <Lock className="h-3.5 w-3.5 text-muted" aria-label="Locked on" />}
             {c.locked && c.locked_by === 'ficium' && (
-              <span className="rounded-full bg-ficium/10 px-2 py-0.5 text-[10px] font-semibold text-ficium">
+              <span className="rounded-full bg-ficium/10 px-2 py-0.5 text-[13px] font-semibold text-ficium">
                 Set by Ficium
               </span>
             )}
           </p>
-          <p className={`mt-0.5 text-[12px] leading-snug ${waiting ? 'text-amber-700' : 'text-muted'}`}>
+          <p className={`mt-0.5 text-[13px] leading-snug ${waiting ? 'text-amber-700' : 'text-muted'}`}>
             {status}
           </p>
         </div>
@@ -138,6 +139,8 @@ export function ControlsSetup() {
   const [confirmMany, setConfirmMany] = useState(false)
   const [confirmAllOn, setConfirmAllOn] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [q, setQ] = useState('')
+  const [show, setShow] = useState<'all' | 'on' | 'off'>('all')
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
 
   const groups = useMemo(() => {
@@ -219,17 +222,19 @@ export function ControlsSetup() {
     })
   }
 
-  if (isLoading) return <SkeletonCard />
+  const header = <SectionHeader title="Four-eyes controls" subtitle="Choose which actions need a second person to approve them. Locked controls stay on." />
+  if (isLoading) return <PageFrame narrow>{header}<SkeletonCard /></PageFrame>
   if (isError || !controls) {
-    return <InlineAlert variant="error">Controls could not be loaded. Refresh the page to try again.</InlineAlert>
+    return <PageFrame narrow>{header}<InlineAlert variant="error">Controls could not be loaded. Refresh the page to try again.</InlineAlert></PageFrame>
   }
+  const matches = (c: FourEyesControl) => (show === 'all' || c.enabled === (show === 'on'))
+    && `${c.label} ${c.screen}`.toLowerCase().includes(q.trim().toLowerCase())
+  const shown = groups.map(([screen, items]) => [screen, items.filter(matches)] as const).filter(([, items]) => items.length > 0)
 
   return (
-    <div className="space-y-5">
-      <SectionHeader
-        title="Controls"
-        subtitle="Choose which actions need a second person to approve them. Locked controls stay on."
-      />
+    <PageFrame narrow>
+      {header}
+      <div className="space-y-5">
       {!canChange && (
         <InlineAlert variant="info">Only institution admins can change controls.</InlineAlert>
       )}
@@ -238,7 +243,7 @@ export function ControlsSetup() {
       )}
 
       {canChange && (
-        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-ink/8 bg-white/95 px-5 py-3 backdrop-blur">
+        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-y border-line bg-white py-3">
           <label className="flex items-center gap-2 text-[13px] font-semibold text-ink">
             <input
               type="checkbox"
@@ -250,8 +255,8 @@ export function ControlsSetup() {
             />
             Select all
           </label>
-          <span className="text-[12px] text-muted">
-            {all.length} controls · {all.length - offCount} on · {offCount} off
+          <span className="text-[13px] text-muted">
+            {all.length - offCount} of {all.length} on
           </span>
           <div className="ml-auto flex flex-wrap gap-2">
             <Btn size="sm" variant="secondary" icon={ShieldCheck} disabled={!offCount || busy}
@@ -266,41 +271,33 @@ export function ControlsSetup() {
         </div>
       )}
 
-      {groups.map(([screen, items]) => {
-        const groupPickable = items.filter(selectable)
-        const groupAll = groupPickable.length > 0 && groupPickable.every((c) => selected.has(c.category))
-        return (
-          <section key={screen} aria-labelledby={`ctl-${screen}`} className="rounded-2xl border border-ink/8 bg-white px-5">
-            <div className="flex items-center gap-3 pt-4">
-              {canChange && (
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 accent-ficium disabled:opacity-30"
-                  aria-label={`Select all in ${screen}`}
-                  checked={groupAll}
-                  disabled={!groupPickable.length || busy}
-                  onChange={(e) => toggle(groupPickable, e.target.checked)}
-                />
+      <div className="flex flex-wrap gap-2">
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search actions" aria-label="Search actions" className={`${inputCls} sm:w-64`} />
+        <FilterPills options={[{ key: 'all', label: 'All' }, { key: 'on', label: 'On' }, { key: 'off', label: 'Off' }]} value={show} onChange={setShow} />
+      </div>
+      {shown.length === 0 && <p className="border-y border-line py-10 text-center text-[14px] text-muted">No action matches.</p>}
+      <div>
+        {shown.map(([screen, items]) => {
+          const pick = items.filter(selectable)
+          return (
+            <Fold key={screen} open title={screen} note={`${items.filter((c) => c.enabled).length} of ${items.length} on`}>
+              {canChange && pick.length > 1 && (
+                <label className="flex items-center gap-2 pb-2 text-[13px] text-muted">
+                  <input type="checkbox" className="h-4 w-4 accent-ficium" aria-label={`Select all in ${screen}`} disabled={busy}
+                    checked={pick.every((c) => selected.has(c.category))} onChange={(e) => toggle(pick, e.target.checked)} />
+                  Select these {pick.length}
+                </label>
               )}
-              <h3 id={`ctl-${screen}`} className="text-[12px] font-semibold text-muted">{screen}</h3>
-            </div>
-            <ul className="divide-y divide-ink/6">
-              {items.map((c) => (
-                <Row
-                  key={c.category}
-                  c={c}
-                  busy={busy}
-                  showTick={canChange}
-                  selected={selected.has(c.category)}
-                  onSelect={(x, on) => toggle([x], on)}
-                  onAskOff={setConfirmOff}
-                  onTurnOn={(x) => run(x, true)}
-                />
-              ))}
-            </ul>
-          </section>
-        )
-      })}
+              <ul className="divide-y divide-line">
+                {items.map((c) => (
+                  <Row key={c.category} c={c} busy={busy} showTick={canChange} selected={selected.has(c.category)}
+                    onSelect={(x, on) => toggle([x], on)} onAskOff={setConfirmOff} onTurnOn={(x) => run(x, true)} />
+                ))}
+              </ul>
+            </Fold>
+          )
+        })}
+      </div>
 
       <ConfirmModal
         open={!!confirmOff}
@@ -334,6 +331,7 @@ export function ControlsSetup() {
         variant="warning"
         isPending={enableAll.isPending}
       />
-    </div>
+      </div>
+    </PageFrame>
   )
 }

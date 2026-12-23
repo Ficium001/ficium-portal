@@ -7,8 +7,8 @@
 import { locale } from "@/shared/lib/market";
 import { useMemo, useState } from "react";
 import {
-  Plus, Users, Clock, Shield, Search, X, Edit2,
-  UserX, UserCheck, KeyRound, ChevronRight, Mail,
+  Plus, Users, Shield, X, Edit2,
+  UserX, UserCheck, KeyRound, Mail,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { portalApi } from "@/shared/lib/portalApi";
@@ -17,12 +17,15 @@ import { useInstitutionMembers } from "@/institution/hooks/useInstitutionMembers
 import type { InstitutionUser, PendingAction, ApiError } from "@/institution/types/institution";
 import type { InstitutionGroup } from "@/institution/settings/components/GroupsTab";
 import {
-  SectionHeader, InlineAlert, DataTable, DataRow, Td,
-  Modal, FormField, inputCls, Btn, SkeletonRow, EmptyState,
+  SectionHeader, StatusBadge, InlineAlert, Modal, FormField, inputCls, Btn, EmptyState,
 } from "@/institution/components/primitives";
 import GroupsTab from "@/institution/settings/components/GroupsTab";
 import { poll60s } from '@/shared/lib/polling'
-import { PageFrame } from "@/shared/components/PageFrame"
+import { Link } from "react-router-dom";
+import { PageFrame } from "@/shared/components/PageFrame";
+import { SectionTabs } from "@/shared/components/SectionTabs";
+import { useUrlTab } from "@/shared/lib/useUrlTab";
+import { DataList, Sub, optionsFrom } from "@/shared/ui/list/DataList";
 
 // ─── Data hooks ───────────────────────────────────────────────
 
@@ -56,32 +59,8 @@ function usePendingUserActions() {
 
 // ─── Helpers ──────────────────────────────────────────────────
 
-function RoleBadge({ role }: { role: string }) {
-  const styles: Record<string, string> = {
-    admin:    "bg-ficium/8 text-ficium border border-ficium/20",
-    checker:  "bg-purple-50 text-purple-700 border border-purple-200",
-    maker:    "bg-blue-50 text-blue-700 border border-blue-200",
-    analyst:  "bg-teal-50 text-teal-700 border border-teal-200",
-    viewer:   "bg-ink/5 text-muted border border-line",
-  };
-  return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${styles[role] ?? styles.viewer}`}>
-      {role}
-    </span>
-  );
-}
+const RoleBadge = ({ role }: { role: string }) => <span className="inline-block text-[13.5px] text-ink first-letter:uppercase">{role.replace(/_/g, " ")}</span>;
 
-function StatusBadge({ active }: { active: boolean }) {
-  return active ? (
-    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-good">
-      <span className="w-1.5 h-1.5 rounded-full bg-good" />Active
-    </span>
-  ) : (
-    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-muted">
-      <span className="w-1.5 h-1.5 rounded-full bg-muted/50" />Inactive
-    </span>
-  );
-}
 
 function initials(m: { full_name?: string; email?: string }) {
   return (m.full_name ?? m.email ?? "?")
@@ -132,12 +111,12 @@ function AssignGroupModal({ member, groups, open, onClose }: {
             {["maker","checker","analyst","viewer"].map(r => <option key={r} value={r}>{r}</option>)}
           </select>
         </FormField>
-        {error && <p className="text-[12px] text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2">{error}</p>}
+        {error && <p className="text-[13px] text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2">{error}</p>}
         <div className="flex gap-2">
           <Btn variant="primary" onClick={handleSubmit} loading={mut.isPending}>Submit for approval</Btn>
           <Btn variant="ghost" onClick={onClose}>Cancel</Btn>
         </div>
-        <p className="text-[11px] text-muted">This change enters the maker-checker queue.</p>
+        <p className="text-[13px] text-muted">This change enters the maker-checker queue.</p>
       </div>
     </Modal>
   );
@@ -184,7 +163,7 @@ function CreateUserModal({ groups, open, onClose, onSuccess }: {
         </FormField>
         <FormField label="Username">
           <input value={username} onChange={e => setUsername(e.target.value.toLowerCase().replace(/\s+/g, "_"))} className={inputCls} placeholder="jane_smith" />
-          <p className="text-[10px] text-muted mt-1">Used to log in to the portal</p>
+          <p className="text-[13px] text-muted mt-1">Used to log in to the portal</p>
         </FormField>
         <FormField label="Group">
           <select value={groupId} onChange={e => setGroupId(e.target.value)} className={inputCls}>
@@ -197,7 +176,7 @@ function CreateUserModal({ groups, open, onClose, onSuccess }: {
             {["maker","checker","analyst","viewer"].map(r => <option key={r} value={r}>{r}</option>)}
           </select>
         </FormField>
-        {error && <p className="text-[12px] text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2">{error}</p>}
+        {error && <p className="text-[13px] text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2">{error}</p>}
         <div className="flex gap-2">
           <Btn
             variant="primary"
@@ -216,7 +195,7 @@ function CreateUserModal({ groups, open, onClose, onSuccess }: {
           </Btn>
           <Btn variant="ghost" onClick={onClose}>Cancel</Btn>
         </div>
-        <p className="text-[11px] text-muted">New users require maker-checker approval before they can log in.</p>
+        <p className="text-[13px] text-muted">New users require maker-checker approval before they can log in.</p>
       </div>
     </Modal>
   );
@@ -321,7 +300,7 @@ function UserDrawer({
           </div>
           <div className="flex-1 min-w-0">
             <div className="font-display font-bold text-[16px] text-ink truncate">{member.full_name || member.email}</div>
-            <div className="text-[12px] text-muted truncate">{member.email}</div>
+            <div className="text-[13px] text-muted truncate">{member.email}</div>
           </div>
           <button onClick={onClose} className="text-muted hover:text-ink transition-colors">
             <X className="w-5 h-5" />
@@ -336,22 +315,22 @@ function UserDrawer({
 
           {/* Status */}
           <div className="flex items-center justify-between">
-            <span className="text-[12px] font-semibold text-muted uppercase tracking-wider">Status</span>
-            <StatusBadge active={isActive} />
+            <span className="text-[13px] font-semibold text-muted">Status</span>
+            <StatusBadge status={isActive ? "active" : "inactive"} />
           </div>
           {login && (
             <div className="flex items-center justify-between">
-              <span className="text-[12px] font-semibold text-muted uppercase tracking-wider">Sign-in</span>
-              <span className="text-[12px] text-ink">{loginText(login)}</span>
+              <span className="text-[13px] font-semibold text-muted">Sign-in</span>
+              <span className="text-[13px] text-ink">{loginText(login)}</span>
             </div>
           )}
 
           {/* Name */}
           <div>
             <div className="flex items-center justify-between mb-1">
-              <span className="text-[12px] font-semibold text-muted uppercase tracking-wider">Full name</span>
+              <span className="text-[13px] font-semibold text-muted">Full name</span>
               {isAdmin && !member.is_primary_admin && (
-                <button onClick={() => setEditName(!editName)} className="text-[11px] text-ficium font-semibold flex items-center gap-1">
+                <button onClick={() => setEditName(!editName)} className="text-[13px] text-ficium font-semibold flex items-center gap-1">
                   <Edit2 className="w-3 h-3" /> Edit
                 </button>
               )}
@@ -366,7 +345,7 @@ function UserDrawer({
                   })}>Submit for approval</Btn>
                   <Btn size="sm" variant="ghost" onClick={() => setEditName(false)}>Cancel</Btn>
                 </div>
-                <p className="text-[10px] text-muted">Requires checker approval.</p>
+                <p className="text-[13px] text-muted">Requires checker approval.</p>
               </div>
             ) : (
               <p className="text-[13px] text-ink font-medium">{member.full_name || "—"}</p>
@@ -376,9 +355,9 @@ function UserDrawer({
           {/* Email */}
           <div>
             <div className="flex items-center justify-between mb-1">
-              <span className="text-[12px] font-semibold text-muted uppercase tracking-wider">Email</span>
+              <span className="text-[13px] font-semibold text-muted">Email</span>
               {isAdmin && !member.is_primary_admin && (
-                <button onClick={() => setEditEmail(!editEmail)} className="text-[11px] text-ficium font-semibold flex items-center gap-1">
+                <button onClick={() => setEditEmail(!editEmail)} className="text-[13px] text-ficium font-semibold flex items-center gap-1">
                   <Edit2 className="w-3 h-3" /> Edit
                 </button>
               )}
@@ -393,7 +372,7 @@ function UserDrawer({
                   })}>Submit for approval</Btn>
                   <Btn size="sm" variant="ghost" onClick={() => { setEditEmail(false); setEmail(member.email ?? ""); }}>Cancel</Btn>
                 </div>
-                <p className="text-[10px] text-muted">Email changes affect login — requires checker approval.</p>
+                <p className="text-[13px] text-muted">Email changes affect login — requires checker approval.</p>
               </div>
             ) : (
               <p className="text-[13px] text-ink font-medium">{member.email || "—"}</p>
@@ -403,9 +382,9 @@ function UserDrawer({
           {/* Role */}
           <div>
             <div className="flex items-center justify-between mb-1">
-              <span className="text-[12px] font-semibold text-muted uppercase tracking-wider">Role</span>
+              <span className="text-[13px] font-semibold text-muted">Role</span>
               {isAdmin && !member.is_primary_admin && (
-                <button onClick={() => setEditRole(!editRole)} className="text-[11px] text-ficium font-semibold flex items-center gap-1">
+                <button onClick={() => setEditRole(!editRole)} className="text-[13px] text-ficium font-semibold flex items-center gap-1">
                   <Edit2 className="w-3 h-3" /> Edit
                 </button>
               )}
@@ -422,7 +401,7 @@ function UserDrawer({
                   })}>Submit for approval</Btn>
                   <Btn size="sm" variant="ghost" onClick={() => setEditRole(false)}>Cancel</Btn>
                 </div>
-                <p className="text-[10px] text-muted">Requires checker approval.</p>
+                <p className="text-[13px] text-muted">Requires checker approval.</p>
               </div>
             ) : (
               <RoleBadge role={member.member_role ?? member.role ?? "viewer"} />
@@ -432,9 +411,9 @@ function UserDrawer({
           {/* Group */}
           <div>
             <div className="flex items-center justify-between mb-1">
-              <span className="text-[12px] font-semibold text-muted uppercase tracking-wider">Group</span>
+              <span className="text-[13px] font-semibold text-muted">Group</span>
               {isAdmin && !member.is_primary_admin && (
-                <button onClick={() => setEditGroup(v => !v)} className="text-[11px] text-ficium font-semibold flex items-center gap-1">
+                <button onClick={() => setEditGroup(v => !v)} className="text-[13px] text-ficium font-semibold flex items-center gap-1">
                   <Edit2 className="w-3 h-3" /> Edit
                 </button>
               )}
@@ -458,7 +437,7 @@ function UserDrawer({
                   </Btn>
                   <Btn size="sm" variant="ghost" onClick={() => setEditGroup(false)}>Cancel</Btn>
                 </div>
-                <p className="text-[10px] text-muted">Group changes require checker approval.</p>
+                <p className="text-[13px] text-muted">Group changes require checker approval.</p>
               </div>
             ) : group ? (
               <div className="flex items-center gap-2">
@@ -466,20 +445,20 @@ function UserDrawer({
                 <span className="text-[13px] font-medium text-ink">{group.label}</span>
               </div>
             ) : (
-              <span className="text-[12px] text-muted italic">Unassigned</span>
+              <span className="text-[13px] text-muted italic">Unassigned</span>
             )}
           </div>
 
           {/* Member since */}
           <div>
-            <span className="text-[12px] font-semibold text-muted uppercase tracking-wider block mb-1">Member since</span>
+            <span className="text-[13px] font-semibold text-muted block mb-1">Member since</span>
             <p className="text-[13px] text-ink">{new Date(member.created_at).toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" })}</p>
           </div>
 
           {/* Admin actions */}
           {isAdmin && !member.is_primary_admin && (
             <div className="pt-2 border-t border-line space-y-2">
-              <p className="text-[11px] font-bold text-muted uppercase tracking-wider mb-3">Admin actions</p>
+              <p className="text-[13px] font-bold text-muted mb-3">Admin actions</p>
 
               {/* Re-send invitation (Keycloak, never activated) */}
               {canResend && (
@@ -506,8 +485,8 @@ function UserDrawer({
               {/* Deactivate / Reactivate */}
               {confirming === "deactivate" ? (
                 <div className="bg-red-50 border border-red-200 rounded-xl p-4 space-y-3">
-                  <p className="text-[12px] text-red-700 font-semibold">Deactivate {member.full_name ?? member.email}?</p>
-                  <p className="text-[11px] text-red-600">This will be submitted for checker approval before taking effect.</p>
+                  <p className="text-[13px] text-red-700 font-semibold">Deactivate {member.full_name ?? member.email}?</p>
+                  <p className="text-[13px] text-red-600">This will be submitted for checker approval before taking effect.</p>
                   <div className="flex gap-2">
                     <Btn variant="danger" size="sm" loading={deactivateMut.isPending} onClick={() => deactivateMut.mutate()}>Submit for approval</Btn>
                     <Btn variant="ghost" size="sm" onClick={() => setConfirming(null)}>Cancel</Btn>
@@ -515,8 +494,8 @@ function UserDrawer({
                 </div>
               ) : confirming === "reactivate" ? (
                 <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 space-y-3">
-                  <p className="text-[12px] text-emerald-700 font-semibold">Reactivate {member.full_name ?? member.email}?</p>
-                  <p className="text-[11px] text-emerald-600">This will be submitted for checker approval before taking effect.</p>
+                  <p className="text-[13px] text-emerald-700 font-semibold">Reactivate {member.full_name ?? member.email}?</p>
+                  <p className="text-[13px] text-emerald-600">This will be submitted for checker approval before taking effect.</p>
                   <div className="flex gap-2">
                     <Btn variant="primary" size="sm" loading={reactivateMut.isPending} onClick={() => reactivateMut.mutate()}>Submit for approval</Btn>
                     <Btn variant="ghost" size="sm" onClick={() => setConfirming(null)}>Cancel</Btn>
@@ -549,8 +528,6 @@ function UserDrawer({
 
 // ─── Page ─────────────────────────────────────────────────────
 
-type PageTab = "users" | "groups";
-
 export default function InstitutionUsers() {
   const qc = useQueryClient();
   const { data: myGroup }                  = useMyGroup();
@@ -561,14 +538,11 @@ export default function InstitutionUsers() {
   const isAdmin = !!(myGroup?.module_permissions?.includes("inst:team") &&
     (myGroup?.label?.toLowerCase().includes("admin") || myGroup?.slug?.includes("admin")));
 
-  const [activeTab,    setActiveTab]    = useState<PageTab>("users");
+  const [activeTab, setActiveTab] = useUrlTab(["users", "groups"] as const);
   const [showCreate,   setShowCreate]   = useState(false);
   const [assignTarget, setAssignTarget] = useState<InstitutionUser | null>(null);
   const [drawerMember, setDrawerMember] = useState<MemberExt | null>(null);
   const [flash,        setFlash]        = useState<string | null>(null);
-  const [search,       setSearch]       = useState("");
-  const [showInactive, setShowInactive] = useState(false);
-
   const groupMap = useMemo(
     () => new Map(groups.map((g) => [g.id, g])),
     [groups]
@@ -590,191 +564,45 @@ export default function InstitutionUsers() {
     qc.invalidateQueries({ queryKey: ["institution", "users", "pending"] });
   };
 
-  // Filter members
-  const filtered = useMemo(() => {
-    return (members as MemberExt[]).filter(m => {
-      const q = search.toLowerCase();
-      const matchSearch = !q ||
-        (m.full_name ?? "").toLowerCase().includes(q) ||
-        (m.email ?? "").toLowerCase().includes(q);
-      const matchActive = showInactive ? true : m.active !== false;
-      return matchSearch && matchActive;
-    });
-  }, [members, search, showInactive]);
-
-  const inactiveCount = (members as MemberExt[]).filter(m => m.active === false).length;
+  const people = members as MemberExt[];
+  const groupOf = (m: MemberExt) => (m.custom_group_id ? groupMap.get(m.custom_group_id)?.label : undefined);
+  const nameOf = (m: MemberExt) => m.full_name || m.email || "—";
 
   return (
-    <PageFrame className="p-6 lg:p-8 max-w-[900px] mx-auto">
-      <SectionHeader
-        title="User Management"
-        subtitle="Manage who has access to your institution's portal"
-      />
+    <PageFrame>
+      <SectionHeader title="Team and groups" subtitle="Who can use the portal, and what each group may open. Every change needs a second person."
+        actions={isAdmin && activeTab === "users" && groups.length > 0 && <Btn icon={Plus} onClick={() => setShowCreate(true)}>Add a person</Btn>} />
 
-      {flash && (
-        <div className="mb-4">
-          <InlineAlert variant="success" onDismiss={() => setFlash(null)}>{flash}</InlineAlert>
-        </div>
-      )}
+      {flash && <div className="mb-4"><InlineAlert variant="success" onDismiss={() => setFlash(null)}>{flash}</InlineAlert></div>}
 
-      {/* Tab bar */}
-      <div className="flex gap-1 bg-ink/4 p-1 rounded-xl mb-6 w-fit">
-        <button
-          onClick={() => setActiveTab("users")}
-          className={[
-            "flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium transition-all",
-            activeTab === "users" ? "bg-white shadow-xs text-ink" : "text-muted hover:text-ink",
-          ].join(" ")}
-        >
-          <Users className="w-3.5 h-3.5" />
-          Members
-        </button>
-        <button
-          onClick={() => setActiveTab("groups")}
-          className={[
-            "flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium transition-all",
-            activeTab === "groups" ? "bg-white shadow-xs text-ink" : "text-muted hover:text-ink",
-          ].join(" ")}
-        >
-          <Shield className="w-3.5 h-3.5" />
-          Groups
-        </button>
+      <SectionTabs idPrefix="team" label="Team and groups" active={activeTab} onChange={setActiveTab}
+        tabs={[{ key: "users", label: "People", badge: people.filter((m) => m.active !== false).length || undefined }, { key: "groups", label: "Groups", badge: groups.length || undefined }]} />
+      <div role="tabpanel" id={`team-panel-${activeTab}`} aria-labelledby={`team-tab-${activeTab}`} className="mt-5">
+        {activeTab === "groups" ? <GroupsTab isAdmin={isAdmin} /> : <>
+          {pendingCreates.length > 0 && (
+            <div className="mb-4"><InlineAlert variant="warning">
+              {pendingCreates.length} new {pendingCreates.length === 1 ? "person is" : "people are"} waiting for a second approver.{" "}
+              <Link to="/inbox?section=internal" className="font-semibold underline">Open approvals</Link>
+            </InlineAlert></div>
+          )}
+          {isAdmin && !isLoading && groups.length === 0 && <div className="mb-4"><InlineAlert variant="info">Create a group first: it decides what a person can open.</InlineAlert></div>}
+          <DataList id="team" label="People" items={people} loading={isLoading} rowKey={(m) => m.id} onOpen={setDrawerMember} quiet={(m) => m.active === false}
+            initialSort={{ key: "name", dir: "asc" }} search={(m) => `${m.full_name ?? ""} ${m.email ?? ""} ${groupOf(m) ?? ""}`} searchHint="Search name, email or group"
+            filters={[
+              { key: "status", label: "Status", options: [{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }], test: (m, v) => (m.active !== false) === (v === "active") },
+              { key: "group", label: "Group", options: [...groups.map((g) => ({ value: g.id, label: g.label })), { value: "none", label: "No group" }], test: (m, v) => (v === "none" ? !m.custom_group_id : m.custom_group_id === v) },
+              { key: "role", label: "Role", options: optionsFrom(people, (m) => m.member_role ?? m.role, (v) => v.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())), test: (m, v) => (m.member_role ?? m.role) === v },
+            ]}
+            columns={[
+              { key: "name", label: "Person", sort: nameOf, cell: (m) => <>{nameOf(m)}<Sub>{[m.full_name ? m.email : null, m.is_primary_admin ? "primary administrator" : null].filter(Boolean).join(", ")}</Sub></> },
+              { key: "group", label: "Group", sort: groupOf, cell: (m) => <>{groupOf(m) ?? <span className="text-amber-800">No group</span>}{pendingByMember.get(m.id) === "user.assign_group" && <Sub>Change waiting</Sub>}</> },
+              { key: "role", label: "Role", sort: (m) => m.member_role ?? m.role, cell: (m) => <RoleBadge role={m.member_role ?? m.role ?? "viewer"} /> },
+              { key: "status", label: "Status", sort: (m) => (m.active === false ? 1 : 0), cell: (m) => <StatusBadge status={m.active === false ? "inactive" : "active"} /> },
+              { key: "since", label: "Since", sort: (m) => m.created_at, cell: (m) => new Date(m.created_at).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" }) },
+            ]}
+            empty={<EmptyState icon={Users} title="Nobody here yet" description={isAdmin ? "Add the first person. They get an email to set their password." : "Your administrator hasn't added anyone yet."} />} />
+        </>}
       </div>
-
-      {/* Groups tab */}
-      {activeTab === "groups" && <GroupsTab isAdmin={isAdmin} />}
-
-      {/* Members tab */}
-      {activeTab === "users" && (
-      <div className="bg-white rounded-xl border border-ink/[0.07] overflow-hidden">
-        {/* Header */}
-        <div className="px-5 py-4 border-b border-ink/[0.07]">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <h2 className="font-display font-bold text-[15px] text-ink">Members</h2>
-              <p className="text-[11px] text-muted mt-0.5">
-                {members.length} member{members.length !== 1 ? "s" : ""} · new users require maker-checker approval
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              {isAdmin && groups.length === 0 && (
-                <span className="text-[11px] text-muted">Create a group in the Groups tab first</span>
-              )}
-              {isAdmin && groups.length > 0 && (
-                <Btn variant="primary" size="sm" icon={Plus} onClick={() => setShowCreate(true)}>
-                  Create user
-                </Btn>
-              )}
-            </div>
-          </div>
-
-          {/* Search + filters */}
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted pointer-events-none" />
-              <input
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                placeholder="Search by name or email…"
-                className="w-full pl-8 pr-3 py-2 text-[12px] border border-line rounded-xl focus:outline-hidden focus:border-ficium bg-ink/2"
-              />
-              {search && (
-                <button onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-ink">
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-            {inactiveCount > 0 && (
-              <button
-                onClick={() => setShowInactive(v => !v)}
-                className={`text-[11px] font-semibold px-3 py-2 rounded-xl border transition-all ${showInactive ? "border-ficium text-ficium bg-ficium/5" : "border-line text-muted hover:border-ficium/40"}`}
-              >
-                {showInactive ? "Hide" : "Show"} inactive ({inactiveCount})
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Table */}
-        {isLoading ? (
-          <DataTable headers={["Member", "Group", "Role", "Status", "Since", ""]} caption="Loading members…">
-            {Array.from({ length: 3 }).map((_, i) => <SkeletonRow key={i} cols={6} />)}
-          </DataTable>
-        ) : filtered.length === 0 ? (
-          <EmptyState
-            icon={Users}
-            title={search ? "No members match your search" : "No team members yet"}
-            description={search ? "Try a different name or email" : isAdmin ? "Create your first team member above" : "Your admin hasn't added any team members yet"}
-          />
-        ) : (
-          <DataTable headers={["Member", "Group", "Role", "Status", "Since", ""]} caption="Institution team">
-            {filtered.map((m) => {
-              const group      = m.custom_group_id ? groupMap.get(m.custom_group_id) : null;
-              const pendingCat = pendingByMember.get(m.id);
-              const isActive   = m.active !== false;
-              return (
-                <DataRow
-                  key={m.id}
-                  className={`cursor-pointer hover:bg-ink/2 transition-colors ${!isActive ? "opacity-60" : ""}`}
-                  onClick={() => setDrawerMember(m)}
-                >
-                  <Td>
-                    <div className="flex items-center gap-3">
-                      <div className={`w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 uppercase ${isActive ? "bg-ficium/10 text-ficium" : "bg-ink/8 text-muted"}`}>
-                        {initials(m)}
-                      </div>
-                      <div className="min-w-0">
-                        <span className="text-[13px] font-medium text-ink block truncate">
-                          {m.full_name || m.email}
-                        </span>
-                        {m.email && m.full_name && (
-                          <span className="text-[11px] text-muted block truncate">{m.email}</span>
-                        )}
-                        {m.is_primary_admin && (
-                          <span className="text-[10px] font-semibold text-ficium">Primary admin</span>
-                        )}
-                      </div>
-                    </div>
-                  </Td>
-                  <Td>
-                    {group ? (
-                      <div className="flex items-center gap-1.5">
-                        <Shield className="w-3 h-3 text-ficium shrink-0" />
-                        <span className="text-[12px] font-medium text-ink">{group.label}</span>
-                        {pendingCat === "user.assign_group" && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 flex items-center gap-1">
-                            <Clock className="w-2.5 h-2.5" />pending
-                          </span>
-                        )}
-                      </div>
-                    ) : (
-                      <span className="text-[11px] text-muted italic">Unassigned</span>
-                    )}
-                  </Td>
-                  <Td><RoleBadge role={m.member_role ?? m.role ?? "viewer"} /></Td>
-                  <Td><StatusBadge active={isActive} /></Td>
-                  <Td className="text-muted text-[12px]">
-                    {new Date(m.created_at).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" })}
-                  </Td>
-                  <Td>
-                    <ChevronRight className="w-4 h-4 text-muted" />
-                  </Td>
-                </DataRow>
-              );
-            })}
-          </DataTable>
-        )}
-
-        {pendingCreates.length > 0 && (
-          <div className="px-5 py-3 border-t border-ink/[0.07] bg-amber-50/40">
-            <div className="text-[11px] text-amber-800 flex items-center gap-2">
-              <Clock className="w-3 h-3" />
-              {pendingCreates.length} new user{pendingCreates.length !== 1 ? "s" : ""} awaiting approval in Dual Control
-            </div>
-          </div>
-        )}
-      </div>
-      )} {/* end activeTab === "users" */}
 
       {/* Modals + drawer — always rendered so state persists across tab switch */}
       <CreateUserModal

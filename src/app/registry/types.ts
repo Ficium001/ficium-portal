@@ -4,7 +4,7 @@
  * The portal follows a core banking lifecycle (origination → authorisation →
  * fulfilment → servicing → reporting → configuration). Each feature declares
  * what it adds to that lifecycle in ONE manifest; the shell, router, Inbox,
- * Setup, deal page and flow bar all read the registry instead of hardcoding
+ * Setup and deal page all read the registry instead of hardcoding
  * features. Adding a module = write a manifest + list it in registry/index.ts.
  *
  * Permissions are separate on purpose: module keys are a contract with the
@@ -16,7 +16,7 @@ import type { ComponentType, ReactNode } from 'react'
 import type { PipelineDetail } from '@/institution/pipeline/types/pipeline'
 import type { Product } from '@/institution/types/institution'
 
-/** Lifecycle stages, in order. Drives nav sections and the flow bar. */
+/** Lifecycle stages, in order. Drives the menu groups. */
 export type Stage =
   | 'home'
   | 'origination'
@@ -33,27 +33,23 @@ export interface RouteContribution {
   element:    ReactNode
 }
 
-/** A drawer item. Shown if the user holds ANY of moduleKeys. */
-export interface NavContribution {
-  label:      string
+/** What the menu, the page finder and the Setup overview say about a page. */
+interface PageWords {
+  label:   string
+  /** One line: what the page is for. */
+  about:   string
+  iconKey: string
+  /** Other words people may look for it by. */
+  words?:  string
+}
+
+/** A menu item. Shown if the user holds ANY of moduleKeys. */
+export interface NavContribution extends PageWords {
   path:       string
-  iconKey:    string
   moduleKeys: string[]
   order:      number
   /** Count shown as a badge; called with whether the user can see the item. */
   useBadge?:  (enabled: boolean) => number
-}
-
-/** A step in the flow bar: where work is waiting in the lifecycle. */
-export interface FlowStepContribution {
-  key:        string
-  label:      string
-  path:       string
-  /** Shown if the user holds ANY of these keys. */
-  moduleKeys: string[]
-  order:      number
-  /** How many items wait at this step. Called with whether the user may see it. */
-  useCount:   (enabled: boolean) => number
 }
 
 /** A tab on the deal page (/deals/:id). */
@@ -85,10 +81,9 @@ export interface DealStepContribution {
   useStep:   (deal: PipelineDetail, enabled: boolean) => { state: StepState; detail?: string }
 }
 
-/** A queue in the Inbox (pending authorisation). */
-export interface InboxQueueContribution {
+/** An approval queue: its own page under Approvals (/inbox?section=<key>). */
+export interface InboxQueueContribution extends PageWords {
   key:       string
-  label:     string
   moduleKey: string
   order:     number
   element:   ReactNode
@@ -96,13 +91,18 @@ export interface InboxQueueContribution {
   useCount:  (enabled: boolean) => number
 }
 
-/** A section in Setup (configuration / maintenance). */
-export interface SetupSectionContribution {
+/** The groups of the Setup menu, in order. */
+export type SetupGroup = 'offers' | 'rules' | 'people' | 'bank' | 'integrations' | 'records'
+
+/** A page of Setup (/setup?section=<key>). */
+export interface SetupSectionContribution extends PageWords {
   key:       string
-  label:     string
   moduleKey: string
   order:     number
+  group:     SetupGroup
   element:   ReactNode
+  /** More pages of the same section, each with its own menu entry (/setup?section=<key>&tab=<tab>). */
+  pages?:    (PageWords & { tab: string; group: SetupGroup })[]
 }
 
 /** A panel on each product's card (Products page), e.g. the autobid rules for that product. */
@@ -119,7 +119,6 @@ export interface ModuleManifest {
   stage:          Stage
   routes?:        RouteContribution[]
   nav?:           NavContribution[]
-  flowSteps?:     FlowStepContribution[]
   dealTabs?:      DealTabContribution[]
   dealSteps?:     DealStepContribution[]
   inboxQueues?:   InboxQueueContribution[]

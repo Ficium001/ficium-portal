@@ -214,12 +214,12 @@ function BookingRecord({ booking, dealId, onCorrect }: { booking: Booking; dealI
       <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
         {rows.map(([k, v]) => (
           <div key={k}>
-            <dt className="text-[11px] text-muted">{k}</dt>
+            <dt className="text-[13px] text-muted">{k}</dt>
             <dd className="text-[13px] font-semibold text-ink break-words">{v}</dd>
           </div>
         ))}
       </dl>
-      {booking.notes && <p className="text-[12px] text-muted mt-4 whitespace-pre-wrap">{booking.notes}</p>}
+      {booking.notes && <p className="text-[13px] text-muted mt-4 whitespace-pre-wrap">{booking.notes}</p>}
       {closing && <ClosureForm booking={booking} dealId={dealId} onDone={() => setClosing(false)} />}
     </div>
   )

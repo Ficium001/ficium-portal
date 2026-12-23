@@ -8,7 +8,7 @@
 //   useMyInstitution, useMyRole, useInstitutionUsers   → /institutions /members
 //   useMarketplace                                      → /marketplace/requests
 //   useMyBids                                          → /marketplace/my-bids
-//   usePendingActions, useApprovalQueue(+Counts), useApproveAction, useRejectAction → /approvals/*
+//   useApprovalQueue(+Counts), useApproveAction, useRejectAction → /approvals/*
 //   useWebhooks …, useApiKeys …                        → /webhooks /api-keys
 //   useProducts                                        → /products
 //   useAuditEvents                                     → /audit
@@ -17,7 +17,7 @@ import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tansta
 import { portalApi } from '@/shared/lib/portalApi'
 import type {
   Institution, InstitutionUser, InstitutionMember, InstitutionBid,
-  MarketplaceRequest, PendingAction, InstitutionWebhook, CreatedWebhook, WebhookEventInfo,
+  MarketplaceRequest, InstitutionWebhook, CreatedWebhook, WebhookEventInfo,
   Product, AuditEvent,
   BenefitCategory, Benefit, DocType, InstitutionDoc, ComplianceGate,
   ApiKey, ApiKeyScope, CreatedApiKey, WebhookDeliveryPage, WebhookTestResult,
@@ -131,31 +131,6 @@ export function useRejectRequest() {
   })
 }
 
-// ─── usePendingActions ─── portal-api /approvals/pending ─────
-/**
- * Pending maker-checker actions.
- *
- * `scope` selects one half of the queue server-side:
- *   bids     — bid.* only          (Marketplace > Approvals)
- *   internal — everything but bid.* (Dual Control)
- *
- * Both screens previously fetched the whole list and filtered client-side,
- * so each polled for rows it then threw away and the split rule was
- * duplicated in two components that could drift apart. The server owns the
- * partition now; omit `scope` to get everything the caller may see.
- */
-export function usePendingActions(scope?: 'bids' | 'internal', options?: { enabled?: boolean }) {
-  return useQuery<PendingAction[]>({
-    queryKey: [...QK.pendingActions, scope ?? 'all'],
-    enabled: options?.enabled ?? true,
-    queryFn: () => portalApi.get<PendingAction[]>(
-      scope ? `/approvals/pending?scope=${scope}` : '/approvals/pending',
-    ),
-    refetchInterval: poll60s,
-    refetchOnWindowFocus: true,
-  })
-}
-
 // ─── useApprovalQueue ─── portal-api /approvals/queue ────────
 /**
  * One lifecycle state of the approval queue (pending / expired / authorised /
@@ -231,19 +206,22 @@ export function useProducts() {
 }
 
 // ─── useAuditEvents ─── portal-api /audit ────────────────────
-export function useAuditEvents(limit = 50) {
+export function useAuditEvents(limit = 50, enabled = true) {
   return useQuery<AuditEvent[]>({
     queryKey: [...QK.audit, limit],
     queryFn: () => portalApi.get<AuditEvent[]>(`/audit?limit=${limit}`),
+    placeholderData: (prev) => prev,
+    enabled,
     staleTime: 5 * 60 * 1000,
   })
 }
 
 // ─── useInstitutionUsers ─── portal-api /members ─────────────
-export function useInstitutionUsers() {
+export function useInstitutionUsers(enabled = true) {
   return useQuery<InstitutionMember[]>({
     queryKey: QK.institutionUsers,
     queryFn: () => portalApi.get<InstitutionMember[]>('/members'),
+    enabled,
   })
 }
 

@@ -69,7 +69,7 @@ export function paramsComplete(
 function Wrap({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="text-[10px] font-bold text-muted uppercase tracking-wider">
+      <span className="text-[13px] font-bold text-muted">
         {label}
       </span>
       <div className="mt-1">{children}</div>
@@ -94,7 +94,7 @@ function ListRows({ label, example, spec, rows, onChange }: {
   const add = () => { if (shown.length < max) onChange([...shown, ""]); };
   return (
     <fieldset>
-      <legend className="text-[10px] font-bold text-muted uppercase tracking-wider">{label}</legend>
+      <legend className="text-[13px] font-bold text-muted">{label}</legend>
       <div className="mt-1 space-y-1.5">
         {shown.map((row, i) => (
           <div key={i} className="flex items-center gap-1.5">
@@ -130,7 +130,7 @@ function ListRows({ label, example, spec, rows, onChange }: {
         <button
           type="button"
           onClick={add}
-          className="mt-1.5 inline-flex items-center gap-1 text-[12px] font-semibold text-ficium hover:underline"
+          className="mt-1.5 inline-flex items-center gap-1 text-[13px] font-semibold text-ficium hover:underline"
         >
           <Plus className="w-3.5 h-3.5" aria-hidden /> Add another
         </button>
@@ -156,7 +156,7 @@ export default function TemplateParamFields({
   const set = (key: string, value: unknown) => onChange({ ...values, [key]: value });
 
   return (
-    <div className="space-y-2.5 bg-cream rounded-xl p-3 border border-ink/[0.07]">
+    <div className="space-y-2.5 bg-cream rounded-xl p-3 border border-line">
       {Object.entries(schema).map(([key, spec]) => {
         const label = humanise(key);
 

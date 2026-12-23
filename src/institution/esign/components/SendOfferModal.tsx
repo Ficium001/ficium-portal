@@ -93,7 +93,7 @@ export function SendOfferModal({ dealId, onClose }: { dealId: string; onClose: (
               </InlineAlert>
             )}
 
-            <div className="flex items-start gap-2 text-[12px] text-muted">
+            <div className="flex items-start gap-2 text-[13px] text-muted">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" aria-hidden />
               <span>
                 Credit approved. Goes to <span className="text-ink font-semibold">{r.borrower.name}</span>{' '}

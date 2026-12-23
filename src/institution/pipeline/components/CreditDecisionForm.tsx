@@ -80,7 +80,7 @@ export function CreditDecisionForm({ pipelineId }: { pipelineId: string }) {
   return (
     <div className="space-y-3 pt-1">
       <fieldset>
-        <legend className="text-[12px] font-semibold text-ink mb-2">Credit decision</legend>
+        <legend className="text-[13px] font-semibold text-ink mb-2">Credit decision</legend>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {OUTCOMES.map((o) => (
             <label
@@ -98,7 +98,7 @@ export function CreditDecisionForm({ pipelineId }: { pipelineId: string }) {
               />
               <span>
                 <span className="block text-[13px] font-medium text-ink">{o.label}</span>
-                <span className="block text-[11px] text-muted leading-snug">{o.hint}</span>
+                <span className="block text-[13px] text-muted leading-snug">{o.hint}</span>
               </span>
             </label>
           ))}
@@ -107,7 +107,7 @@ export function CreditDecisionForm({ pipelineId }: { pipelineId: string }) {
 
       <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
         <label className="block">
-          <span className="block text-[12px] font-medium text-ink mb-1">Credit reference</span>
+          <span className="block text-[13px] font-medium text-ink mb-1">Credit reference</span>
           <input
             className={inputCls} value={reference} maxLength={64}
             onChange={(e) => setReference(e.target.value)}
@@ -115,7 +115,7 @@ export function CreditDecisionForm({ pipelineId }: { pipelineId: string }) {
           />
         </label>
         <label className="block">
-          <span className="block text-[12px] font-medium text-ink mb-1">Decided on</span>
+          <span className="block text-[13px] font-medium text-ink mb-1">Decided on</span>
           <input
             type="date" className={inputCls} value={decidedOn} max={today()}
             onChange={(e) => setDecidedOn(e.target.value)}
@@ -125,7 +125,7 @@ export function CreditDecisionForm({ pipelineId }: { pipelineId: string }) {
 
       {outcome === "approved_with_conditions" && (
         <label className="block">
-          <span className="block text-[12px] font-medium text-ink mb-1">Conditions</span>
+          <span className="block text-[13px] font-medium text-ink mb-1">Conditions</span>
           <textarea
             className={`${inputCls} resize-none`} rows={3} value={conditions}
             onChange={(e) => setConditions(e.target.value)}
@@ -136,7 +136,7 @@ export function CreditDecisionForm({ pipelineId }: { pipelineId: string }) {
 
       {needsReason && (
         <label className="block">
-          <span className="block text-[12px] font-medium text-ink mb-1">
+          <span className="block text-[13px] font-medium text-ink mb-1">
             {outcome === "declined" ? "Reason for declining" : "What the credit team needs"}
           </span>
           <textarea
@@ -146,7 +146,7 @@ export function CreditDecisionForm({ pipelineId }: { pipelineId: string }) {
         </label>
       )}
 
-      {error && <p role="alert" className="text-[12px] text-red-700">{error}</p>}
+      {error && <p role="alert" className="text-[13px] text-red-700">{error}</p>}
 
       <Button
         size="sm" className="w-full" loading={isPending} disabled={!!missing}

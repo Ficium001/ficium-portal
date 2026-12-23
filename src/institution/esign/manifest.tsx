@@ -1,4 +1,3 @@
-import { useBadge } from '@/app/registry/useBadges'
 /** E-signature — envelopes sent to borrower and countersigner, sealed on completion. */
 import type { ModuleManifest } from '@/app/registry/types'
 import type { EsignEnvelope } from '@/institution/types/approvalEngine'
@@ -6,10 +5,6 @@ import { DealSignaturesPanel } from '@/institution/pipeline/components/DealSigna
 import { useDealEnvelopes } from '@/institution/pipeline/hooks/useDealEnvelopes'
 
 const waiting = (e: EsignEnvelope) => e.status === 'sent' || e.status === 'partially_signed'
-
-function useAwaitingSignature(enabled: boolean): number {
-  return useBadge('awaiting_signature', enabled)
-}
 
 function useSignatureStep(deal: { id: string }, enabled: boolean) {
   const { data } = useDealEnvelopes(deal.id, enabled)
@@ -29,10 +24,6 @@ function SignaturesBadge({ deal }: { deal: { id: string } }) {
 export const esignModule: ModuleManifest = {
   id: 'esign',
   stage: 'fulfilment',
-  flowSteps: [{
-    key: 'signing', label: 'Awaiting signature', path: '/deals',
-    moduleKeys: ['inst:esign'], order: 50, useCount: useAwaitingSignature,
-  }],
   dealSteps: [{
     key: 'signature', label: 'Signature', moduleKey: 'inst:esign', order: 40, tab: 'signatures',
     useStep: useSignatureStep,

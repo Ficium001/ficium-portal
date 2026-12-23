@@ -9,9 +9,9 @@ import { PipelineTemplatesTab } from '@/institution/settings/components/Pipeline
 
 export default function WorkflowsSetup() {
   return (
-    <PageFrame className="p-6 lg:p-8 max-w-[1100px] mx-auto">
+    <PageFrame>
       <SectionHeader
-        title="Workflows"
+        title="Deal workflows"
         subtitle="When a client accepts your offer, the deal follows its product's workflow, stage by stage. Each product starts with a standard one: change it to match how your bank works."
       />
       <PipelineTemplatesTab />

@@ -50,15 +50,15 @@ export function DealLifecycle({
         const clickable = !!s.tab && availableTabs.includes(s.tab);
         const body = (
           <>
-            <span className={`w-6 h-6 rounded-full border-2 grid place-items-center text-[11px] font-bold shrink-0 ${dot[s.state]}`}
+            <span className={`w-6 h-6 rounded-full border-2 grid place-items-center text-[13px] font-bold shrink-0 ${dot[s.state]}`}
                   aria-hidden>
               {s.state === "done" ? <Check size={13} strokeWidth={3} /> : i + 1}
             </span>
             <span className="min-w-0 text-left">
-              <span className={`block text-[12px] font-semibold leading-tight ${s.state === "todo" ? "text-muted" : "text-ink"}`}>
+              <span className={`block text-[13px] font-semibold leading-tight ${s.state === "todo" ? "text-muted" : "text-ink"}`}>
                 {s.label}
               </span>
-              {s.detail && <span className="block text-[11px] text-muted leading-tight mt-0.5">{s.detail}</span>}
+              {s.detail && <span className="block text-[13px] text-muted leading-tight mt-0.5">{s.detail}</span>}
             </span>
           </>
         );

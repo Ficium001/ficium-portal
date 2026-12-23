@@ -27,11 +27,11 @@ const inputCls =
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-paper font-body flex flex-col items-center px-4 py-10">
+    <div className="min-h-screen bg-white font-body flex flex-col items-center px-4 py-10">
       <FiciumLogo size={28} withWordmark />
       <main className="w-full max-w-md mt-8">{children}</main>
       <footer className="mt-8 max-w-md text-center">
-        <p className="text-[11px] text-muted leading-relaxed">
+        <p className="text-[13px] text-muted leading-relaxed">
           Every action on this page is recorded in a cryptographically
           chained audit trail. On completion the document is sealed with a
           certificate page and its SHA-256 fingerprint.
@@ -76,7 +76,7 @@ function StepMarker({ n, state }: { n: number; state: 'done' | 'active' | 'todo'
   return (
     <span
       aria-hidden
-      className={`w-5 h-5 shrink-0 rounded-full text-[11px] font-bold flex items-center justify-center ${
+      className={`w-5 h-5 shrink-0 rounded-full text-[13px] font-bold flex items-center justify-center ${
         state === 'active' ? 'bg-ficium text-white' : 'bg-ink/6 text-muted'
       }`}
     >
@@ -218,18 +218,18 @@ export default function SignCeremony() {
   return (
     <Shell>
       <Card>
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
+        <p className="text-[13px] font-semibold text-muted">
           Signature requested from {state.display_name}
         </p>
         <h1 className="font-display text-[22px] font-bold text-ink mt-1 tracking-display leading-snug">
           {state.title}
         </h1>
-        <p className="text-[12px] text-muted mt-1.5">
+        <p className="text-[13px] text-muted mt-1.5">
           Open until {new Date(state.expires_at).toLocaleString()}
         </p>
 
         {actionError && (
-          <div className="mt-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12px] text-red-700">
+          <div className="mt-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] text-red-700">
             <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
             {actionError}
           </div>
@@ -241,7 +241,7 @@ export default function SignCeremony() {
             <StepMarker n={1} state={steps[0]} />
             <div className="min-w-0 flex-1">
               <p className="text-[14px] font-bold text-ink">Review the document</p>
-              <p className="text-[12px] text-muted mt-0.5">
+              <p className="text-[13px] text-muted mt-0.5">
                 Read the full document before signing. It opens in a new tab.
               </p>
               <a
@@ -263,12 +263,12 @@ export default function SignCeremony() {
             <div className="min-w-0 flex-1">
               <p className="text-[14px] font-bold text-ink">Verify it's you</p>
               {verified ? (
-                <p className="text-[12px] text-good mt-0.5 inline-flex items-center gap-1.5">
+                <p className="text-[13px] text-good mt-0.5 inline-flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5" aria-hidden /> Identity verified
                 </p>
               ) : (
                 <>
-                  <p className="text-[12px] text-muted mt-0.5">
+                  <p className="text-[13px] text-muted mt-0.5">
                     We'll email a 6-digit code to your address on file.
                   </p>
                   {!otpSent ? (
@@ -304,7 +304,7 @@ export default function SignCeremony() {
                     <button
                       onClick={sendCode}
                       disabled={busy}
-                      className="mt-2 text-[11px] text-muted underline underline-offset-2 hover:text-ink"
+                      className="mt-2 text-[13px] text-muted underline underline-offset-2 hover:text-ink"
                     >
                       Send a new code
                     </button>
@@ -327,7 +327,7 @@ export default function SignCeremony() {
                   disabled={!verified}
                   className="mt-0.5 w-4 h-4 accent-ficium"
                 />
-                <span className="text-[12px] text-muted leading-relaxed">
+                <span className="text-[13px] text-muted leading-relaxed">
                   I have read the document and agree to sign it electronically.
                   I understand my electronic signature is legally binding.
                 </span>
@@ -350,14 +350,14 @@ export default function SignCeremony() {
         {!declining ? (
           <button
             onClick={() => setDeclining(true)}
-            className="w-full text-center text-[12px] text-muted underline underline-offset-2 hover:text-ink py-2"
+            className="w-full text-center text-[13px] text-muted underline underline-offset-2 hover:text-ink py-2"
           >
             I don't want to sign this document
           </button>
         ) : (
           <Card>
             <p className="text-[13px] font-bold text-ink">Decline to sign</p>
-            <p className="text-[12px] text-muted mt-1">
+            <p className="text-[13px] text-muted mt-1">
               Tell the institution why, so they can follow up or correct the document.
             </p>
             <textarea

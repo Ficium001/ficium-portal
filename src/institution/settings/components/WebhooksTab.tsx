@@ -53,7 +53,7 @@ const events = (n: number) => `${n} ${n === 1 ? "event" : "events"}`;
 export function explain(w: InstitutionWebhook): string | null {
   switch (w.status) {
     case "pending":
-      return "Another administrator approves it in Inbox. Until then nothing is sent.";
+      return "Another administrator approves it in Approvals. Until then nothing is sent.";
     case "rejected":
       return `Not approved${w.rejection_note ? `: ${w.rejection_note}` : "."} Delete it and add it again to change it.`;
     case "failing":
@@ -93,7 +93,7 @@ function DeliveryRow({ d, maxAttempts }: { d: WebhookDelivery; maxAttempts: numb
     : d.status === "failed" ? [XCircle, "text-red-500"] as const
     : [Clock, d.status === "retrying" ? "text-amber-600" : "text-muted"] as const;
   return (
-    <li className="flex items-start gap-3 px-5 py-3 border-b border-ink/5 last:border-0 text-[12px]">
+    <li className="flex items-start gap-3 px-5 py-3 border-b border-ink/5 last:border-0 text-[13px]">
       <Icon className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${tone}`} aria-hidden />
       <div className="min-w-0 flex-1 space-y-0.5">
         <p className="flex flex-wrap gap-x-2">
@@ -102,7 +102,7 @@ function DeliveryRow({ d, maxAttempts }: { d: WebhookDelivery; maxAttempts: numb
           {d.response_status !== null && <span className="text-muted">HTTP {d.response_status}</span>}
         </p>
         {d.response_body && d.status !== "delivered" && <p className="text-muted wrap-break-word">{d.response_body.slice(0, 200)}</p>}
-        <p className="text-[11px] text-muted">
+        <p className="text-[13px] text-muted">
           {formatDistanceToNow(d.created_at)} · <code className="font-mono select-all break-all" title="webhook-id">{d.event_id}</code>
         </p>
       </div>
@@ -115,12 +115,12 @@ function DeliveryLog({ webhookId }: { webhookId: string }) {
   const { data, error } = useWebhookDeliveries(webhookId, limit);
   if (error) return <div className="p-4"><InlineAlert variant="error">{error.message}</InlineAlert></div>;
   if (!data) return <div className="h-16 m-4 bg-ink/4 rounded-lg animate-pulse" />;
-  if (data.total === 0) return <p className="p-5 text-[12px] text-muted">Nothing yet. Send a test to check the connection.</p>;
+  if (data.total === 0) return <p className="p-5 text-[13px] text-muted">Nothing yet. Send a test to check the connection.</p>;
   return (
     <>
       <ul>{data.deliveries.map((d) => <DeliveryRow key={d.id} d={d} maxAttempts={data.max_attempts} />)}</ul>
       {data.total > data.deliveries.length && (
-        <div className="px-5 py-3 text-[12px] text-muted">
+        <div className="px-5 py-3 text-[13px] text-muted">
           The latest {data.deliveries.length} of {data.total}.{" "}
           {limit < 100 && <button onClick={() => setLimit(100)} className="font-semibold text-ficium hover:underline">Show more</button>}
         </div>
@@ -175,8 +175,8 @@ function EndpointModal({ hook, onClose, onCreated }: {
                  placeholder="https://api.yourbank.com/ficium" className={inputCls} />
         </FormField>
         <fieldset className="space-y-3">
-          <legend className="text-[12px] font-semibold text-ink">What should we tell it?</legend>
-          {catalog.isLoading && <p className="text-[12px] text-muted">Loading…</p>}
+          <legend className="text-[13px] font-semibold text-ink">What should we tell it?</legend>
+          {catalog.isLoading && <p className="text-[13px] text-muted">Loading…</p>}
           {catalog.error && <InlineAlert variant="error">{catalog.error.message}</InlineAlert>}
           {byGroup(all).map(([group, list]) => {
             const keys = list.map((e) => e.key);
@@ -184,18 +184,18 @@ function EndpointModal({ hook, onClose, onCreated }: {
             return (
               <div key={group}>
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">{group}</span>
-                  <button type="button" onClick={() => toggle(keys, !every)} className="text-[11px] font-semibold text-ficium hover:underline">
+                  <span className="text-[13px] font-semibold text-muted">{group}</span>
+                  <button type="button" onClick={() => toggle(keys, !every)} className="text-[13px] font-semibold text-ficium hover:underline">
                     {every ? "None" : "All"}
                   </button>
                 </div>
                 {list.map((e) => (
-                  <label key={e.key} className="flex items-start gap-3 py-1.5 cursor-pointer text-[12px]">
+                  <label key={e.key} className="flex items-start gap-3 py-1.5 cursor-pointer text-[13px]">
                     <input type="checkbox" className="mt-0.5 accent-ficium" checked={chosen.includes(e.key)}
                            onChange={(ev) => toggle([e.key], ev.target.checked)} />
                     <span>
                       <span className="font-semibold text-ink">{e.label}</span>{" "}
-                      <code className="text-[10px] font-mono text-muted">{e.key}</code>
+                      <code className="text-[13px] font-mono text-muted">{e.key}</code>
                       <span className="block text-muted">{e.description}</span>
                     </span>
                   </label>
@@ -204,10 +204,10 @@ function EndpointModal({ hook, onClose, onCreated }: {
             );
           })}
         </fieldset>
-        <p className="text-[12px] text-muted">
+        <p className="text-[13px] text-muted">
           {hook
-            ? "Another administrator approves the change in Inbox. The current settings stay in use until then."
-            : "You will see the signing secret once, right after this. Sending starts when another administrator has approved it in Inbox."}
+            ? "Another administrator approves the change in Approvals. The current settings stay in use until then."
+            : "You will see the signing secret once, right after this. Sending starts when another administrator has approved it in Approvals."}
         </p>
         <div className="flex gap-3">
           <Btn type="submit" disabled={!ready} loading={create.isPending || change.isPending}>
@@ -234,24 +234,24 @@ function EndpointCard({ hook, onChange }: { hook: InstitutionWebhook; onChange: 
   const error = test.error ?? turn.error;
 
   return (
-    <article aria-label={hook.label} className="bg-white rounded-xl border border-ink/[0.07] overflow-hidden">
+    <article aria-label={hook.label} className="bg-white rounded-xl border border-line overflow-hidden">
       <div className="p-5 space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="font-display font-bold text-[14px] text-ink wrap-break-word">{hook.label}</h3>
-            <code className="text-[11px] font-mono text-muted break-all">{hook.endpoint_url}</code>
+            <code className="text-[13px] font-mono text-muted break-all">{hook.endpoint_url}</code>
           </div>
           <StatusBadge status={badge} label={label} size="xs" />
         </div>
-        {note && <p className={`text-[12px] ${hook.status === "active" ? "text-muted" : "text-amber-700"}`}>{note}</p>}
+        {note && <p className={`text-[13px] ${hook.status === "active" ? "text-muted" : "text-amber-700"}`}>{note}</p>}
         <ul className="flex flex-wrap gap-1.5" aria-label="Events">
           {hook.event_types.map((e) => (
-            <li key={e} className="bg-ficium/8 text-ficium text-[10px] font-mono font-semibold px-2.5 py-0.5 rounded-full border border-ficium/15">{e}</li>
+            <li key={e} className="bg-ficium/8 text-ficium text-[13px] font-mono font-semibold px-2.5 py-0.5 rounded-full border border-ficium/15">{e}</li>
           ))}
         </ul>
 
         {hook.pending_change && (
-          <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-[12px] text-amber-800">
+          <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-[13px] text-amber-800">
             <p className="font-semibold">A change waits for another administrator</p>
             {hook.pending_change.map((r) => (
               <p key={r.field} className="wrap-break-word">{r.field}: {r.before ?? "nothing"} → <strong>{r.after}</strong></p>
@@ -282,7 +282,7 @@ function EndpointCard({ hook, onChange }: { hook: InstitutionWebhook; onChange: 
 
       {approved && (
         <button onClick={() => setShowLog((v) => !v)} aria-expanded={showLog}
-                className="w-full flex items-center gap-2 px-5 py-3 bg-ink/2 border-t border-ink/6 text-[12px] text-muted hover:text-ink">
+                className="w-full flex items-center gap-2 px-5 py-3 bg-ink/2 border-t border-ink/6 text-[13px] text-muted hover:text-ink">
           {showLog ? <ChevronUp className="w-3.5 h-3.5" aria-hidden /> : <ChevronDown className="w-3.5 h-3.5" aria-hidden />}
           Log
           {hook.last_fired_at && <span className="ml-auto">Last sent {formatDistanceToNow(hook.last_fired_at)}</span>}

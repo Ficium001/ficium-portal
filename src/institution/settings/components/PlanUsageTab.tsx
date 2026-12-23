@@ -59,9 +59,7 @@ export function PlanUsageTab() {
 
   return (
     <div className="space-y-4">
-      <p className="text-[13px] text-muted">
-        Modules are added to your plan by Ficium. Usage covers the last 30 days. To change your plan, contact Ficium.
-      </p>
+      <p className="text-[14px] text-muted">To change your plan, contact Ficium.</p>
       <DataTable headers={['Module', 'Status', 'Billing', 'Valid', 'Used (30 days)']}>
         {ents.data.map((e) => {
           const s = statusOf(e)
@@ -70,7 +68,7 @@ export function PlanUsageTab() {
             <DataRow key={e.module_code}>
               <Td>
                 <div className="font-semibold text-ink">{e.module_name}</div>
-                {e.plan_tier && <div className="text-[11px] text-muted">{e.plan_tier} plan</div>}
+                {e.plan_tier && <div className="text-[13px] text-muted">{e.plan_tier} plan</div>}
               </Td>
               <Td><StatusBadge status={s.tone} label={s.label} /></Td>
               <Td>{BILLING_LABELS[e.billing_model] ?? e.billing_model}</Td>

@@ -14,11 +14,13 @@ export const approvalChainsModule: ModuleManifest = {
   id: 'approval-chains',
   stage: 'authorisation',
   inboxQueues: [{
-    key: 'credit', label: 'Credit', moduleKey: 'inst:approvals', order: 20,
+    key: 'credit', label: 'Credit decisions', moduleKey: 'inst:approvals', order: 20, iconKey: 'Scale',
+    about: 'Facilities and offers your credit rules send to you or your committee.', words: 'committee vote chain credit approval',
     element: <ApprovalChainsInbox />, useCount: useAwaitingMyVote,
   }],
   setupSections: [{
-    key: 'credit-approval', label: 'Credit approval', moduleKey: 'inst:approvals', order: 35,
+    key: 'credit-approval', label: 'Credit approval', moduleKey: 'inst:approvals', order: 35, group: 'rules', iconKey: 'Scale',
+    about: 'Who decides what: committees, approval steps, routing by amount, and cover for absences.', words: 'committees routing delegation authority limits chains',
     element: <CreditApprovalSetup />,
   }],
 }

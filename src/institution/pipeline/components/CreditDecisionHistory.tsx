@@ -33,23 +33,23 @@ export function CreditDecisionHistory({ decisions }: { decisions: CreditDecision
         {decisions.map((d) => {
           const o = OUTCOME[d.outcome];
           return (
-            <li key={d.id} className="rounded-2xl border border-ink/[0.07] bg-white px-4 py-3">
+            <li key={d.id} className="rounded-2xl border border-line bg-white px-4 py-3">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className={`text-[11px] font-semibold border rounded-md px-1.5 py-0.5 ${o.cls}`}>
+                <span className={`text-[13px] font-semibold border rounded-md px-1.5 py-0.5 ${o.cls}`}>
                   {o.label}
                 </span>
-                <span className="text-[12px] text-ink">{fmt(d.decided_at)}</span>
+                <span className="text-[13px] text-ink">{fmt(d.decided_at)}</span>
                 {d.external_reference && (
-                  <span className="text-[12px] text-muted">Ref {d.external_reference}</span>
+                  <span className="text-[13px] text-muted">Ref {d.external_reference}</span>
                 )}
               </div>
               {d.conditions.length > 0 && (
-                <ul className="mt-2 list-disc pl-5 text-[12px] text-ink/85 space-y-0.5">
+                <ul className="mt-2 list-disc pl-5 text-[13px] text-ink/85 space-y-0.5">
                   {d.conditions.map((c) => <li key={c}>{c}</li>)}
                 </ul>
               )}
-              {d.reason && <p className="mt-2 text-[12px] text-ink/85">{d.reason}</p>}
-              <p className="mt-1.5 text-[11px] text-muted">
+              {d.reason && <p className="mt-2 text-[13px] text-ink/85">{d.reason}</p>}
+              <p className="mt-1.5 text-[13px] text-muted">
                 {SOURCE[d.source]}{d.recorded_by_name ? `, by ${d.recorded_by_name}` : ""}
               </p>
             </li>

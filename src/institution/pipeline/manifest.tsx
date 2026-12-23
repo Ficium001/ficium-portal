@@ -1,5 +1,4 @@
 import { locale } from '@/shared/lib/market'
-import { useBadge } from '@/app/registry/useBadges'
 /** Deals — fulfilment: accepted bids moving through processing to completion. */
 import { lazy } from 'react'
 import type { ModuleManifest } from '@/app/registry/types'
@@ -27,10 +26,6 @@ function useDocumentsStep(deal: PipelineDetail, enabled: boolean) {
   }
 }
 
-function useActiveDeals(enabled: boolean): number {
-  return useBadge('active_deals', enabled)
-}
-
 export const dealsModule: ModuleManifest = {
   id: 'deals',
   stage: 'fulfilment',
@@ -38,13 +33,11 @@ export const dealsModule: ModuleManifest = {
     { path: '/deals',     moduleKey: 'inst:pipeline', element: <InstitutionPipelines /> },
     { path: '/deals/:id', moduleKey: 'inst:pipeline', element: <PipelineDetail /> },
   ],
-  nav: [{ label: 'Deals', path: '/deals', iconKey: 'GitBranch', moduleKeys: ['inst:pipeline'], order: 10 }],
-  flowSteps: [{
-    key: 'deals', label: 'Deals in progress', path: '/deals',
-    moduleKeys: ['inst:pipeline'], order: 40, useCount: useActiveDeals,
-  }],
+  nav: [{ label: 'All deals', path: '/deals', iconKey: 'Handshake', moduleKeys: ['inst:pipeline'], order: 10,
+    about: 'Accepted offers, from processing to signature and booking.', words: 'pipeline documents signature booking disbursement' }],
   setupSections: [{
-    key: 'workflows', label: 'Workflows', moduleKey: 'inst:pipeline', order: 30,
+    key: 'workflows', label: 'Deal workflows', moduleKey: 'inst:pipeline', order: 30, group: 'rules', iconKey: 'GitBranch',
+    about: 'The stages each product’s deals go through, and the documents each stage needs.', words: 'pipeline stages checklist sla',
     element: <WorkflowsSetup />,
   }],
   dealSteps: [

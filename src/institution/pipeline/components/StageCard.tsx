@@ -24,7 +24,7 @@ function stageColour(status: StageStatus, breached: boolean) {
     return { ring: "border-red-300",     bg: "bg-red-50",          dot: "bg-red-500"    };
   if (status === "active")
     return { ring: "border-ficium/30",   bg: "bg-ficium/4",   dot: "bg-ficium"     };
-  return   { ring: "border-ink/[0.07]", bg: "bg-white",            dot: "bg-ink/20"     };
+  return   { ring: "border-line", bg: "bg-white",            dot: "bg-ink/20"     };
 }
 
 function stageSubtitle(stage: StageInstance): string {
@@ -68,7 +68,7 @@ export function StageCard({ stage, pipelineId, isActive }: StageCardProps) {
 
   const col    = stageColour(stage.status, stage.sla_breached);
   const canAct = stage.status === "active" || stage.status === "awaiting_approval";
-  // A credit-routed stage waiting on the approval engine is decided in Inbox › Credit.
+  // A credit-routed stage waiting on the approval engine is decided in Approvals › Credit.
   const creditPending = stage.approval_route && stage.status === "awaiting_approval";
   // Decided in the institution's own credit system: recorded here, never submitted.
   const externalCredit = stage.approval_route && stage.decision_source === "external";
@@ -90,22 +90,22 @@ export function StageCard({ stage, pipelineId, isActive }: StageCardProps) {
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-semibold text-[13px] text-ink">{stage.label}</span>
             {stage.approval_route ? (
-              <span className="text-[10px] text-muted flex items-center gap-0.5">
+              <span className="text-[13px] text-muted flex items-center gap-0.5">
                 <Landmark size={9} /> {stage.decision_source === "external" ? "credit decision" : "credit approval"}
               </span>
             ) : stage.requires_maker_checker && (
-              <span className="text-[10px] text-muted flex items-center gap-0.5">
+              <span className="text-[13px] text-muted flex items-center gap-0.5">
                 <Lock size={9} /> dual-control
               </span>
             )}
             {stage.documents_required > 0 && (
-              <span className={`text-[10px] flex items-center gap-0.5 ${
+              <span className={`text-[13px] flex items-center gap-0.5 ${
                 stage.documents_done < stage.documents_required ? "text-amber-700" : "text-muted"}`}>
                 <FileText size={9} /> documents {stage.documents_done}/{stage.documents_required}
               </span>
             )}
           </div>
-          <div className="text-[11px] text-muted mt-0.5">{stageSubtitle(stage)}</div>
+          <div className="text-[13px] text-muted mt-0.5">{stageSubtitle(stage)}</div>
         </div>
 
         {stage.status === "completed" && (
@@ -123,12 +123,12 @@ export function StageCard({ stage, pipelineId, isActive }: StageCardProps) {
       {expanded && (
         <div className="px-4 pb-4 border-t border-ink/6 pt-3 space-y-3">
           {stage.description && (
-            <p className="text-[12px] text-muted leading-relaxed">{stage.description}</p>
+            <p className="text-[13px] text-muted leading-relaxed">{stage.description}</p>
           )}
 
           {stage.notes && (
-            <div className="bg-white/70 rounded-xl px-3 py-2 text-[12px] text-ink/80">
-              <span className="font-semibold text-muted text-[10px] uppercase tracking-wide block mb-1">
+            <div className="bg-white/70 rounded-xl px-3 py-2 text-[13px] text-ink/80">
+              <span className="font-semibold text-muted text-[13px] block mb-1">
                 Notes
               </span>
               {stage.notes}
@@ -155,13 +155,13 @@ export function StageCard({ stage, pipelineId, isActive }: StageCardProps) {
                            focus:ring-2 focus:ring-ficium/15 transition-all bg-white"
               />
               {stage.status === "active" && docsOutstanding > 0 && (
-                <p className="text-[12px] text-amber-800">
+                <p className="text-[13px] text-amber-800">
                   {docsOutstanding} required document{docsOutstanding > 1 ? "s" : ""} still to verify or waive.{" "}
                   <Link to="?tab=documents" className="font-semibold underline underline-offset-2">Open Documents</Link>
                 </p>
               )}
               {actionError && (
-                <p role="alert" className="text-[12px] text-red-700">{actionError}</p>
+                <p role="alert" className="text-[13px] text-red-700">{actionError}</p>
               )}
               <div className="flex gap-2">
                 {stage.status === "active" && (
@@ -207,7 +207,7 @@ function CreditApprovalStatus({ stage }: { stage: StageInstance }) {
   if (stage.decision_source === "external") {
     if (stage.status === "blocked" && stage.rejection_reason) {
       return (
-        <div className="flex items-start gap-2 rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-[12px] text-red-900">
+        <div className="flex items-start gap-2 rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-[13px] text-red-900">
           <XCircle size={14} className="mt-0.5 shrink-0" />
           <div><span className="font-semibold">Declined:</span> {stage.rejection_reason}</div>
         </div>
@@ -215,7 +215,7 @@ function CreditApprovalStatus({ stage }: { stage: StageInstance }) {
     }
     if (stage.status === "active" && stage.rejection_reason) {
       return (
-        <div className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[12px] text-amber-900">
+        <div className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[13px] text-amber-900">
           <AlertTriangle size={14} className="mt-0.5 shrink-0" />
           <div><span className="font-semibold">Referred back:</span> {stage.rejection_reason}</div>
         </div>
@@ -223,7 +223,7 @@ function CreditApprovalStatus({ stage }: { stage: StageInstance }) {
     }
     if (stage.status === "active") {
       return (
-        <p className="text-[12px] text-muted">
+        <p className="text-[13px] text-muted">
           Credit for this product is decided in your own credit system. Record its decision
           here, or let your system post it through the API.
         </p>
@@ -233,13 +233,13 @@ function CreditApprovalStatus({ stage }: { stage: StageInstance }) {
   }
   if (stage.status === "awaiting_approval") {
     return (
-      <div className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[12px] text-amber-900">
+      <div className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[13px] text-amber-900">
         <Clock size={14} className="mt-0.5 shrink-0" />
         <div>
           Routed to the approvers set by your credit approval rules. The deal moves on
           automatically when they decide.{" "}
           <Link to="/inbox?section=credit" className="font-semibold underline underline-offset-2">
-            Open Inbox › Credit
+            Open the credit decision
           </Link>
         </div>
       </div>
@@ -247,7 +247,7 @@ function CreditApprovalStatus({ stage }: { stage: StageInstance }) {
   }
   if (stage.status === "blocked" && stage.rejection_reason) {
     return (
-      <div className="flex items-start gap-2 rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-[12px] text-red-900">
+      <div className="flex items-start gap-2 rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-[13px] text-red-900">
         <XCircle size={14} className="mt-0.5 shrink-0" />
         <div><span className="font-semibold">Rejected:</span> {stage.rejection_reason}</div>
       </div>
@@ -255,7 +255,7 @@ function CreditApprovalStatus({ stage }: { stage: StageInstance }) {
   }
   if (stage.status === "active" && (stage.approval_status === "expired" || stage.approval_status === "withdrawn")) {
     return (
-      <p className="text-[12px] text-muted">
+      <p className="text-[13px] text-muted">
         The last credit approval {stage.approval_status === "expired" ? "expired" : "was withdrawn"}.
         Update the memo if needed and resubmit.
       </p>
@@ -263,7 +263,7 @@ function CreditApprovalStatus({ stage }: { stage: StageInstance }) {
   }
   if (stage.status === "active") {
     return (
-      <p className="text-[12px] text-muted">
+      <p className="text-[13px] text-muted">
         This stage is decided by credit approval: your submission is routed by amount and
         product to the right approvers. You can't approve your own submission.
       </p>

@@ -11,6 +11,7 @@ import { ShieldCheck } from "lucide-react";
 import {
   Btn, FormField, InlineAlert, SectionHeader, SkeletonCard, inputCls,
 } from "@/institution/components/primitives";
+import { PageFrame } from "@/shared/components/PageFrame";
 import { portalApi, PortalApiError } from "@/shared/lib/portalApi";
 import { getTokenPayload } from "@/shared/lib/ficiumAuth";
 
@@ -89,9 +90,12 @@ export default function SecuritySettings() {
     onSuccess: async () => { setSent(true); await qc.invalidateQueries({ queryKey: QK }); },
   });
 
-  if (isLoading || !draft) return error
-    ? <InlineAlert variant="error">Couldn&apos;t load your security settings. Try again shortly.</InlineAlert>
-    : <SkeletonCard />;
+  const header = <SectionHeader title="Sign-in security" subtitle="How your staff sign in to the portal. A change needs a second person." />;
+  if (isLoading || !draft) return (
+    <PageFrame narrow>{header}{error
+      ? <InlineAlert variant="error">Couldn&apos;t load your security settings. Try again shortly.</InlineAlert>
+      : <SkeletonCard />}</PageFrame>
+  );
   if (!data) return null;
 
   const set = <K extends keyof Policy>(k: K, v: Policy[K]) => { setSent(false); setDraft({ ...draft, [k]: v }); };
@@ -99,8 +103,9 @@ export default function SecuritySettings() {
   const changed = JSON.stringify(draft) !== JSON.stringify(data.policy);
 
   return (
-    <div className="space-y-5 max-w-3xl">
-      <SectionHeader title="Security" subtitle="How your staff sign in to the portal" />
+    <PageFrame narrow>
+      {header}
+      <div className="space-y-6">
 
       {!data.own_sign_in ? (
         <InlineAlert variant="info">
@@ -110,7 +115,7 @@ export default function SecuritySettings() {
         </InlineAlert>
       ) : (
         <>
-          <div className="rounded-xl border border-ink/[0.07] bg-white p-4 flex gap-3">
+          <div className="rounded-xl border border-line bg-white p-4 flex gap-3">
             <ShieldCheck className="w-5 h-5 text-ficium shrink-0 mt-0.5" aria-hidden />
             <div className="text-[13px]">
               <p className="font-semibold text-ink">In force now</p>
@@ -197,15 +202,16 @@ export default function SecuritySettings() {
               {changed && <Btn variant="ghost" onClick={() => { setDraft(data.policy); setSent(false); }}>Undo changes</Btn>}
             </div>
           ) : (
-            <p className="text-[12px] text-muted">Only your bank&apos;s administrators can change these.</p>
+            <p className="text-[13px] text-muted">Only your bank&apos;s administrators can change these.</p>
           )}
-          <p className="text-[11.5px] text-muted">
+          <p className="text-[13px] text-muted">
             Ficium&apos;s minimum: at least {data.floor.password_min_length} characters,
             the last {data.floor.password_history} passwords not reused, a second factor always,
             sign-out after at most 30 minutes idle and 10 hours in all.
           </p>
         </>
       )}
-    </div>
+      </div>
+    </PageFrame>
   );
 }

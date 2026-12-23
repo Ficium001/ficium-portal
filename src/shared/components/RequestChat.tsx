@@ -57,13 +57,13 @@ function Bubble({ message }: { message: ChatMessage }) {
   return (
     <li className={`flex ${mine ? "justify-end" : "justify-start"}`}>
       <div className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 ${
-        mine ? "bg-ficium text-white" : "bg-cream border border-ink/[0.07] text-ink"
+        mine ? "bg-ficium text-white" : "bg-cream border border-line text-ink"
       }`}>
-        <div className={`text-[11px] font-semibold mb-0.5 ${mine ? "text-white/80" : "text-muted"}`}>
+        <div className={`text-[13px] font-semibold mb-0.5 ${mine ? "text-white/80" : "text-muted"}`}>
           {message.sender_label}
         </div>
         <div className="text-[13px] whitespace-pre-wrap break-words">{message.body}</div>
-        <div className={`text-[11px] mt-1 ${mine ? "text-white/80" : "text-muted"}`}>
+        <div className={`text-[13px] mt-1 ${mine ? "text-white/80" : "text-muted"}`}>
           {fmtTime(message.created_at)}
         </div>
       </div>
@@ -102,7 +102,7 @@ function FreeComposer({ requestId }: { requestId: string }) {
       />
       <SendError error={send.error} />
       <div className="flex items-center justify-between gap-3">
-        <span className="text-[11px] text-muted tabular-nums">
+        <span className="text-[13px] text-muted tabular-nums">
           {text.length > MAX_BODY_LEN * 0.9 && `${text.length}/${MAX_BODY_LEN}`}
         </span>
         <Btn type="submit" disabled={!body} loading={send.isPending} icon={Send}>Send</Btn>
@@ -146,8 +146,8 @@ function SetMessageComposer({ requestId, knowsClient, currency }: {
       <TemplateParamFields schema={schema} values={params} currency={currency} onChange={setParams} />
 
       {template && (
-        <div className="border border-ink/[0.07] rounded-xl px-3.5 py-2.5">
-          <div className="text-[11px] font-semibold text-muted mb-0.5">The client will read</div>
+        <div className="border border-line rounded-xl px-3.5 py-2.5">
+          <div className="text-[13px] font-semibold text-muted mb-0.5">The client will read</div>
           <p className="text-[13px] text-ink break-words">{previewMessage(template.body_template, schema, params)}</p>
         </div>
       )}
@@ -155,7 +155,7 @@ function SetMessageComposer({ requestId, knowsClient, currency }: {
       {isError && <p role="alert" className="text-[12.5px] text-red-600">The messages could not be loaded. Reload the page to try again.</p>}
       <SendError error={send.error} />
       <div className="flex items-end justify-between gap-4">
-        <p className="text-[11px] text-muted">
+        <p className="text-[13px] text-muted">
           Both sides choose from set messages until the client accepts your offer.
           {!knowsClient && " You don't see who the client is until then."}
         </p>
@@ -189,7 +189,7 @@ export default function RequestChat({ requestId }: { requestId: string }) {
           </ul>
         )}
       </div>
-      <div className="min-h-0 overflow-y-auto border-t border-ink/[0.07] px-4 sm:px-5 py-3.5">
+      <div className="min-h-0 overflow-y-auto border-t border-line px-4 sm:px-5 py-3.5">
         {thread.closed_reason ? <NoWriting text={CLOSED[thread.closed_reason]} />
           : !thread.can_send ? <NoWriting text="Your role can read client messages but not send them." />
           // Keyed: a message written for one client must never be left in the box for the next.

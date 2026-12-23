@@ -25,14 +25,15 @@
 
 import { locale } from "@/shared/lib/market";
 import { useMemo, useState } from "react";
-import { Plus, Shield, Pencil, Trash2, Clock, ChevronDown, ChevronRight } from "lucide-react";
+import { Link } from "react-router-dom";
+import { DataList, Sub } from "@/shared/ui/list/DataList";
+import { Plus, Shield, ChevronDown, ChevronRight } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { portalApi } from "@/shared/lib/portalApi";
 import { INSTITUTION_MODULE_LIST, type PortalModule } from "@/shared/lib/modules";
 import type { PendingAction } from "@/institution/types/institution";
 import {
-  InlineAlert, DataTable, DataRow, Td,
-  Modal, FormField, inputCls, Btn, SkeletonRow, EmptyState,
+  InlineAlert, Modal, FormField, inputCls, Btn, EmptyState,
 } from "@/institution/components/primitives";
 import { poll60s } from '@/shared/lib/polling'
 
@@ -200,7 +201,7 @@ function ModulePicker({
     });
 
   if (groups.length === 0) {
-    return <div className="text-[11px] text-muted">No modules available to grant.</div>;
+    return <div className="text-[13px] text-muted">No modules available to grant.</div>;
   }
 
   return (
@@ -222,10 +223,10 @@ function ModulePicker({
                 ) : (
                   <ChevronRight className="w-3.5 h-3.5 text-muted" aria-hidden />
                 )}
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-ink">{g.label}</span>
+                <span className="text-[13px] font-semibold text-ink">{g.label}</span>
               </span>
               {selectedCount > 0 && (
-                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-ficium/10 text-ficium">
+                <span className="text-[13px] font-semibold px-1.5 py-0.5 rounded-full bg-ficium/10 text-ficium">
                   {selectedCount} selected
                 </span>
               )}
@@ -253,11 +254,11 @@ function ModulePicker({
                           on ? "bg-ficium border-ficium" : "border-ink/25",
                         ].join(" ")}
                       >
-                        {on && <span className="text-white text-[10px] leading-none">✓</span>}
+                        {on && <span className="text-white text-[13px] leading-none">✓</span>}
                       </div>
                       <div className="min-w-0">
-                        <div className="text-[12px] font-semibold text-ink">{m.label}</div>
-                        <div className="text-[10px] text-muted leading-snug mt-0.5">{m.description}</div>
+                        <div className="text-[13px] font-semibold text-ink">{m.label}</div>
+                        <div className="text-[13px] text-muted leading-snug mt-0.5">{m.description}</div>
                       </div>
                     </button>
                   );
@@ -294,7 +295,7 @@ function ProductPicker({
   }, [products]);
 
   if (products.length === 0) {
-    return <div className="text-[11px] text-muted">No licensed products available to grant.</div>;
+    return <div className="text-[13px] text-muted">No licensed products available to grant.</div>;
   }
 
   return (
@@ -321,12 +322,12 @@ function ProductPicker({
                 on ? "bg-ficium border-ficium" : "border-ink/25",
               ].join(" ")}
             >
-              {on && <span className="text-white text-[10px] leading-none">✓</span>}
+              {on && <span className="text-white text-[13px] leading-none">✓</span>}
             </div>
             <div className="min-w-0">
-              <div className="text-[12px] font-semibold text-ink truncate">{p.label}</div>
+              <div className="text-[13px] font-semibold text-ink truncate">{p.label}</div>
               {showFamily && (
-                <div className="text-[10px] text-muted truncate">{p.family_label}</div>
+                <div className="text-[13px] text-muted truncate">{p.family_label}</div>
               )}
             </div>
           </button>
@@ -374,8 +375,8 @@ function AccessModeToggle({
               {on && <div className="w-2 h-2 rounded-full bg-ficium" />}
             </div>
             <div className="min-w-0">
-              <div className="text-[12px] font-semibold text-ink">{opt.label}</div>
-              <div className="text-[10px] text-muted leading-snug mt-0.5">{opt.hint}</div>
+              <div className="text-[13px] font-semibold text-ink">{opt.label}</div>
+              <div className="text-[13px] text-muted leading-snug mt-0.5">{opt.hint}</div>
             </div>
           </button>
         );
@@ -405,6 +406,9 @@ export default function GroupsTab({ isAdmin }: { isAdmin: boolean }) {
   const [submitting,  setSubmitting]  = useState(false);
   const [flash,       setFlash]       = useState<string | null>(null);
   const [error,       setError]       = useState<string | null>(null);
+
+  const moduleName = (key: string) => (key === "*" ? "Everything" : INSTITUTION_MODULE_LIST.find((m) => m.key === key)?.label ?? key.replace("inst:", ""));
+  const productName = (id: string) => licensedProducts.find((p) => p.id === id)?.label ?? "A product that is no longer licensed";
 
   const slug = useMemo(() => slugify(label), [label]);
 
@@ -512,140 +516,45 @@ export default function GroupsTab({ isAdmin }: { isAdmin: boolean }) {
         </InlineAlert>
       )}
 
-      <div className="bg-white rounded-xl border border-ink/[0.07] overflow-hidden">
-        <div className="px-5 py-4 border-b border-ink/[0.07] flex items-center justify-between">
-          <div>
-            <h2 className="font-display font-bold text-[15px] text-ink">Access groups</h2>
-            <p className="text-[11px] text-muted mt-0.5">
-              {groups.length} group{groups.length !== 1 ? "s" : ""} · changes require maker-checker approval
-            </p>
-          </div>
-          {isAdmin && (
-            <Btn variant="primary" size="sm" icon={Plus} onClick={() => { resetForm(); setShowCreate(true); }}>
-              Create group
-            </Btn>
-          )}
-        </div>
-
-        {isLoading ? (
-          <DataTable headers={["Group", "Modules", "Products", "Created", ""]} caption="Loading groups…">
-            {Array.from({ length: 3 }).map((_, i) => <SkeletonRow key={i} cols={5} />)}
-          </DataTable>
-        ) : groups.length === 0 && pendingCreates.length === 0 ? (
-          <EmptyState
-            icon={Shield}
-            title="No groups yet"
-            description={isAdmin
-              ? "Create your first group to control which modules your team can access"
-              : "Your institution admin hasn't created any groups yet"}
-          />
-        ) : (
-          <DataTable headers={["Group", "Modules", "Products", "Created", ""]} caption="Institution access groups">
-            {groups.map((g) => {
-              const pendingCat = pendingByGroupId.get(g.id);
-              const productLabels = (g.product_scope ?? []).length === 0
-                ? null
-                : g.product_scope.map((id) => ({
-                    id,
-                    label: licensedProducts.find((p) => p.id === id)?.label ?? "Unknown product",
-                  }));
-              return (
-                <DataRow key={g.id}>
-                  <Td>
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-ficium/10 flex items-center justify-center shrink-0">
-                        <Shield className="w-3.5 h-3.5 text-ficium" aria-hidden />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-[13px] font-semibold text-ink flex items-center gap-2">
-                          {g.label}
-                          {pendingCat && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                              <Clock className="w-2.5 h-2.5" aria-hidden />
-                              change pending
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[10px] font-mono text-muted">{g.slug}</div>
-                      </div>
-                    </div>
-                  </Td>
-                  <Td>
-                    <div className="flex flex-wrap gap-1 max-w-[260px]">
-                      {(g.module_permissions ?? []).length === 0 ? (
-                        <span className="text-[11px] text-muted">No modules</span>
-                      ) : (
-                        (g.module_permissions ?? []).map((k) => (
-                          <span key={k} className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-ink/5 text-muted border border-ink/8">
-                            {k.replace("inst:", "")}
-                          </span>
-                        ))
-                      )}
-                    </div>
-                  </Td>
-                  <Td>
-                    <div className="flex flex-wrap gap-1 max-w-[220px]">
-                      {productLabels === null ? (
-                        <span className="text-[11px] text-muted">All licensed products</span>
-                      ) : productsLoading ? (
-                        Array.from({ length: Math.min(productLabels.length, 3) }).map((_, i) => (
-                          <span key={i} className="inline-block h-[19px] w-16 rounded-full bg-ink/6 animate-pulse" />
-                        ))
-                      ) : (
-                        productLabels.map(({ id, label }) => (
-                          <span
-                            key={id}
-                            className={
-                              label === "Unknown product"
-                                ? "text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200"
-                                : "text-[10px] font-medium px-2 py-0.5 rounded-full bg-ficium/6 text-ficium border border-ficium/15"
-                            }
-                          >
-                            {label}
-                          </span>
-                        ))
-                      )}
-                    </div>
-                  </Td>
-                  <Td className="text-muted text-[12px]">
-                    {new Date(g.created_at).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" })}
-                  </Td>
-                  <Td>
-                    {isAdmin && !g.is_system && (
-                      <div className="flex items-center gap-1 justify-end">
-                        <button
-                          onClick={() => openEdit(g)}
-                          aria-label={`Edit access for ${g.label}`}
-                          className="p-1.5 rounded-md text-muted hover:text-ink hover:bg-ink/5 transition-colors"
-                        >
-                          <Pencil className="w-3.5 h-3.5" aria-hidden />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(g)}
-                          disabled={submitting || !!pendingCat}
-                          aria-label={`Delete ${g.label}`}
-                          className="p-1.5 rounded-md text-muted hover:text-red-600 hover:bg-red-50 transition-colors disabled:opacity-40"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" aria-hidden />
-                        </button>
-                      </div>
-                    )}
-                  </Td>
-                </DataRow>
-              );
-            })}
-          </DataTable>
-        )}
-
-        {pendingCreates.length > 0 && (
-          <div className="px-5 py-3 border-t border-ink/[0.07] bg-amber-50/40">
-            <div className="text-[11px] text-amber-800 flex items-center gap-2">
-              <Clock className="w-3 h-3" aria-hidden />
-              {pendingCreates.length} new group{pendingCreates.length !== 1 ? "s" : ""} awaiting approval in Approvals
+      {pendingCreates.length > 0 && (
+        <InlineAlert variant="warning">
+          {pendingCreates.length} new {pendingCreates.length === 1 ? "group is" : "groups are"} waiting for a second approver.{" "}
+          <Link to="/inbox?section=internal" className="font-semibold underline">Open approvals</Link>
+        </InlineAlert>
+      )}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="text-[14px] text-muted max-w-[62ch]">A group decides which pages its people can open and which products they work on.</p>
+        {isAdmin && <Btn size="sm" icon={Plus} onClick={() => { resetForm(); setShowCreate(true); }}>Create group</Btn>}
+      </div>
+      <DataList id="groups" label="Groups" items={groups} loading={isLoading} rowKey={(g) => g.id}
+        search={(g) => `${g.label} ${g.description} ${(g.module_permissions ?? []).map(moduleName).join(" ")}`} searchHint="Search groups or pages"
+        columns={[
+          { key: "group", label: "Group", sort: (g) => g.label, cell: (g) => <>{g.label}{pendingByGroupId.get(g.id) && <Sub>Change waiting</Sub>}</> },
+          { key: "pages", label: "Pages", num: true, sort: (g) => (g.module_permissions ?? []).length, cell: (g) => (g.module_permissions ?? []).includes("*") ? "All" : (g.module_permissions ?? []).length },
+          { key: "products", label: "Products", cell: (g) => ((g.product_scope ?? []).length === 0 ? "All licensed products" : `${g.product_scope.length} chosen`) },
+          { key: "kind", label: "Made by", sort: (g) => (g.is_system ? 0 : 1), cell: (g) => (g.is_system ? "Ficium" : "Your bank") },
+          { key: "created", label: "Created", sort: (g) => g.created_at, cell: (g) => new Date(g.created_at).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" }) },
+        ]}
+        expand={(g) => (
+          <div className="grid gap-6 sm:grid-cols-2 max-w-[900px] text-[13.5px]">
+            {g.description && <p className="sm:col-span-2 text-ink">{g.description}</p>}
+            <div>
+              <h3 className="font-semibold text-ink mb-1.5">What they can open</h3>
+              {(g.module_permissions ?? []).length === 0 ? <p className="text-muted">Nothing yet.</p>
+                : <ul className="columns-2 text-muted space-y-1">{g.module_permissions.map((k) => <li key={k}>{moduleName(k)}</li>)}</ul>}
+            </div>
+            <div>
+              <h3 className="font-semibold text-ink mb-1.5">Products they work on</h3>
+              {(g.product_scope ?? []).length === 0 ? <p className="text-muted">All licensed products.</p> : productsLoading ? <p className="text-muted">Loading…</p>
+                : <ul className="text-muted space-y-1">{g.product_scope.map((id) => <li key={id}>{productName(id)}</li>)}</ul>}
             </div>
           </div>
         )}
-      </div>
+        rowActions={(g) => isAdmin && !g.is_system ? <>
+          <Btn size="sm" variant="secondary" onClick={() => openEdit(g)}>Change access</Btn>
+          <Btn size="sm" variant="ghost" disabled={submitting || !!pendingByGroupId.get(g.id)} onClick={() => handleDelete(g)}>Delete</Btn>
+        </> : null}
+        empty={<EmptyState icon={Shield} title="No groups yet" description={isAdmin ? "Create the first group to decide what your team can open." : "Your administrator hasn't created any groups yet."} />} />
 
       {/* Create group modal */}
       <Modal open={showCreate} onClose={() => setShowCreate(false)} title="Create access group" width="max-w-4xl">
@@ -660,7 +569,7 @@ export default function GroupsTab({ isAdmin }: { isAdmin: boolean }) {
                   placeholder="Credit Team"
                   className={inputCls}
                 />
-                {slug && <div className="text-[10px] font-mono text-muted mt-1">slug: {slug}</div>}
+                {slug && <div className="text-[13px] font-mono text-muted mt-1">slug: {slug}</div>}
               </FormField>
               <FormField label="Description" hint="What this group is for — shown to other admins">
                 <input

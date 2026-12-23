@@ -242,7 +242,7 @@ export function RuleBuilder({
                 return (
                   <button key={p} type="button" aria-pressed={on}
                           onClick={() => setProducts((ps) => (on ? ps.filter((x) => x !== p) : [...ps, p]))}
-                          className={`px-2.5 py-1 rounded-full text-[12px] border ${on
+                          className={`px-2.5 py-1 rounded-full text-[13px] border ${on
                             ? 'bg-ficium text-white border-ficium' : 'bg-white text-ink border-line hover:border-ficium/40'}`}>
                     {productLabel(p)}
                   </button>
@@ -252,7 +252,7 @@ export function RuleBuilder({
           </FormField>
 
           <div className="mt-3 space-y-2">
-            <p className="text-[12px] text-muted">All conditions must be true. A request that doesn’t carry a fact never matches a condition on it.</p>
+            <p className="text-[13px] text-muted">All conditions must be true. A request that doesn’t carry a fact never matches a condition on it.</p>
             {conds.map((c, i) => {
               const f = fieldChoices.find((x) => x.field === c.field) ?? fieldChoices[0]
               if (!f) return null
@@ -292,7 +292,7 @@ export function RuleBuilder({
                   )}
                   {c.op === 'between' && (
                     <>
-                      <span className="text-[12px] text-muted">and</span>
+                      <span className="text-[13px] text-muted">and</span>
                       <input className={`${inputCls} w-36`} aria-label="Upper value" inputMode="decimal" value={c.value2}
                              onChange={(e) => setCond(i, { value2: e.target.value })} />
                     </>
@@ -333,7 +333,7 @@ export function RuleBuilder({
               <div role="group" aria-label="How it prices" className="inline-flex rounded-full border border-line overflow-hidden">
                 {PRICING_MODES.map((m) => (
                   <button key={m.key} type="button" aria-pressed={mode === m.key} onClick={() => setMode(m.key)}
-                          className={`px-3 py-1.5 text-[12px] ${mode === m.key ? 'bg-ficium text-white' : 'bg-white text-ink'}`}>
+                          className={`px-3 py-1.5 text-[13px] ${mode === m.key ? 'bg-ficium text-white' : 'bg-white text-ink'}`}>
                     {m.label}
                   </button>
                 ))}
@@ -341,7 +341,7 @@ export function RuleBuilder({
             </FormField>
             <FormField label="Rates are"
                        hint={margin ? 'Each value is a margin over the current reference rate; when the reference moves, the bid moves with it.'
-                                    : activeRefs.length ? undefined : 'Add a reference rate in Setup › Products to price as reference + margin.'}>
+                                    : activeRefs.length ? undefined : 'Add a reference rate in Setup › Products and pricing to price as reference + margin.'}>
               <select className={inputCls} aria-label="Rates are" value={refCode} onChange={(e) => setRefCode(e.target.value)}>
                 <option value="">Fixed rates (% a year)</option>
                 {activeRefs.map((r) => (
@@ -370,7 +370,7 @@ export function RuleBuilder({
                          hint="Overrides the value above for that tier. Leave empty to use it.">
                 <div className="flex flex-wrap gap-2">
                   {vocabulary.risk_tiers.map((t) => (
-                    <label key={t} className="flex items-center gap-1 text-[12px] text-muted">
+                    <label key={t} className="flex items-center gap-1 text-[13px] text-muted">
                       {t}
                       <input type="number" step="0.01" className={`${inputCls} w-20`} aria-label={`Rate for tier ${t}`}
                              value={tierRates[t] ?? ''} onChange={(e) => setTierRates((r) => ({ ...r, [t]: e.target.value }))} />
@@ -453,7 +453,7 @@ export function RuleBuilder({
             {preview.requests_checked} requests, {mur(preview.total_amount)} in total.
             {!!preview.declined_by_grid && <> The grid said no bid on {preview.declined_by_grid} that matched.</>}
             {preview.sample.length > 0 && (
-              <ul className="mt-2 space-y-0.5 text-[12px]">
+              <ul className="mt-2 space-y-0.5 text-[13px]">
                 {preview.sample.slice(0, 5).map((s) => (
                   <li key={s.request_id}>
                     {productLabel(s.product)} · {mur(s.amount)} · {s.term_months} mo · tier {s.risk_tier ?? '—'}

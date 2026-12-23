@@ -28,7 +28,7 @@ function clearCache() {
 
 function Spinner() {
   return (
-    <div className="min-h-screen bg-[#f5f4f8] flex items-center justify-center">
+    <div className="min-h-screen bg-white flex items-center justify-center">
       <div className="text-center">
         <div className="w-8 h-8 border-2 border-ficium border-t-transparent rounded-full animate-spin mx-auto mb-3" aria-label="Loading" />
         <p className="text-[13px] text-muted font-mono">Loading portal…</p>
@@ -133,7 +133,7 @@ export default function PortalRoute() {
   if (state === "no_access") return <Navigate to="/login" replace />
 
   if (state === "suspended") return (
-    <div className="min-h-screen bg-[#f5f4f8] flex items-center justify-center p-6">
+    <div className="min-h-screen bg-white flex items-center justify-center p-6">
       <div className="bg-white border border-red-200 rounded-2xl p-8 max-w-sm text-center shadow-card">
         <div className="text-4xl mb-4">⊘</div>
         <h2 className="font-display font-bold text-[18px] text-red-600 mb-2">Institution suspended</h2>

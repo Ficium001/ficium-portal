@@ -49,7 +49,7 @@ export function EnvelopeTimeline({
       {data && (
         <>
           <div
-            className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 mb-4 text-[12px] font-semibold ${
+            className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 mb-4 text-[13px] font-semibold ${
               data.chain_intact
                 ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
                 : 'bg-red-50 border-red-200 text-red-700'
@@ -71,20 +71,20 @@ export function EnvelopeTimeline({
                   <p className="text-[13px] font-semibold text-ink">
                     {EVENT_LABELS[e.event] ?? e.event.replace(/_/g, ' ')}
                   </p>
-                  <time className="text-[11px] text-muted whitespace-nowrap">
+                  <time className="text-[13px] text-muted whitespace-nowrap">
                     {new Date(e.created_at).toLocaleString()}
                   </time>
                 </div>
                 <div className="flex items-center gap-2 mt-0.5">
                   <MonoRef value={e.hash} />
-                  {e.ip && <span className="text-[11px] text-muted">from {e.ip}</span>}
+                  {e.ip && <span className="text-[13px] text-muted">from {e.ip}</span>}
                 </div>
               </li>
             ))}
           </ol>
 
           {data.events.length === 0 && (
-            <p className="text-[12px] text-muted">No events recorded yet.</p>
+            <p className="text-[13px] text-muted">No events recorded yet.</p>
           )}
         </>
       )}

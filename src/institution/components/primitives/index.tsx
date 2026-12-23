@@ -7,24 +7,23 @@
  * in a page, is the rule — this keeps pages as thin orchestrators.
  *
  * Primitives:
- *   - StatusBadge        — coloured pill for bid/action/webhook status
- *   - KpiCard            — single-metric summary card (optionally linked)
+ *   - StatusBadge        — a dot and a word for any status
+ *   - Figures            — key numbers in a row
+ *   - Fold               — part of a page that folds away
  *   - SectionHeader      — page or section title block with optional actions
- *   - DataTable          — accessible <table> with sticky headers
+ *   - DataTable          — a small fixed table; records people look through use shared/ui/list/DataList
  *   - SkeletonRow        — animated loading placeholder for table rows
  *   - SkeletonCard       — animated loading placeholder for card grids
  *   - EmptyState         — zero-data callout with optional CTA
  *   - Modal              — accessible, focus-trapped overlay dialog
  *   - InlineAlert        — info / warning / success / error banner
  *   - FilterPills        — horizontal scrollable filter pill group
- *   - ConnectionBar      — fixed top status bar (live/session/role)
  *   - ConfirmModal       — two-step destructive-action confirmation
  *
  * @owner Ficium Engineering
  * @lastReviewed 2025-08
  */
 
-import { useEmbedded } from "@/shared/lib/embedded";
 import { useBodyScrollLock } from "@/shared/hooks/useBodyScrollLock";
 import {
   useEffect,
@@ -33,58 +32,29 @@ import {
   type ElementType,
 } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, CheckCircle, Info, XCircle, X } from "lucide-react";
+import { AlertTriangle, CheckCircle, ChevronRight, Info, XCircle, X } from "lucide-react";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // StatusBadge
 // ─────────────────────────────────────────────────────────────────────────────
 
-const STATUS_STYLES: Record<string, string> = {
-  // bid statuses
-  submitted:   "bg-ficium/8 text-ficium border border-ficium/20",
-  accepted:    "bg-emerald-50 text-emerald-700 border border-emerald-200",
-  rejected:    "bg-red-50 text-red-600 border border-red-200",
-  expired:     "bg-amber-50 text-amber-700 border border-amber-200",
-  withdrawn:   "bg-ink/5 text-muted border border-ink/8",
-  draft:       "bg-ink/5 text-muted border border-ink/8",
-  // action statuses
-  pending:     "bg-amber-50 text-amber-700 border border-amber-200",
-  approved:    "bg-emerald-50 text-emerald-700 border border-emerald-200",
-  cancelled:   "bg-ink/5 text-muted border border-ink/8",
-  // compliance
-  passed:      "bg-emerald-50 text-emerald-700 border border-emerald-200",
-  failed:      "bg-red-50 text-red-600 border border-red-200",
-  under_review:"bg-amber-50 text-amber-700 border border-amber-200",
-  not_submitted:"bg-ink/5 text-muted border border-ink/8",
-  // generic
-  active:      "bg-emerald-50 text-emerald-700 border border-emerald-200",
-  inactive:    "bg-ink/5 text-muted border border-ink/8",
-  success:     "bg-emerald-50 text-emerald-700 border border-emerald-200",
-  logged:      "bg-ink/5 text-muted border border-ink/8",
-  open:        "bg-ficium/8 text-ficium border border-ficium/20",
-  delivered:   "bg-emerald-50 text-emerald-700 border border-emerald-200",
+const GOOD = "text-emerald-800 bg-emerald-600", WAIT = "text-amber-800 bg-amber-500", BAD = "text-red-700 bg-red-500",
+  ON = "text-ficium bg-ficium", QUIET = "text-muted bg-ink/30";
+const STATUS_TONE: Record<string, string> = {
+  submitted: ON, open: ON, bidding: ON,
+  accepted: GOOD, approved: GOOD, passed: GOOD, active: GOOD, success: GOOD, delivered: GOOD, completed: GOOD,
+  pending: WAIT, expired: WAIT, under_review: WAIT, awaiting_approval: WAIT,
+  rejected: BAD, failed: BAD, declined: BAD,
 };
 
-/** Coloured pill badge reflecting entity status. */
-export function StatusBadge({
-  status,
-  label,
-  size = "sm",
-}: {
-  status: string;
-  label?: string;
-  size?: "xs" | "sm";
-}) {
-  const cls = STATUS_STYLES[status] ?? STATUS_STYLES.logged;
-  const sizeClass = size === "xs"
-    ? "px-2 py-0.5 text-[10px]"
-    : "px-2.5 py-1 text-[11px]";
+/** What state something is in: a coloured dot and the word. */
+export function StatusBadge({ status, label }: { status: string; label?: string; size?: "xs" | "sm" }) {
+  const [text, dot] = (STATUS_TONE[status] ?? QUIET).split(" ");
+  const words = label ?? status.replace(/_/g, " ");
   return (
-    <span
-      className={`inline-flex items-center rounded-full font-semibold uppercase tracking-wide ${sizeClass} ${cls}`}
-      aria-label={`Status: ${label ?? status}`}
-    >
-      {label ?? status.replace(/_/g, "\u00A0")}
+    <span className={`inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap ${text}`}>
+      <span className={`w-[7px] h-[7px] rounded-full shrink-0 ${dot}`} aria-hidden />
+      {words.charAt(0).toUpperCase() + words.slice(1)}
     </span>
   );
 }
@@ -93,67 +63,22 @@ export function StatusBadge({
 // KpiCard
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Single-metric KPI summary card. Optionally a link. */
-export function KpiCard({
-  label,
-  value,
-  sub,
-  icon: Icon,
-  href,
-  alert = false,
-  loading = false,
-}: {
-  label: string;
-  value: string | number;
-  sub?: string;
-  icon?: ElementType;
-  href?: string;
-  alert?: boolean;
-  loading?: boolean;
+/** Key numbers in a row: name, figure and, if it helps, one line of context. */
+export function Figures({ items, loading = false }: {
+  items: { label: string; value: ReactNode; sub?: ReactNode; href?: string; alert?: boolean }[]; loading?: boolean;
 }) {
-  const inner = (
-    <div
-      className={[
-        "bg-white rounded-xl border border-ink/[0.07] p-5 h-full transition-all",
-        href ? "hover:border-ficium/40 hover:shadow-md cursor-pointer" : "",
-        alert ? "border-amber-300 bg-amber-50/40" : "",
-      ].join(" ")}
-    >
-      <div className="flex items-start justify-between mb-3">
-        {Icon && (
-          <div className="w-8 h-8 rounded-lg bg-ficium/8 flex items-center justify-center">
-            <Icon className="w-4 h-4 text-ficium" aria-hidden />
-          </div>
-        )}
-        {alert && (
-          <span className="w-2 h-2 bg-amber-400 rounded-full animate-pulse mt-1 ml-auto" />
-        )}
-      </div>
-      {loading ? (
-        <>
-          <div className="h-8 w-20 bg-ink/6 rounded-lg mb-2 animate-pulse" />
-          <div className="h-3 w-28 bg-ink/4 rounded-sm animate-pulse" />
-        </>
-      ) : (
-        <>
-          <div className="text-[11px] font-semibold text-muted uppercase tracking-wide mb-1">
-            {label}
-          </div>
-          <div className="text-[28px] font-bold text-ink tracking-tight leading-none mb-1">
-            {value}
-          </div>
-          {sub && <div className="text-[12px] text-muted">{sub}</div>}
-        </>
-      )}
-    </div>
-  );
-
-  return href ? (
-    <Link to={href} className="block" aria-label={`${label}: ${value}`}>
-      {inner}
-    </Link>
-  ) : (
-    inner
+  return (
+    <dl className="grid grid-cols-2 lg:flex lg:divide-x divide-line border-y border-line">
+      {items.map((f) => (
+        <div key={f.label} className="flex-1 py-4 pr-4 lg:px-6 lg:first:pl-0">
+          <dt className="text-[13px] text-muted">{f.href ? <Link to={f.href} className="hover:text-ficium hover:underline">{f.label}</Link> : f.label}</dt>
+          <dd className={`mt-1 font-display text-[24px] font-semibold tabular-nums ${f.alert ? "text-amber-700" : "text-ink"}`}>
+            {loading ? <span className="inline-block h-6 w-16 rounded bg-ink/6 animate-pulse" /> : f.value}
+          </dd>
+          {f.sub && !loading && <dd className="text-[13px] text-muted mt-0.5">{f.sub}</dd>}
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -161,50 +86,35 @@ export function KpiCard({
 // SectionHeader
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Page-level or section-level title block. */
-export function SectionHeader({
-  title,
-  subtitle,
-  badge,
-  actions,
-}: {
-  title: string;
-  subtitle?: string;
-  badge?: ReactNode;
-  actions?: ReactNode;
+/** The title of a page: what it is, one line about it, and what you can do here. */
+export function SectionHeader({ title, subtitle, badge, actions }: {
+  title: string; subtitle?: ReactNode; badge?: ReactNode; actions?: ReactNode;
 }) {
-  // Inside a hub (Inbox, Setup) the hub owns the page title; keep the
-  // context line, badge and actions so nothing functional is lost.
-  const embedded = useEmbedded();
-  if (embedded) {
-    if (!subtitle && !badge && !actions) return null;
-    return (
-      <div className="flex items-center justify-between gap-3 flex-wrap mb-5">
-        <div className="flex items-center gap-3 min-w-0">
-          {subtitle && <p className="text-[13px] text-muted">{subtitle}</p>}
-          {badge}
-        </div>
-        {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
-      </div>
-    );
-  }
   return (
-    <div className="flex items-start justify-between mb-7">
-      <div>
-        <div className="flex items-center gap-3">
-          <h1 className="font-display text-[26px] font-bold text-ink tracking-tight">
-            {title}
-          </h1>
+    <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 mb-6">
+      <div className="min-w-0">
+        <div className="flex items-center gap-3 flex-wrap">
+          <h1 className="font-display text-[26px] font-bold text-ink">{title}</h1>
           {badge}
         </div>
-        {subtitle && (
-          <p className="text-[13px] text-muted mt-1">{subtitle}</p>
-        )}
+        {subtitle && <p className="text-[14px] text-muted mt-1.5 max-w-[72ch]">{subtitle}</p>}
       </div>
-      {actions && (
-        <div className="flex items-center gap-2 shrink-0">{actions}</div>
-      )}
-    </div>
+      {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
+    </header>
+  );
+}
+
+/** Part of a page that folds away. */
+export function Fold({ title, note, open = false, children }: { title: string; note?: ReactNode; open?: boolean; children: ReactNode }) {
+  return (
+    <details open={open} className="group/fold border-b border-line first-of-type:border-t">
+      <summary className="flex items-center gap-2.5 py-3.5 cursor-pointer list-none [&::-webkit-details-marker]:hidden hover:text-ficium rounded-sm focus-visible:outline-2 focus-visible:outline-ficium">
+        <ChevronRight className="w-4 h-4 text-muted transition-transform group-open/fold:rotate-90" aria-hidden />
+        <span className="text-[14px] font-semibold">{title}</span>
+        {note && <span className="ml-auto text-[13px] text-muted">{note}</span>}
+      </summary>
+      <div className="pb-5 pl-0 sm:pl-6">{children}</div>
+    </details>
   );
 }
 
@@ -223,19 +133,19 @@ export function DataTable({
   caption?: string;
 }) {
   return (
-    <div className="bg-white rounded-xl border border-ink/[0.07] overflow-hidden">
+    <div className="border-y border-line">
       <div className="overflow-x-auto">
         <table className="w-full" role="grid" aria-label={caption}>
           {caption && (
             <caption className="sr-only">{caption}</caption>
           )}
           <thead>
-            <tr className="border-b border-ink/[0.07] bg-ink/1.5">
+            <tr className="border-b border-line">
               {headers.map((h) => (
                 <th
                   key={h}
                   scope="col"
-                  className="px-5 py-3.5 text-left text-[11px] font-bold text-muted uppercase tracking-wider whitespace-nowrap"
+                  className="px-3 first:pl-0 py-2.5 text-left text-[13px] font-medium text-muted whitespace-nowrap"
                 >
                   {h}
                 </th>
@@ -288,7 +198,7 @@ export function Td({
   className?: string;
 }) {
   return (
-    <td className={`px-5 py-3.5 text-[13px] text-ink ${className}`}>
+    <td className={`px-3 first:pl-0 py-3 text-[13.5px] text-ink ${className}`}>
       {children ?? "—"}
     </td>
   );
@@ -319,7 +229,7 @@ export function SkeletonRow({ cols }: { cols: number }) {
 export function SkeletonCard() {
   return (
     <div
-      className="bg-white rounded-xl border border-ink/[0.07] p-5 animate-pulse"
+      className="bg-white rounded-xl border border-line p-5 animate-pulse"
       aria-hidden
     >
       <div className="w-8 h-8 bg-ink/6 rounded-lg mb-4" />
@@ -347,13 +257,13 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center py-20 bg-white rounded-xl border border-ink/[0.07]">
-      {Icon && <Icon className="w-10 h-10 text-ink/20 mb-4" aria-hidden />}
+    <div className="flex flex-col items-center justify-center text-center px-6 py-14 rounded-2xl border border-dashed border-line">
+      {Icon && <Icon className="w-6 h-6 text-muted mb-3" aria-hidden />}
       <p className="font-semibold text-ink text-[15px] mb-1">{title}</p>
       {description && (
-        <p className="text-[13px] text-muted mb-4">{description}</p>
+        <p className="text-[14px] text-muted max-w-[52ch]">{description}</p>
       )}
-      {action}
+      {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }
@@ -403,7 +313,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 bg-ink/50 backdrop-blur-xs flex items-center justify-center z-50 p-4"
+      className="fixed inset-0 bg-ink/40 flex items-center justify-center z-50 p-4"
       role="presentation"
       onClick={onClose}
     >
@@ -415,7 +325,7 @@ export function Modal({
         className={`bg-white rounded-2xl w-full ${width} shadow-2xl max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-ink/[0.07] shrink-0">
+        <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-line shrink-0">
           <h2
             id="modal-title"
             className="font-display font-bold text-[17px] text-ink"
@@ -442,9 +352,9 @@ export function Modal({
 
 const ALERT_STYLES = {
   info:    { bg: "bg-ficium/5 border-ficium/15",  text: "text-ficium",      Icon: Info          },
-  warning: { bg: "bg-amber-50 border-amber-200",  text: "text-amber-700",   Icon: AlertTriangle },
-  success: { bg: "bg-emerald-50 border-emerald-200", text: "text-emerald-700", Icon: CheckCircle },
-  error:   { bg: "bg-red-50 border-red-200",      text: "text-red-600",     Icon: XCircle       },
+  warning: { bg: "bg-amber-50 border-amber-200",  text: "text-amber-900",   Icon: AlertTriangle },
+  success: { bg: "bg-emerald-50 border-emerald-200", text: "text-emerald-800", Icon: CheckCircle },
+  error:   { bg: "bg-red-50 border-red-200",      text: "text-red-700",     Icon: XCircle       },
 };
 
 /** Inline contextual alert banner. */
@@ -461,10 +371,10 @@ export function InlineAlert({
   return (
     <div
       role="alert"
-      className={`flex items-start gap-3 border rounded-xl px-5 py-3.5 ${bg}`}
+      className={`flex items-start gap-3 border rounded-lg px-4 py-3 ${bg}`}
     >
       <Icon className={`w-4 h-4 shrink-0 mt-0.5 ${text}`} aria-hidden />
-      <div className={`text-[13px] flex-1 ${text}`}>{children}</div>
+      <div className={`text-[13.5px] flex-1 ${text}`}>{children}</div>
       {onDismiss && (
         <button
           onClick={onDismiss}
@@ -496,7 +406,7 @@ export function FilterPills<T extends string>({
     <div
       role="tablist"
       aria-label="Filter"
-      className="flex items-center gap-1.5 flex-wrap"
+      className="inline-flex max-w-full overflow-x-auto rounded-lg border border-line bg-rail p-0.5 [scrollbar-width:none]"
     >
       {options.map((opt) => (
         <button
@@ -505,33 +415,16 @@ export function FilterPills<T extends string>({
           aria-selected={value === opt.key}
           onClick={() => onChange(opt.key)}
           className={[
-            "text-[12px] font-semibold px-3.5 py-1.5 rounded-full border transition-all",
+            "text-[13px] px-3 h-8 rounded-md whitespace-nowrap focus-visible:outline-2 focus-visible:outline-ficium",
             value === opt.key
-              ? "bg-ink text-white border-ink"
-              : "bg-white border-ink/10 text-muted hover:border-ficium/40 hover:text-ficium",
+              ? "bg-white text-ink font-semibold shadow-sm"
+              : "text-muted font-medium hover:text-ink",
           ].join(" ")}
         >
           {opt.label}
         </button>
       ))}
     </div>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// LiveBadge
-// ─────────────────────────────────────────────────────────────────────────────
-
-/** Pulsing green LIVE indicator for real-time data surfaces. */
-export function LiveBadge({ label = "LIVE" }: { label?: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-[11px] px-3 py-1.5 rounded-full">
-      <span
-        className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse"
-        aria-hidden
-      />
-      {label}
-    </span>
   );
 }
 
@@ -572,8 +465,8 @@ export function ConfirmModal({
 }) {
   const btnCls =
     variant === "danger"
-      ? "bg-red-500 hover:bg-red-600 disabled:opacity-50 text-white"
-      : "bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white";
+      ? "bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white"
+      : "bg-ink hover:bg-ink/85 disabled:opacity-50 text-white";
 
   const disabled = (noteRequired && !note?.trim()) || isPending;
 
@@ -645,13 +538,13 @@ export function Btn({
   className?: string;
 }) {
   const base =
-    "inline-flex items-center gap-2 font-bold rounded-xl transition-all disabled:opacity-50";
-  const sizes = { sm: "px-3.5 py-2 text-[12px]", md: "px-5 py-2.5 text-[13px]" };
+    "inline-flex items-center justify-center gap-2 font-semibold rounded-lg whitespace-nowrap transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ficium";
+  const sizes = { sm: "px-3 h-8.5 text-[13px]", md: "px-4 h-10 text-[14px]" };
   const variants = {
     primary:   "bg-ficium hover:bg-ficium-deep text-white",
-    secondary: "bg-white border border-ink/12 text-ink hover:border-ficium/40",
+    secondary: "bg-white border border-line text-ink hover:border-ink/30",
     ghost:     "bg-transparent text-muted hover:text-ink hover:bg-ink/4",
-    danger:    "bg-red-500 hover:bg-red-600 text-white",
+    danger:    "bg-red-600 hover:bg-red-700 text-white",
   };
 
   return (
@@ -688,18 +581,18 @@ export function FormField({
 }) {
   return (
     <div>
-      <label className="block text-[12px] font-semibold text-ink mb-1.5">
+      <label className="block text-[13px] font-semibold text-ink mb-1.5">
         {label}
         {required && <span className="text-red-500 ml-0.5" aria-hidden>*</span>}
       </label>
       {children}
-      {hint && <p className="text-[11px] text-muted mt-1">{hint}</p>}
+      {hint && <p className="text-[13px] text-muted mt-1">{hint}</p>}
     </div>
   );
 }
 
 export const inputCls =
-  "w-full bg-white border border-ink/12 rounded-xl px-4 py-2.5 text-[13px] text-ink outline-hidden focus:border-ficium focus:ring-2 focus:ring-ficium/20 transition-all font-body placeholder:text-muted/60";
+  "w-full bg-white border border-ink/15 rounded-lg px-3 py-2 text-[14px] text-ink outline-hidden focus:border-ficium focus:ring-2 focus:ring-ficium/20 transition-all font-body placeholder:text-muted/60";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MonoRef — monospaced reference / ID display
@@ -716,7 +609,7 @@ export function MonoRef({
   return (
     <code
       title={value}
-      className="text-[11px] font-mono bg-ink/4 px-2 py-0.5 rounded-lg text-muted"
+      className="text-[13px] font-mono bg-ink/4 px-2 py-0.5 rounded-lg text-muted"
     >
       {display}
     </code>

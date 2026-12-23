@@ -163,7 +163,7 @@ export function RateGridEditor({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2 text-[12px]">
+      <div className="flex flex-wrap items-center gap-2 text-[13px]">
         <span className="text-muted">Rows by</span>
         <div role="group" aria-label="Rows by" className="inline-flex rounded-full border border-line overflow-hidden">
           {[{ on: false, label: 'Risk tier' }, { on: true, label: 'Any tier' }].map((o) => (
@@ -181,7 +181,7 @@ export function RateGridEditor({
               return (
                 <button key={t} type="button" aria-pressed={on} aria-label={`Bid on tier ${t}`}
                         onClick={() => toggleTier(t)}
-                        className={`w-7 h-7 rounded-full border text-[12px] font-bold ${on
+                        className={`w-7 h-7 rounded-full border text-[13px] font-bold ${on
                           ? 'bg-ficium text-white border-ficium' : 'bg-white text-muted border-line line-through'}`}>
                   {t}
                 </button>
@@ -201,7 +201,7 @@ export function RateGridEditor({
           const bands = which === 'amount' ? d.amountBands : d.termBands
           return (
             <div key={which}>
-              <div className="text-[12px] font-semibold text-ink mb-1">
+              <div className="text-[13px] font-semibold text-ink mb-1">
                 {which === 'amount' ? `Amount bands (${currency()}, from)` : 'Term bands (months, from)'}
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -220,7 +220,7 @@ export function RateGridEditor({
                 ))}
                 {bands.length < MAX_BANDS && (
                   <button type="button" aria-label={`Add ${which} band`} onClick={() => addBand(which)}
-                          className="inline-flex items-center gap-1 text-[12px] text-ficium px-2 py-1">
+                          className="inline-flex items-center gap-1 text-[13px] text-ficium px-2 py-1">
                     <Plus className="w-3.5 h-3.5" /> Band
                   </button>
                 )}
@@ -230,7 +230,7 @@ export function RateGridEditor({
         })}
       </div>
 
-      <p className="text-[12px] text-muted">
+      <p className="text-[13px] text-muted">
         {margin ? 'Margins in percentage points over the reference rate (may be negative). '
                 : 'Rates in % a year. '}
         Leave a cell empty to not bid there. The band is set by the amount and term you offer.
@@ -238,7 +238,7 @@ export function RateGridEditor({
 
       {d.rowKeys.map((k) => (
         <div key={k} className="overflow-x-auto">
-          <table className="text-[12px] border-separate border-spacing-1" aria-label={`Rates for ${k === ANY_TIER ? 'any tier' : `tier ${k}`}`}>
+          <table className="text-[13px] border-separate border-spacing-1" aria-label={`Rates for ${k === ANY_TIER ? 'any tier' : `tier ${k}`}`}>
             <thead>
               <tr>
                 <th className="text-left font-bold text-ink pr-2">{k === ANY_TIER ? 'Any tier' : `Tier ${k}`}</th>
@@ -259,7 +259,7 @@ export function RateGridEditor({
                           <input className={`${cellCls} ${v === '' ? 'bg-cream' : ''}`} inputMode="decimal" placeholder="no bid"
                                  aria-label={`${k === ANY_TIER ? 'Any tier' : `Tier ${k}`}, ${fmtBand(d.amountBands, ai, currency())}, ${fmtBand(d.termBands, ti, 'months')}`}
                                  value={v} onChange={(e) => setCell(k, ai, ti, e.target.value)} />
-                          {v !== '' && <span className="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-muted pointer-events-none">{unit}</span>}
+                          {v !== '' && <span className="absolute right-1 top-1/2 -translate-y-1/2 text-[13px] text-muted pointer-events-none">{unit}</span>}
                         </div>
                       </td>
                     )

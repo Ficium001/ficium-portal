@@ -11,12 +11,12 @@ function SignerDots({ env }: { env: EsignEnvelope }) {
   return (
     <div className="flex items-center gap-3 flex-wrap">
       {env.signers.map((s, i) => (
-        <span key={i} className="inline-flex items-center gap-1.5 text-[11px] text-muted">
+        <span key={i} className="inline-flex items-center gap-1.5 text-[13px] text-muted">
           {s.status === 'signed'
             ? <CheckCircle2 className="w-3.5 h-3.5 text-good" aria-hidden />
             : <Circle className="w-3.5 h-3.5 text-line" aria-hidden />}
           {s.display_name}
-          <span className="text-[10px] text-muted/70">({s.party})</span>
+          <span className="text-[13px] text-muted/70">({s.party})</span>
         </span>
       ))}
     </div>
@@ -39,7 +39,7 @@ export function EnvelopeCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[14px] font-bold text-ink truncate">{env.title}</p>
-          <p className="text-[11px] text-muted mt-0.5">
+          <p className="text-[13px] text-muted mt-0.5">
             {env.entity_type.replace(/_/g, ' ')}
             {', '}
             {env.status === 'completed' && env.completed_at

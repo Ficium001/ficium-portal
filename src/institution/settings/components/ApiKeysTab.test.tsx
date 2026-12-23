@@ -51,7 +51,7 @@ describe('ApiKeysTab', () => {
     await click('Create key')
     expect(api.post).toHaveBeenCalledWith('/api-keys', { label: 'Loan system', scopes: ['bids:write'], expires_days: 365 })
     expect(el.textContent).toContain('fic_live_whole')
-    expect(el.textContent).toContain('another administrator has approved it in Inbox')
+    expect(el.textContent).toContain('another administrator has approved it in Approvals')
     await click("I've stored it")
     expect(el.textContent).not.toContain('fic_live_whole')
   })

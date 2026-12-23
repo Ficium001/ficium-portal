@@ -11,7 +11,8 @@ export const docTemplatesModule: ModuleManifest = {
   id: 'doc-templates',
   stage: 'configuration',
   setupSections: [{
-    key: 'documents', label: 'Document templates', moduleKey: 'inst:doctemplates', order: 40,
+    key: 'documents', label: 'Document templates', moduleKey: 'inst:doctemplates', order: 22, group: 'offers', iconKey: 'FileText',
+    about: 'Your offer letters and agreements in Word, filled in for each deal.', words: 'merge fields offer letter agreement word pdf',
     element: <DocTemplates />,
   }],
 }

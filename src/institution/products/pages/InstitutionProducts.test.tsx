@@ -33,7 +33,7 @@ describe('InstitutionProducts', () => {
       root.render(<QueryClientProvider client={qc}><MemoryRouter><InstitutionProducts /></MemoryRouter></QueryClientProvider>)
     })
     await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
-    const rows = [...el.querySelectorAll('[role="button"]')].map((r) => r.textContent ?? '')
+    const rows = [...el.querySelectorAll('tbody tr')].map((r) => r.textContent ?? '')
     expect(rows.find((t) => t.includes('Personal Loan'))).toContain('Licensed')
     expect(rows.find((t) => t.includes('Home Loan'))).toContain('Not licensed')
   })

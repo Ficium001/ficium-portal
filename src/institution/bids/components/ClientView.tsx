@@ -24,16 +24,16 @@ export function ClientView({ terms, rate, rateType, amount, term, pricing, curre
       {loan && (
         <div className="grid grid-cols-2 gap-3 mb-3">
           <div className="rounded-xl bg-ficium/5 p-3">
-            <div className="text-[11px] text-muted">{q.apr_label ?? 'APR'}, fees included</div>
+            <div className="text-[13px] text-muted">{q.apr_label ?? 'APR'}, fees included</div>
             <div className="text-[24px] font-display font-bold text-ficium leading-tight tabular-nums">{q.apr != null ? formatRate(q.apr) : '—'}</div>
           </div>
           <div className="rounded-xl bg-ficium/5 p-3">
-            <div className="text-[11px] text-muted">Each month</div>
+            <div className="text-[13px] text-muted">Each month</div>
             <div className="text-[18px] font-display font-bold text-ink leading-tight mt-1 tabular-nums break-words">{money(q.monthly_total, currency)}</div>
           </div>
         </div>
       )}
-      {loan && q.apr_note && <p className="text-[12px] text-muted mb-2">{q.apr_label ?? 'APR'}: {q.apr_note}</p>}
+      {loan && q.apr_note && <p className="text-[13px] text-muted mb-2">{q.apr_label ?? 'APR'}: {q.apr_note}</p>}
       <dl>
         <Line label={pricing === 'pays_customer' ? 'Rate paid to the client' : 'Interest rate'} strong={!loan}>
           {formatRate(rate)} {rateType}

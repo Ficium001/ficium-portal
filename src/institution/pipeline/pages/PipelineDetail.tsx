@@ -9,6 +9,7 @@
  *
  * The active tab lives in ?tab= so a deal can be linked to a specific tab.
  */
+import { PageFrame } from '@/shared/components/PageFrame'
 import { locale } from "@/shared/lib/market";
 import { useState } from "react";
 import { useParams, useSearchParams, useNavigate } from "react-router-dom";
@@ -35,10 +36,10 @@ export function PipelineDetail() {
   const [closing, setClosing] = useState(false);
 
   if (isLoading || access.isLoading) return (
-    <main className="p-6 lg:p-8 max-w-[1100px] mx-auto"><div className="space-y-3">{Array.from({length:3}).map((_,i)=><SkeletonCard key={i}/>)}</div></main>
+    <PageFrame><div className="space-y-3">{Array.from({length:3}).map((_,i)=><SkeletonCard key={i}/>)}</div></PageFrame>
   );
   if (!deal) return (
-    <main className="p-6 lg:p-8 max-w-[1100px] mx-auto py-16 text-center text-muted">This deal could not be found. It may have been withdrawn.</main>
+    <PageFrame>This deal could not be found. It may have been withdrawn.</PageFrame>
   );
 
   const visible = DEAL_TABS.filter((t) => access.allowed[t.moduleKey]);
@@ -55,7 +56,7 @@ export function PipelineDetail() {
   };
 
   return (
-    <main className="p-6 lg:p-8 max-w-[1100px] mx-auto space-y-5">
+    <PageFrame><div className="space-y-5">
       <div className="flex items-start gap-3">
         <button onClick={() => navigate("/deals")} aria-label="Back to deals"
                 className="mt-1 text-muted hover:text-ink transition-colors">
@@ -66,7 +67,7 @@ export function PipelineDetail() {
             <h1 className="font-display font-bold text-[20px] text-ink">{deal.product_label}</h1>
             <StatusBadge status={deal.status} />
           </div>
-          <p className="text-[12px] text-muted">
+          <p className="text-[13px] text-muted">
             {deal.borrower_name ?? "Borrower"}, ref {deal.consumer_ref}, started {fmtDate(deal.started_at)}
           </p>
         </div>
@@ -83,7 +84,7 @@ export function PipelineDetail() {
               {deal.status === "declined" ? "Deal declined" : "Withdrawn by the borrower"}
               {deal.closed_at && <span className="font-normal text-red-800"> on {fmtDate(deal.closed_at)}</span>}
             </div>
-            {deal.closed_reason && <div className="mt-0.5 text-[12px]">{deal.closed_reason}</div>}
+            {deal.closed_reason && <div className="mt-0.5 text-[13px]">{deal.closed_reason}</div>}
           </div>
         </div>
       )}
@@ -100,6 +101,6 @@ export function PipelineDetail() {
           </div>
         </>
       )}
-    </main>
+    </div></PageFrame>
   );
 }

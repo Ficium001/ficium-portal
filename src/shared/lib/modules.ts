@@ -27,12 +27,9 @@ export interface PortalModule {
   path:        string
   /** Lucide icon name — resolved in shells. */
   iconKey:     string
-  /** Vim-style keyboard shortcut (after G+). */
-  shortcut?:   string
   /**
    * Set when the module is a tab inside another page rather than a page of
-   * its own: `path` is then that host page, and the module gets no nav item
-   * or shortcut. The key still gates the tab and appears in group permissions.
+   * its own: `path` is then that host page, and the module gets no nav item. The key still gates the tab and appears in group permissions.
    */
   embeddedIn?: string
 }
@@ -47,16 +44,14 @@ const INSTITUTION_MODULES: PortalModule[] = [
     category:    'institution',
     path:        '/dashboard',
     iconKey:     'LayoutDashboard',
-    shortcut:    'D',
   },
   {
     key:         'inst:marketplace',
-    label:       'Marketplace',
+    label:       'Requests and messages',
     description: 'Browse and filter client financing requests',
     category:    'institution',
     path:        '/marketplace',
     iconKey:     'Store',
-    shortcut:    'M',
   },
   {
     key:         'inst:bids',
@@ -65,7 +60,6 @@ const INSTITUTION_MODULES: PortalModule[] = [
     category:    'institution',
     path:        '/bids',
     iconKey:     'FileText',
-    shortcut:    'B',
   },
   {
     key:         'inst:autobid',
@@ -74,29 +68,26 @@ const INSTITUTION_MODULES: PortalModule[] = [
     category:    'institution',
     path:        '/autobid',
     iconKey:     'Zap',
-    shortcut:    'U',
   },
   {
     key:         'inst:bid_approval',
-    label:       'Approval',
+    label:       'Approve offers',
     description: 'Approve or reject bids as checker',
     category:    'institution',
     path:        '/inbox?section=bids',
     iconKey:     'Clock',
-    shortcut:    'A',
   },
   {
     key:         'inst:approvals',
-    label:       'Approval Chains',
+    label:       'Credit decisions',
     description: 'Committee votes and multi-stage approval chains (bids, offer letters, mandates)',
     category:    'institution',
     path:        '/inbox?section=credit',
     iconKey:     'Users',
-    shortcut:    'H',
   },
   {
     key:         'inst:esign',
-    label:       'E-Signatures',
+    label:       'Signatures',
     description: 'Send, track and seal signature envelopes for offer letters and mandates (Signatures tab on a deal)',
     category:    'institution',
     path:        '/deals',
@@ -114,30 +105,27 @@ const INSTITUTION_MODULES: PortalModule[] = [
   },
   {
     key:         'inst:doctemplates',
-    label:       'Doc Templates',
+    label:       'Document templates',
     description: 'Design loan agreements and facility letters, generate populated Word/PDF per deal',
     category:    'institution',
     path:        '/setup?section=documents',
     iconKey:     'FileType2',
-    shortcut:    'J',
   },
   {
     key:         'inst:dual_control',
-    label:       'Dual Control',
+    label:       'Approve team and setup',
     description: 'Four-eyes approval queue for internal actions (groups, users, settings)',
     category:    'institution',
     path:        '/inbox?section=internal',
     iconKey:     'GitMerge',
-    shortcut:    'Q',
   },
   {
     key:         'inst:products',
-    label:       'Products',
+    label:       'Products and pricing',
     description: 'Manage product catalogue and rate configs',
     category:    'institution',
     path:        '/setup?section=products',
     iconKey:     'Package',
-    shortcut:    'P',
   },
   {
     key:         'inst:benefits',
@@ -155,7 +143,6 @@ const INSTITUTION_MODULES: PortalModule[] = [
     category:    'institution',
     path:        '/analytics',
     iconKey:     'BarChart2',
-    shortcut:    'Z',
   },
   {
     key:         'inst:notifications',
@@ -164,7 +151,6 @@ const INSTITUTION_MODULES: PortalModule[] = [
     category:    'institution',
     path:        '/notifications',
     iconKey:     'Bell',
-    shortcut:    'V',
   },
   {
     key:         'inst:pipeline',
@@ -173,34 +159,30 @@ const INSTITUTION_MODULES: PortalModule[] = [
     category:    'institution',
     path:        '/deals',
     iconKey:     'GitBranch',
-    shortcut:    'N',
   },
   {
     key:         'inst:audit',
-    label:       'Audit Trail',
+    label:       'Audit log',
     description: 'Read-only audit trail for institution activity',
     category:    'institution',
     path:        '/setup?section=audit',
     iconKey:     'ScrollText',
-    shortcut:    'L',
   },
   {
     key:         'inst:team',
-    label:       'User Management',
+    label:       'Team and groups',
     description: 'Manage institution users and group assignments',
     category:    'institution',
     path:        '/setup?section=team',
     iconKey:     'Users',
-    shortcut:    'T',
   },
   {
     key:         'inst:settings',
-    label:       'Settings',
+    label:       'Bank settings',
     description: 'Institution profile and configuration',
     category:    'institution',
     path:        '/setup',
     iconKey:     'Settings',
-    shortcut:    'S',
   },
 ]
 
@@ -226,27 +208,11 @@ export const INSTITUTION_MODULE_LIST = INSTITUTION_MODULES
 /** All admin modules in display order. */
 export const ADMIN_MODULE_LIST = ADMIN_MODULES
 
-/** Filter a module list to only those keys present in a permission set. */
-export function allowedModules(
-  list: PortalModule[],
-  permissions: string[],
-  userType?: 'admin' | 'institution',
-): PortalModule[] {
-  if (permissions.includes('*')) {
-    // Wildcard — return only modules matching the user's category
-    // so admins don't see inst:* and institution users don't see admin:*
-    if (userType === 'admin')       return list.filter(m => m.category === 'admin')
-    if (userType === 'institution') return list.filter(m => m.category === 'institution')
-    return list // fallback: unknown user_type gets everything (shouldn't happen)
-  }
-  return list.filter(m => permissions.includes(m.key))
-}
-
 // ─── Institution-level entitlement (pricing) ──────────────────
 // Maps a nav module key → the short key stored in
 // institution.institution.modules (jsonb array), set by Ficium admin
 // per the institution's pricing plan. This is a licensing gate — separate
-// from allowedModules() above, which is per-user RBAC within a group.
+// from per-user RBAC within a group. Both are checked in useModulesAccess.
 // Modules not listed here (dashboard, settings, team, etc.) aren't priced
 // per-module and are always shown once RBAC allows them.
 // NOTE: the values below look inconsistently named on purpose — they mirror
@@ -263,24 +229,3 @@ export const MODULE_ENTITLEMENT_KEY: Record<string, string> = {
   'inst:pipeline':     'pipeline',
   'inst:doctemplates': 'inst:doctemplates',
 }
-
-/**
- * Filter a module list further by institution-level entitlement.
- * A module with an entry in MODULE_ENTITLEMENT_KEY is hidden unless its
- * mapped short key is present in `institutionModules`. Modules with no
- * entry are unaffected (pass through).
- */
-export function filterByEntitlement(
-  list: PortalModule[],
-  institutionModules: string[],
-): PortalModule[] {
-  return list.filter(m => {
-    const entitlementKey = MODULE_ENTITLEMENT_KEY[m.key]
-    if (!entitlementKey) return true
-    return institutionModules.includes(entitlementKey)
-  })
-}
-
-// ─── System group seeds ───────────────────────────────────────
-// Mirrors DB seed data — used for display labels in the UI.
-

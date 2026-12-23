@@ -18,11 +18,13 @@ export const dualControlModule: ModuleManifest = {
   id: 'dual-control',
   stage: 'authorisation',
   inboxQueues: [{
-    key: 'internal', label: 'Team & setup', moduleKey: 'inst:dual_control', order: 30,
+    key: 'internal', label: 'Team and setup', moduleKey: 'inst:dual_control', order: 30, iconKey: 'UserCheck',
+    about: 'Changes to people, keys, webhooks and settings waiting for a second person.', words: 'dual control four eyes authorise approve',
     element: <InstitutionDualControl />, useCount: usePendingInternal,
   }],
   setupSections: [{
-    key: 'controls', label: 'Controls', moduleKey: 'inst:settings', order: 15,
+    key: 'controls', label: 'Four-eyes controls', moduleKey: 'inst:settings', order: 37, group: 'rules', iconKey: 'ShieldCheck',
+    about: 'Which actions need a second person to approve them.', words: 'dual control maker checker switch',
     element: <ControlsSetup />,
   }],
 }

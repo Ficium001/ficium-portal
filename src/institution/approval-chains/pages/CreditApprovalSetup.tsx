@@ -8,17 +8,12 @@ import { PageFrame } from '@/shared/components/PageFrame'
 import { SectionHeader } from '@/institution/components/primitives'
 import { ApprovalChainsTab } from '@/institution/settings/components/ApprovalChainsTab'
 import { useIsInstitutionAdmin } from '@/institution/settings/hooks/useIsInstitutionAdmin'
-import { ApprovalPerformance } from '../components/ApprovalPerformance'
 
 export default function CreditApprovalSetup() {
   const isAdmin = useIsInstitutionAdmin()
   return (
-    <PageFrame className="p-6 lg:p-8 max-w-[1100px] mx-auto">
-      <SectionHeader
-        title="Credit approval"
-        subtitle="Approval limits: which chain decides a facility or bid, by amount and product."
-      />
-      <ApprovalPerformance />
+    <PageFrame>
+      <SectionHeader title="Credit approval" subtitle="Who decides a facility or an offer, by amount and product." />
       <ApprovalChainsTab isAdmin={isAdmin} />
     </PageFrame>
   )

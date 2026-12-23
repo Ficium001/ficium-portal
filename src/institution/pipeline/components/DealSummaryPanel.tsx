@@ -16,10 +16,10 @@ export function DealSummaryPanel({ amount, rate, termMonths }: DealSummaryPanelP
   ];
 
   return (
-    <div className="bg-white border border-ink/[0.07] rounded-2xl p-4 grid grid-cols-3 gap-3">
+    <div className="bg-white border border-line rounded-2xl p-4 grid grid-cols-3 gap-3">
       {items.map(({ label, value }) => (
         <div key={label}>
-          <div className="text-[9px] text-muted uppercase tracking-widest font-bold">{label}</div>
+          <div className="text-[13px] text-muted font-bold">{label}</div>
           <div className="font-display font-bold text-[14px] text-ink mt-0.5">{value}</div>
         </div>
       ))}

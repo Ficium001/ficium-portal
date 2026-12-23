@@ -34,11 +34,11 @@ export function ClientContactTime() {
   const valid = days === null || (Number.isInteger(days) && days >= 1 && days <= MAX_DAYS);
 
   return (
-    <section className="bg-white rounded-xl border border-ink/[0.07] px-5 py-4 space-y-3" aria-labelledby={`${id}-title`}>
+    <section className="bg-white rounded-xl border border-line px-5 py-4 space-y-3" aria-labelledby={`${id}-title`}>
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 id={`${id}-title`} className="font-display font-bold text-[15px] text-ink">Contacting new clients</h2>
-          <p className="text-[12px] text-muted mt-0.5">
+          <p className="text-[13px] text-muted mt-0.5">
             What a client is told when they accept your offer. Promise only what your team can keep.
           </p>
         </div>
@@ -58,10 +58,10 @@ export function ClientContactTime() {
       {draft !== null && (
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (valid && days !== data?.days) save.mutate(days); }}>
           <div>
-            <label htmlFor={`${id}-days`} className="block text-[12px] font-semibold text-ink mb-1.5">Business days</label>
+            <label htmlFor={`${id}-days`} className="block text-[13px] font-semibold text-ink mb-1.5">Business days</label>
             <input id={`${id}-days`} inputMode="numeric" autoComplete="off" value={draft} aria-invalid={!valid}
               aria-describedby={`${id}-hint`} onChange={(e) => setDraft(e.target.value)} className={`${inputCls} max-w-[120px]`} />
-            <p id={`${id}-hint`} className={`text-[11px] mt-1 ${valid ? "text-muted" : "text-red-600"}`}>
+            <p id={`${id}-hint`} className={`text-[13px] mt-1 ${valid ? "text-muted" : "text-red-600"}`}>
               A whole number from 1 to {MAX_DAYS}. Leave it empty to promise no time.
             </p>
           </div>

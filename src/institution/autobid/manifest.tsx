@@ -16,9 +16,11 @@ export const autobidModule: ModuleManifest = {
   id: 'autobid',
   stage: 'origination',
   routes: [{ path: '/autobid', moduleKey: 'inst:autobid', element: <AutobidPage /> }],
-  nav: [{ label: 'Autobid', path: '/autobid', iconKey: 'Zap', moduleKeys: ['inst:autobid'], order: 30 }],
+  nav: [{ label: 'Autobid', path: '/autobid', iconKey: 'Zap', moduleKeys: ['inst:autobid'], order: 30,
+    about: 'Bid automatically, with your rules or your own decision engine.', words: 'automatic rules engine limits' }],
   inboxQueues: [{
-    key: 'autobid', label: 'Autobid', moduleKey: 'inst:autobid', order: 40,
+    key: 'autobid', label: 'Autobid changes', moduleKey: 'inst:autobid', order: 40, iconKey: 'Zap',
+    about: 'Autobid rules and settings waiting for a second person.', words: 'approve rules',
     element: <AutobidInbox />, useCount: useAutobidPendingCount,
   }],
   productPanels: [{

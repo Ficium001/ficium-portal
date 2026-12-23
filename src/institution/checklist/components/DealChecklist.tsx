@@ -48,7 +48,7 @@ export function DealChecklist({ pipelineId, readOnly }: { pipelineId: string; re
   if (docs.length === 0) {
     return (
       <EmptyState icon={FileText} title="No documents required"
-        description="This deal's workflow has no document checklist. Add one in Setup › Workflows." />
+        description="This deal's workflow has no document checklist. Add one in Setup › Deal workflows." />
     )
   }
 
@@ -57,15 +57,15 @@ export function DealChecklist({ pipelineId, readOnly }: { pipelineId: string; re
 
   return (
     <div className="space-y-5">
-      <p className="text-[12px] text-muted">
+      <p className="text-[13px] text-muted">
         {done} of {mandatory.length} required documents verified or waived.
         Each stage moves on once its required documents are.
       </p>
       {groupByStage(docs).map((g) => (
         <section key={g.label} aria-label={g.label}>
-          <h3 className="text-[12px] font-semibold text-ink mb-2">
+          <h3 className="text-[13px] font-semibold text-ink mb-2">
             {g.label}
-            {g.stageStatus === 'active' && <span className="ml-2 text-[11px] font-medium text-ficium">current stage</span>}
+            {g.stageStatus === 'active' && <span className="ml-2 text-[13px] font-medium text-ficium">current stage</span>}
           </h3>
           <ul className="space-y-2">
             {g.docs.map((d) => <DocRow key={d.id} doc={d} pipelineId={pipelineId} readOnly={readOnly} />)}
@@ -115,27 +115,27 @@ function DocRow({ doc, pipelineId, readOnly }: { doc: DealDocument; pipelineId: 
         <div className="min-w-0">
           <p className="text-[13px] font-semibold text-ink">
             {doc.name}
-            {!doc.mandatory && <span className="ml-1.5 text-[11px] font-normal text-muted">optional</span>}
+            {!doc.mandatory && <span className="ml-1.5 text-[13px] font-normal text-muted">optional</span>}
           </p>
-          <p className="text-[11px] text-muted mt-0.5">
+          <p className="text-[13px] text-muted mt-0.5">
             From: {PROVIDED_BY_LABEL[doc.provided_by]}
             {doc.description && <> · {doc.description}</>}
           </p>
           {doc.file_name && (
-            <button onClick={open} className="mt-1 inline-flex items-center gap-1 text-[12px] text-ficium hover:underline">
+            <button onClick={open} className="mt-1 inline-flex items-center gap-1 text-[13px] text-ficium hover:underline">
               <Download size={12} aria-hidden /> {doc.file_name}
               <span className="text-muted">({uploaderLabel(doc)}, {fmt(doc.uploaded_at)})</span>
             </button>
           )}
           {doc.review_note && (
-            <p className={`mt-1 text-[12px] ${doc.status === 'rejected' ? 'text-red-700' : 'text-muted'}`}>
+            <p className={`mt-1 text-[13px] ${doc.status === 'rejected' ? 'text-red-700' : 'text-muted'}`}>
               {doc.status === 'waived' ? 'Waived: ' : doc.status === 'rejected' ? 'Rejected: ' : 'Note: '}
               {doc.review_note}
               {doc.reviewed_by_name && <> — {doc.reviewed_by_name}, {fmt(doc.reviewed_at)}</>}
             </p>
           )}
         </div>
-        <span className={`inline-flex items-center gap-1 text-[12px] font-semibold shrink-0 ${s.cls}`}>
+        <span className={`inline-flex items-center gap-1 text-[13px] font-semibold shrink-0 ${s.cls}`}>
           <s.Icon size={14} aria-hidden /> {s.label}
         </span>
       </div>
@@ -175,7 +175,7 @@ function DocRow({ doc, pipelineId, readOnly }: { doc: DealDocument; pipelineId: 
         </div>
       )}
 
-      {error && <p role="alert" className="mt-2 text-[12px] text-red-700">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-[13px] text-red-700">{error}</p>}
     </li>
   )
 }

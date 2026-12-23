@@ -166,7 +166,7 @@ export default function LineChart({
       {/* Tooltip */}
       {hovered && hover !== null && pts[hover] && (
         <div
-          className='absolute pointer-events-none bg-ink text-white text-[12px] font-semibold
+          className='absolute pointer-events-none bg-ink text-white text-[13px] font-semibold
                      px-2.5 py-1.5 rounded-[9px] whitespace-nowrap z-3'
           style={{
             left: `${(pts[hover][0] / W) * 100}%`,
@@ -175,7 +175,7 @@ export default function LineChart({
           }}
         >
           {hovered.value} {unit}
-          <small className='block font-medium text-[#A6A6C8] text-[10.5px]'>{hovered.label}</small>
+          <small className='block font-medium text-[#A6A6C8] text-[13px]'>{hovered.label}</small>
         </div>
       )}
     </div>

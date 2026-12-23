@@ -19,12 +19,11 @@
 import { currency } from '@/shared/lib/market'
 import { useMemo, useRef, useState } from 'react'
 import {
-  FileType2, Plus, Upload, CheckCircle2, XCircle, Copy, Check,
-  FileDown, Wand2, Info, Archive,
+  FileType2, Plus, Upload, CheckCircle2, XCircle, FileDown, Wand2, Archive,
 } from 'lucide-react'
 import {
   SectionHeader, EmptyState, InlineAlert, SkeletonCard, Btn, StatusBadge,
-  FilterPills, Modal, FormField, inputCls, MonoRef,
+  Modal, FormField, inputCls, MonoRef,
 } from '@/institution/components/primitives'
 import { getTokenPayload } from '@/shared/lib/ficiumAuth'
 import { fetchPipelines } from '@/institution/pipeline/api/pipeline'
@@ -38,25 +37,12 @@ import {
   DOC_CATEGORY_LABEL, type DocCategory, type DocTemplate, type DocTemplateVersion,
 } from '../types/docTemplates'
 import { PageFrame } from '@/shared/components/PageFrame'
+import { SectionTabs } from '@/shared/components/SectionTabs'
+import { useUrlTab } from '@/shared/lib/useUrlTab'
+import { DataList, Sub, optionsFrom } from '@/shared/ui/list/DataList'
 import { OfferSetupChecklist } from '../components/OfferSetupChecklist'
 
-type Filter = 'all' | 'active' | 'draft' | 'retired'
-
-const FILTERS: { key: Filter; label: string }[] = [
-  { key: 'all',     label: 'All' },
-  { key: 'active',  label: 'Published' },
-  { key: 'draft',   label: 'In draft' },
-  { key: 'retired', label: 'Retired' },
-]
-
 const CATEGORIES = Object.entries(DOC_CATEGORY_LABEL) as [DocCategory, string][]
-
-function matches(t: DocTemplate, f: Filter): boolean {
-  if (f === 'all') return t.status !== 'retired'
-  if (f === 'active') return t.status === 'active'
-  if (f === 'draft') return t.status === 'draft' || t.status === 'pending_approval'
-  return t.status === 'retired'
-}
 
 function fmtBytes(n: number | null): string {
   if (!n) return ''
@@ -77,40 +63,19 @@ function MergeFieldReference() {
     })
   }
 
-  if (isLoading) return <SkeletonCard />
-  if (!fields?.length) return null
-
   return (
-    <div className="bg-white border border-line rounded-card shadow-card p-5">
-      <div className="flex items-start gap-2.5 mb-3">
-        <Info className="w-4 h-4 text-ficium shrink-0 mt-0.5" aria-hidden />
-        <div>
-          <p className="text-[13px] font-bold text-ink">Merge fields</p>
-          <p className="text-[12px] text-muted mt-0.5 leading-relaxed">
-            Type these tags into your Word document — they're replaced with the
-            deal's real data at generation. Click a tag to copy it.
-          </p>
-        </div>
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-        {fields.map(f => (
-          <button
-            key={f.key}
-            onClick={() => copy(f.key)}
-            title={`e.g. ${f.example}`}
-            className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-ink/8 hover:border-ficium/40 bg-white text-left transition-all group"
-          >
-            <span className="min-w-0">
-              <code className="text-[11px] font-mono text-ficium">{'{{ '}{f.key}{' }}'}</code>
-              <span className="block text-[10px] text-muted truncate">{f.label}</span>
-            </span>
-            {copied === f.key
-              ? <Check className="w-3.5 h-3.5 text-good shrink-0" aria-hidden />
-              : <Copy className="w-3.5 h-3.5 text-muted/50 group-hover:text-ficium shrink-0" aria-hidden />}
-          </button>
-        ))}
-      </div>
-    </div>
+    <>
+      <p className="text-[14px] text-muted mb-5 max-w-[72ch]">Type these into your Word document. When you generate a document, each is replaced with the deal's own details.</p>
+      <DataList id="merge-fields" label="Merge fields" items={fields ?? []} loading={isLoading} rowKey={(f) => f.key} pageSize={50}
+        search={(f) => `${f.key} ${f.label}`} searchHint="Search fields"
+        columns={[
+          { key: 'label', label: 'Field', sort: (f) => f.label, cell: (f) => f.label },
+          { key: 'tag', label: 'What to type', cell: (f) => <code className="text-[13px] text-ficium">{`{{ ${f.key} }}`}</code> },
+          { key: 'example', label: 'Example', cell: (f) => f.example || '—' },
+        ]}
+        rowActions={(f) => <Btn size="sm" variant="ghost" onClick={() => copy(f.key)}>{copied === f.key ? 'Copied' : 'Copy'}</Btn>}
+        empty={<EmptyState title="No merge fields" description="They could not be found. Try again shortly." />} />
+    </>
   )
 }
 
@@ -346,7 +311,7 @@ function VersionsPanel({ template }: { template: DocTemplate }) {
     <div className="space-y-3">
       {/* Upload row */}
       <div className="border border-dashed border-ink/15 rounded-xl p-4">
-        <p className="text-[12px] font-semibold text-ink mb-2">Upload a new version</p>
+        <p className="text-[13px] font-semibold text-ink mb-2">Upload a new version</p>
         <div className="flex flex-col sm:flex-row gap-2">
           <input
             className={`${inputCls} flex-1`} value={note} maxLength={300}
@@ -359,7 +324,7 @@ function VersionsPanel({ template }: { template: DocTemplate }) {
             Choose .docx
           </Btn>
         </div>
-        <p className="text-[11px] text-muted mt-2">
+        <p className="text-[13px] text-muted mt-2">
           A second admin must approve the upload before it goes live — you can't approve your own.
         </p>
       </div>
@@ -371,7 +336,7 @@ function VersionsPanel({ template }: { template: DocTemplate }) {
       {isLoading && <SkeletonCard />}
 
       {!isLoading && (versions?.length ?? 0) === 0 && (
-        <p className="text-[12px] text-muted py-2">
+        <p className="text-[13px] text-muted py-2">
           No versions yet — upload your first Word document above.
         </p>
       )}
@@ -386,14 +351,14 @@ function VersionsPanel({ template }: { template: DocTemplate }) {
               <div className="min-w-0">
                 <p className="text-[13px] font-bold text-ink">
                   v{v.version_no} · {v.file_name}
-                  {isLive && <span className="ml-2 text-[10px] font-bold text-good uppercase tracking-wide">Live</span>}
+                  {isLive && <span className="ml-2 text-[13px] font-bold text-good">Live</span>}
                 </p>
-                <p className="text-[11px] text-muted mt-0.5">
+                <p className="text-[13px] text-muted mt-0.5">
                   {new Date(v.created_at).toLocaleString()} · {fmtBytes(v.file_size_bytes)}
                   {v.change_note && <> · “{v.change_note}”</>}
                 </p>
                 {v.status === 'rejected' && v.rejection_note && (
-                  <p className="text-[11px] text-red-600 mt-1">Rejected: {v.rejection_note}</p>
+                  <p className="text-[13px] text-red-600 mt-1">Rejected: {v.rejection_note}</p>
                 )}
               </div>
               <StatusBadge status={v.status === 'published' ? 'approved' : v.status}
@@ -403,7 +368,7 @@ function VersionsPanel({ template }: { template: DocTemplate }) {
             {pending && (
               <div className="mt-2.5 flex items-center gap-2">
                 {isMine ? (
-                  <p className="text-[11px] text-muted">
+                  <p className="text-[13px] text-muted">
                     Waiting for another admin to review — you uploaded this version.
                   </p>
                 ) : rejectFor?.id === v.id ? (
@@ -436,7 +401,7 @@ function VersionsPanel({ template }: { template: DocTemplate }) {
                       Reject
                     </Btn>
                     {!opened.has(v.id) && (
-                      <span className="text-[11px] text-muted">Open the document and read it before approving.</span>
+                      <span className="text-[13px] text-muted">Open the document and read it before approving.</span>
                     )}
                   </>
                 )}
@@ -462,13 +427,13 @@ function TemplateDetailModal({ template, onClose }: { template: DocTemplate; onC
           <div className="flex items-center gap-2">
             <StatusBadge status={template.status === 'active' ? 'active' : template.status}
                          label={template.status.replace(/_/g, ' ')} />
-            <span className="text-[11px] text-muted">{DOC_CATEGORY_LABEL[template.doc_category]}</span>
+            <span className="text-[13px] text-muted">{DOC_CATEGORY_LABEL[template.doc_category]}</span>
             <MonoRef value={template.code} short={false} />
           </div>
           {template.status !== 'retired' && (
             confirmRetire ? (
               <div className="flex items-center gap-2">
-                <span className="text-[11px] text-muted">Retire this template?</span>
+                <span className="text-[13px] text-muted">Retire this template?</span>
                 <Btn size="sm" variant="danger" loading={retire.isPending}
                      onClick={() => retire.mutateAsync(template.id).then(onClose)}>
                   Yes, retire
@@ -484,7 +449,7 @@ function TemplateDetailModal({ template, onClose }: { template: DocTemplate; onC
         </div>
 
         {template.description && (
-          <p className="text-[12px] text-muted leading-relaxed">{template.description}</p>
+          <p className="text-[13px] text-muted leading-relaxed">{template.description}</p>
         )}
 
         <VersionsPanel template={template} />
@@ -497,80 +462,40 @@ function TemplateDetailModal({ template, onClose }: { template: DocTemplate; onC
 
 export default function DocTemplates() {
   const { data, isLoading, isError } = useDocTemplates()
-  const [filter, setFilter] = useState<Filter>('all')
+  const [tab, setTab] = useUrlTab(['templates', 'fields'] as const)
   const [creating, setCreating] = useState(false)
   const [detailFor, setDetailFor] = useState<DocTemplate | null>(null)
   const [generateFor, setGenerateFor] = useState<DocTemplate | null>(null)
 
-  const visible = data?.filter(t => matches(t, filter)) ?? []
-
+  const state = (t: DocTemplate) => ({ active: 'Published', retired: 'Retired' } as Record<string, string>)[t.status] ?? 'In draft'
   return (
-    <PageFrame className="p-6 lg:p-8 max-w-3xl mx-auto">
-      <SectionHeader
-        title="Document templates"
-        subtitle="Author agreements in Word with merge fields, publish them through dual control, and generate populated documents per deal."
-      />
-
+    <PageFrame>
+      <SectionHeader title="Document templates" subtitle="Your offer letters and agreements, written in Word and filled in for each deal. A new version goes live once a second person approves it."
+        actions={tab === 'templates' && <Btn icon={Plus} onClick={() => setCreating(true)}>New template</Btn>} />
       <OfferSetupChecklist />
-
-      <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
-        <FilterPills options={FILTERS} value={filter} onChange={setFilter} />
-        <Btn icon={Plus} onClick={() => setCreating(true)}>New template</Btn>
+      <SectionTabs idPrefix="doc-templates" label="Document templates" active={tab} onChange={setTab}
+        tabs={[{ key: 'templates', label: 'Templates' }, { key: 'fields', label: 'Merge fields' }]} />
+      <div role="tabpanel" id={`doc-templates-panel-${tab}`} aria-labelledby={`doc-templates-tab-${tab}`} className="mt-5">
+        {tab === 'fields' ? <MergeFieldReference /> : isError ? <InlineAlert variant="error">Your templates could not be loaded. Try again shortly.</InlineAlert> : (
+          <DataList id="doc-templates" label="Templates" items={data ?? []} loading={isLoading} rowKey={(t) => t.id} onOpen={setDetailFor}
+            search={(t) => `${t.name} ${t.code} ${DOC_CATEGORY_LABEL[t.doc_category]}`} searchHint="Search templates" quiet={(t) => t.status === 'retired'}
+            initialSort={{ key: 'state', dir: 'desc' }}
+            filters={[
+              { key: 'state', label: 'Status', options: optionsFrom(data ?? [], state), test: (t, v) => state(t) === v },
+              { key: 'kind', label: 'Kind', options: optionsFrom(data ?? [], (t) => t.doc_category, (v) => DOC_CATEGORY_LABEL[v as DocCategory] ?? v), test: (t, v) => t.doc_category === v },
+            ]}
+            columns={[
+              { key: 'name', label: 'Template', sort: (t) => t.name, cell: (t) => <>{t.name}<Sub>{DOC_CATEGORY_LABEL[t.doc_category]}</Sub></> },
+              { key: 'version', label: 'Live version', sort: (t) => t.current_version, cell: (t) => (t.current_version > 0 ? `Version ${t.current_version}` : 'None yet') },
+              { key: 'state', label: 'Status', sort: (t) => ({ Retired: 0, 'In draft': 1, Published: 2 })[state(t)] ?? 1, cell: (t) => <StatusBadge status={t.status === 'active' ? 'active' : t.status === 'retired' ? 'inactive' : 'pending'} label={state(t)} /> },
+            ]}
+            rowActions={(t) => <>
+              <Btn size="sm" variant="secondary" onClick={() => setDetailFor(t)}>Versions</Btn>
+              {t.status === 'active' && <Btn size="sm" onClick={() => setGenerateFor(t)}>Generate for a deal</Btn>}
+            </>}
+            empty={<EmptyState icon={FileType2} title="No templates yet" description="Write a document in Word with the merge fields, then upload it here for approval." />} />
+        )}
       </div>
-
-      {isLoading && <div className="space-y-3"><SkeletonCard /><SkeletonCard /></div>}
-
-      {isError && (
-        <InlineAlert variant="error">Could not load templates. Please retry shortly.</InlineAlert>
-      )}
-
-      {!isLoading && !isError && visible.length === 0 && (
-        <EmptyState
-          icon={FileType2}
-          title={filter === 'all' ? 'No templates yet' : 'Nothing here'}
-          description={filter === 'all'
-            ? 'Create a template, author it in Word using the merge fields below, then upload it for approval.'
-            : 'No templates match this filter.'}
-        />
-      )}
-
-      <div className="space-y-3 mb-6">
-        {visible.map(t => (
-          <div key={t.id} className="bg-white border border-line rounded-card shadow-card px-5 py-4">
-            <div className="flex items-start justify-between gap-3">
-              <button className="min-w-0 text-left group" onClick={() => setDetailFor(t)}>
-                <p className="text-[14px] font-bold text-ink truncate group-hover:text-ficium transition-colors">
-                  {t.name}
-                </p>
-                <p className="text-[11px] text-muted mt-0.5">
-                  {DOC_CATEGORY_LABEL[t.doc_category]}
-                  {t.current_version > 0
-                    ? ` · v${t.current_version} live`
-                    : ' · no published version yet'}
-                </p>
-              </button>
-              <div className="flex items-center gap-2 shrink-0">
-                <StatusBadge status={t.status === 'active' ? 'active' : t.status}
-                             label={t.status.replace(/_/g, ' ')} />
-              </div>
-            </div>
-            <div className="mt-3 flex items-center gap-2">
-              <Btn size="sm" variant="secondary" onClick={() => setDetailFor(t)}>
-                Versions & publish
-              </Btn>
-              <Btn size="sm" icon={Wand2} disabled={t.status !== 'active'}
-                   onClick={() => setGenerateFor(t)}>
-                Generate for a deal
-              </Btn>
-              {t.status !== 'active' && (
-                <span className="text-[11px] text-muted">Publish a version first to generate.</span>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <MergeFieldReference />
 
       {creating && <CreateTemplateModal onClose={() => setCreating(false)} />}
       {detailFor && <TemplateDetailModal template={detailFor} onClose={() => setDetailFor(null)} />}

@@ -7,17 +7,9 @@
  *   WORM-compliant, FSC Mauritius reportable. No updates or deletes
  *   are permitted at the database level (RLS enforces this).
  *
- *   Provides:
- *     - Full event history with outcome, actor role, resource type
- *     - Outcome filter (all / success / rejected / failed)
- *     - Category filter (all / bid / webhook / user / api_key / institution)
- *     - Free-text search across event label, resource type, actor role
- *     - CSV export (full filtered result set)
- *     - Pagination via "Load more" (50 records per page)
+ *   All events as a list (search, filters, sorting, CSV export), and a report per person.
  *
- * @dataSource
- *   useAuditEvents → audit_events table, ordered by created_at DESC
- *   Default limit: 50 per fetch. Expandable in 50-record increments.
+ * @dataSource useAuditEvents → audit_events, newest first, up to 500
  *
  * @compliance
  *   FSC Mauritius financial services regulations require a minimum
@@ -29,43 +21,21 @@
  */
 
 import { locale } from "@/shared/lib/market";
-import { useState, useMemo, useCallback } from "react";
-import { ScrollText, Download, Search, X, Filter, Users } from "lucide-react";
+import { useState } from "react";
+import { ScrollText, Download, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuditEvents } from "@/institution/hooks/useInstitution";
 import { portalApi } from "@/shared/lib/portalApi";
 import type { AuditEvent, InstitutionUser, MemberAuditReport, LoginEvent, PortalActionEvent, GovernanceEvent } from "@/institution/types/institution";
-import {
-  SectionHeader, DataTable, DataRow, Td, StatusBadge,
-  KpiCard, FilterPills, EmptyState,
-  SkeletonRow, Btn, inputCls,
-} from "@/institution/components/primitives";
+import { SectionHeader, StatusBadge, EmptyState, SkeletonCard, Btn, inputCls } from "@/institution/components/primitives";
+import { SectionTabs } from "@/shared/components/SectionTabs";
+import { useUrlTab } from "@/shared/lib/useUrlTab";
+import { DataList, Sub, optionsFrom, type Column } from "@/shared/ui/list/DataList";
 import { PageFrame } from "@/shared/components/PageFrame"
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Constants
 // ─────────────────────────────────────────────────────────────────────────────
-
-const OUTCOME_OPTIONS = [
-  { key: "all",      label: "All outcomes" },
-  { key: "success",  label: "Success"      },
-  { key: "rejected", label: "Rejected"     },
-  { key: "failed",   label: "Failed"       },
-  { key: "expired",  label: "Expired"      },
-  { key: "logged",   label: "Logged"       },
-];
-
-const CATEGORY_OPTIONS = [
-  { key: "all",         label: "All categories" },
-  { key: "bid",         label: "Bids"           },
-  { key: "webhook",     label: "Webhooks"        },
-  { key: "user",        label: "Users"           },
-  { key: "api_key",     label: "API keys"        },
-  { key: "institution", label: "Institution"     },
-];
-
-type OutcomeKey = "all" | "success" | "rejected" | "failed" | "expired" | "logged";
-type CategoryKey = "all" | "bid" | "webhook" | "user" | "api_key" | "institution";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers
@@ -125,13 +95,13 @@ function JsonDiff({
 
   return (
     <div className="space-y-1">
-      <p className="text-[11px] font-semibold text-muted uppercase tracking-wider mb-2">{label}</p>
-      <div className="rounded-xl border border-line overflow-hidden text-[12px] font-mono">
+      <p className="text-[13px] font-semibold text-muted mb-2">{label}</p>
+      <div className="rounded-xl border border-line overflow-hidden text-[13px] font-mono">
         {/* Header row */}
         <div className="grid grid-cols-3 bg-ink/3 border-b border-line">
-          <div className="px-3 py-1.5 text-[10px] font-semibold text-muted uppercase tracking-wider">Field</div>
-          <div className="px-3 py-1.5 text-[10px] font-semibold text-amber-700 uppercase tracking-wider border-l border-line">Before</div>
-          <div className="px-3 py-1.5 text-[10px] font-semibold text-emerald-700 uppercase tracking-wider border-l border-line">After</div>
+          <div className="px-3 py-1.5 text-[13px] font-semibold text-muted">Field</div>
+          <div className="px-3 py-1.5 text-[13px] font-semibold text-amber-700 border-l border-line">Before</div>
+          <div className="px-3 py-1.5 text-[13px] font-semibold text-emerald-700 border-l border-line">After</div>
         </div>
         {allKeys.map((key) => {
           const bVal = before?.[key];
@@ -183,8 +153,8 @@ function AuditEventDrawer({
         {/* Header */}
         <div className="flex items-start justify-between px-6 py-5 border-b border-line">
           <div>
-            <p className="text-[11px] font-semibold text-muted uppercase tracking-wider mb-1">Audit event</p>
-            <code className="text-[13px] font-mono text-ink bg-ink/4 px-2 py-0.5 rounded-lg">
+            <p className="text-[13px] font-semibold text-muted mb-1">Audit event</p>
+            <code className="text-[13px] font-semibold text-ink">
               {event.event_label || "—"}
             </code>
           </div>
@@ -205,27 +175,20 @@ function AuditEventDrawer({
             {[
               { label: "Date",      value: date },
               { label: "Time",      value: time },
-              { label: "Outcome",   value: (
-                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full inline-block ${
-                  event.outcome === "success"  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                  : event.outcome === "failed" || event.outcome === "rejected"
-                                               ? "bg-red-50 text-red-600 border border-red-200"
-                  : "bg-amber-50 text-amber-700 border border-amber-200"
-                }`}>{event.outcome}</span>
-              )},
+              { label: "Outcome",   value: <StatusBadge status={event.outcome} /> },
               { label: "Category",  value: event.action_category?.replace(/_/g, " ").replace(/\./g, " › ") ?? "—" },
               { label: "Actor role", value: event.actor_role ?? "system" },
-              { label: "Actor IP",  value: event.actor_ip ? <code className="font-mono text-[12px]">{event.actor_ip}</code> : "—" },
+              { label: "Actor IP",  value: event.actor_ip ? <code className="font-mono text-[13px]">{event.actor_ip}</code> : "—" },
               { label: "Resource",  value: event.resource_type ?? "—" },
               { label: "Resource label", value: event.resource_label ?? "—" },
               { label: "Resource ID", value: event.resource_id
-                ? <code className="font-mono text-[11px] text-muted break-all">{event.resource_id}</code>
+                ? <code className="font-mono text-[13px] text-muted break-all">{event.resource_id}</code>
                 : "—"
               },
-              { label: "Event ID",  value: <code className="font-mono text-[11px] text-muted break-all">{event.id}</code> },
+              { label: "Event ID",  value: <code className="font-mono text-[13px] text-muted break-all">{event.id}</code> },
             ].map(({ label, value }) => (
               <div key={label} className="bg-ink/2 rounded-xl p-3">
-                <p className="text-[10px] font-semibold text-muted uppercase tracking-wider mb-1">{label}</p>
+                <p className="text-[13px] font-semibold text-muted mb-1">{label}</p>
                 <div className="text-[13px] text-ink">{value}</div>
               </div>
             ))}
@@ -234,7 +197,7 @@ function AuditEventDrawer({
           {/* Outcome note */}
           {event.outcome_note && (
             <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
-              <p className="text-[10px] font-semibold text-amber-700 uppercase tracking-wider mb-1">Note</p>
+              <p className="text-[13px] font-semibold text-amber-700 mb-1">Note</p>
               <p className="text-[13px] text-amber-800">{event.outcome_note}</p>
             </div>
           )}
@@ -248,15 +211,15 @@ function AuditEventDrawer({
             />
           ) : (
             <div className="bg-ink/2 border border-line rounded-xl px-4 py-6 text-center">
-              <p className="text-[12px] text-muted">No field-level change data recorded for this event.</p>
+              <p className="text-[13px] text-muted">No field-level change data recorded for this event.</p>
             </div>
           )}
         </div>
 
         {/* Footer */}
         <div className="px-6 py-4 border-t border-line bg-ink/1.5">
-          <p className="text-[11px] text-muted font-mono">
-            WORM-protected · append-only · FSC 7-year retention
+          <p className="text-[13px] text-muted font-mono">
+            Can’t be changed or deleted. Kept for 7 years.
           </p>
         </div>
       </aside>
@@ -268,408 +231,115 @@ function AuditEventDrawer({
 // Page — thin orchestrator
 // ─────────────────────────────────────────────────────────────────────────────
 
-// ─── User report tab ──────────────────────────────────────────
+const words = (v: string) => { const t = v.replace(/[._]/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };
+const When = ({ iso }: { iso: string | null | undefined }) => { const { date, time } = fmtDate(iso); return <span className="whitespace-nowrap">{date}<span className="text-muted">, {time}</span></span>; };
 
-function UserAuditReport() {
-  const [selectedMember, setSelectedMember] = useState<string | null>(null);
+/** What one person did: sign-ins, actions and approvals. */
+function PersonReport() {
+  const [selected, setSelected] = useState("");
   const [tab, setTab] = useState<"logins" | "actions" | "governance">("logins");
-
   const { data: members = [] } = useQuery<Pick<InstitutionUser, "id" | "full_name" | "email">[]>({
-    queryKey: ["institution", "members"],
-    queryFn: () => portalApi.get("/members"),
-    staleTime: 30_000,
+    queryKey: ["institution", "members"], queryFn: () => portalApi.get("/members"), staleTime: 30_000,
   });
-
-  const { data: report, isLoading: reportLoading } = useQuery<MemberAuditReport>({
-    queryKey: ["institution", "member-audit", selectedMember],
-    queryFn: () => portalApi.get(`/members/${selectedMember}/audit?limit=100`),
-    enabled: !!selectedMember,
-    staleTime: 30_000,
+  const { data: report, isLoading } = useQuery<MemberAuditReport>({
+    queryKey: ["institution", "member-audit", selected], queryFn: () => portalApi.get(`/members/${selected}/audit?limit=100`),
+    enabled: !!selected, staleTime: 30_000,
   });
-
-  const OUTCOME_ICON: Record<string, string> = { success: "✓", failed: "✗", rejected: "⊘", logged: "○" };
-
   return (
     <div className="space-y-6">
-      {/* Member selector */}
-      <div className="bg-white border border-line rounded-xl p-5">
-        <label className="text-[12px] font-semibold text-muted uppercase tracking-wider block mb-2">Select team member</label>
-        <select
-          value={selectedMember ?? ""}
-          onChange={e => { setSelectedMember(e.target.value || null); setTab("logins"); }}
-          className={`${inputCls} max-w-sm`}
-        >
-          <option value="">Choose a member…</option>
-          {members.map((m) => (
-            <option key={m.id} value={m.id}>{m.full_name || m.email} — {m.email}</option>
-          ))}
+      <label className="block max-w-sm"><span className="block text-[13px] font-semibold text-ink mb-1.5">Person</span>
+        <select value={selected} onChange={(e) => { setSelected(e.target.value); setTab("logins"); }} className={inputCls}>
+          <option value="">Choose a person…</option>
+          {members.map((m) => <option key={m.id} value={m.id}>{m.full_name ? `${m.full_name}, ${m.email}` : m.email}</option>)}
         </select>
-      </div>
-
-      {!selectedMember && (
-        <div className="bg-white border border-line rounded-xl p-12 text-center">
-          <ScrollText className="w-8 h-8 text-muted/50 mx-auto mb-2" />
-          <p className="text-[13px] text-muted">Select a team member to view their activity report</p>
-        </div>
-      )}
-
-      {selectedMember && reportLoading && (
-        <div className="bg-white border border-line rounded-xl p-8 text-center">
-          <p className="text-[13px] text-muted animate-pulse">Loading report…</p>
-        </div>
-      )}
-
-      {selectedMember && report && (
-        <>
-          {/* Member summary */}
-          <div className="bg-white border border-line rounded-xl p-5 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-full bg-ficium/10 flex items-center justify-center text-[14px] font-bold text-ficium">
-              {(report.member.full_name ?? report.member.email ?? "?").split(" ").map((n) => n[0]).join("").slice(0,2).toUpperCase()}
-            </div>
-            <div className="flex-1">
-              <div className="font-display font-bold text-[15px] text-ink">{report.member.full_name || report.member.email}</div>
-              <div className="text-[12px] text-muted">{report.member.email}</div>
-            </div>
-            <div className="text-right">
-              <div className="text-[11px] text-muted uppercase tracking-wider">Logins</div>
-              <div className="text-[22px] font-display font-bold text-ink">{report.logins.length}</div>
-            </div>
-            <div className="text-right">
-              <div className="text-[11px] text-muted uppercase tracking-wider">Actions</div>
-              <div className="text-[22px] font-display font-bold text-ink">{report.actions.length}</div>
-            </div>
-            <div className="text-right">
-              <div className="text-[11px] text-muted uppercase tracking-wider">Approvals</div>
-              <div className="text-[22px] font-display font-bold text-ink">{report.governance.length}</div>
-            </div>
+      </label>
+      {!selected && <EmptyState icon={ScrollText} title="Choose a person" description="You'll see when they signed in, what they did and what they approved." />}
+      {selected && isLoading && <SkeletonCard />}
+      {selected && report && (
+        <div>
+          <SectionTabs idPrefix="person" label="Report" active={tab} onChange={setTab} tabs={[
+            { key: "logins", label: "Sign-ins", badge: report.logins.length || undefined },
+            { key: "actions", label: "Actions", badge: report.actions.length || undefined },
+            { key: "governance", label: "Approvals", badge: report.governance.length || undefined },
+          ]} />
+          <div role="tabpanel" id={`person-panel-${tab}`} aria-labelledby={`person-tab-${tab}`} className="mt-5">
+            {tab === "logins" && <DataList id="person-logins" label="Sign-ins" items={report.logins} rowKey={(l) => l.id}
+              search={(l) => `${l.ip ?? ""} ${l.city ?? ""} ${l.country ?? ""}`} searchHint="Search address or place"
+              filters={[{ key: "outcome", label: "Outcome", options: optionsFrom(report.logins, (l: LoginEvent) => l.outcome, words), test: (l, v) => l.outcome === v }]}
+              columns={[
+                { key: "when", label: "When", sort: (l) => l.occurred_at, cell: (l) => <When iso={l.occurred_at} /> },
+                { key: "outcome", label: "Outcome", sort: (l) => l.outcome, cell: (l) => <><StatusBadge status={l.outcome} />{l.failure_reason && <Sub>{l.failure_reason}</Sub>}</> },
+                { key: "ip", label: "Address", cell: (l) => l.ip ?? "—" },
+                { key: "place", label: "Place", cell: (l) => [l.city, l.country].filter(Boolean).join(", ") || "—" },
+                { key: "device", label: "Device", cell: (l) => l.user_agent?.split(" ")[0] ?? "—" },
+              ]} empty={<EmptyState title="No sign-ins recorded" />} />}
+            {tab === "actions" && <DataList id="person-actions" label="Actions" items={report.actions} rowKey={(a) => a.id}
+              search={(a) => `${a.action ?? ""} ${a.resource_type ?? ""} ${a.resource_label ?? ""}`} searchHint="Search actions"
+              filters={[{ key: "outcome", label: "Outcome", options: optionsFrom(report.actions, (a: PortalActionEvent) => a.outcome, words), test: (a, v) => a.outcome === v }]}
+              columns={[
+                { key: "action", label: "Action", sort: (a) => a.action, cell: (a) => words(a.action ?? "—") },
+                { key: "what", label: "On", cell: (a) => <>{words(a.resource_type ?? "—")}{a.resource_label && <Sub>{a.resource_label}</Sub>}</> },
+                { key: "when", label: "When", sort: (a) => a.occurred_at, cell: (a) => <When iso={a.occurred_at} /> },
+                { key: "outcome", label: "Outcome", sort: (a) => a.outcome, cell: (a) => <StatusBadge status={a.outcome} /> },
+                { key: "ip", label: "Address", cell: (a) => a.actor_ip ?? "—" },
+              ]} empty={<EmptyState title="No actions recorded" />} />}
+            {tab === "governance" && <DataList id="person-approvals" label="Approvals" items={report.governance} rowKey={(g) => g.id}
+              search={(g) => `${g.category ?? ""} ${g.resource_type ?? ""} ${g.resource_label ?? ""}`} searchHint="Search requests"
+              filters={[{ key: "status", label: "Status", options: optionsFrom(report.governance, (g: GovernanceEvent) => g.status, words), test: (g, v) => g.status === v }]}
+              columns={[
+                { key: "what", label: "Request", sort: (g) => g.category, cell: (g) => <>{words(g.category ?? "—")}{g.resource_label && <Sub>{g.resource_label}</Sub>}</> },
+                { key: "part", label: "Their part", sort: (g) => (g.maker_role != null ? 0 : 1), cell: (g) => (g.maker_role != null ? "Asked" : "Decided") },
+                { key: "status", label: "Status", sort: (g) => g.status, cell: (g) => <StatusBadge status={g.status} /> },
+                { key: "when", label: "When", sort: (g) => g.created_at, cell: (g) => <When iso={g.created_at} /> },
+              ]} empty={<EmptyState title="No approvals recorded" />} />}
           </div>
-
-          {/* Tabs */}
-          <div className="flex gap-1 border-b border-line">
-            {(["logins", "actions", "governance"] as const).map(t => (
-              <button
-                key={t}
-                onClick={() => setTab(t)}
-                className={`px-4 py-2.5 text-[12px] font-semibold capitalize border-b-2 -mb-px transition-colors ${
-                  tab === t ? "border-ficium text-ficium" : "border-transparent text-muted hover:text-ink"
-                }`}
-              >
-                {t === "logins" ? "Login history" : t === "actions" ? "Portal actions" : "Approvals"}{" "}
-                <span className="ml-1 text-[10px] bg-ink/8 text-muted px-1.5 py-0.5 rounded-full">
-                  {t === "logins" ? report.logins.length : t === "actions" ? report.actions.length : report.governance.length}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          {/* Login history */}
-          {tab === "logins" && (
-            <div className="bg-white border border-line rounded-xl overflow-hidden">
-              {report.logins.length === 0 ? (
-                <p className="text-[13px] text-muted text-center py-10">No login events recorded.</p>
-              ) : (
-                <DataTable headers={["Date & time", "Outcome", "IP address", "Location", "Device"]} caption="Login history">
-                  {report.logins.map((l: LoginEvent) => {
-                    const { date, time } = fmtDate(l.occurred_at);
-                    return (
-                      <DataRow key={l.id}>
-                        <Td>
-                          <span className="text-[12px] font-mono text-ink">{date}</span>
-                          <span className="text-[11px] text-muted ml-2">{time}</span>
-                        </Td>
-                        <Td>
-                          <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                            l.outcome === "success" ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                            : "bg-red-50 text-red-600 border border-red-200"
-                          }`}>
-                            {OUTCOME_ICON[l.outcome] ?? "○"} {l.outcome}
-                          </span>
-                          {l.failure_reason && <span className="text-[10px] text-muted ml-2">{l.failure_reason}</span>}
-                        </Td>
-                        <Td><code className="text-[11px] text-muted font-mono">{l.ip ?? "—"}</code></Td>
-                        <Td className="text-[12px] text-muted">{[l.city, l.country].filter(Boolean).join(", ") || "—"}</Td>
-                        <Td className="text-[11px] text-muted max-w-[200px] truncate">{l.user_agent?.split(" ")[0] ?? "—"}</Td>
-                      </DataRow>
-                    );
-                  })}
-                </DataTable>
-              )}
-            </div>
-          )}
-
-          {/* Portal actions */}
-          {tab === "actions" && (
-            <div className="bg-white border border-line rounded-xl overflow-hidden">
-              {report.actions.length === 0 ? (
-                <p className="text-[13px] text-muted text-center py-10">No portal actions recorded.</p>
-              ) : (
-                <DataTable headers={["Date & time", "Action", "Resource", "Outcome", "IP"]} caption="Portal actions">
-                  {report.actions.map((a: PortalActionEvent) => {
-                    const { date, time } = fmtDate(a.occurred_at);
-                    return (
-                      <DataRow key={a.id}>
-                        <Td>
-                          <span className="text-[12px] font-mono text-ink">{date}</span>
-                          <span className="text-[11px] text-muted ml-2">{time}</span>
-                        </Td>
-                        <Td className="text-[12px] font-medium text-ink">{a.action?.replace(/_/g, " ") ?? "—"}</Td>
-                        <Td>
-                          <span className="text-[11px] text-muted">{a.resource_type ?? "—"}</span>
-                          {a.resource_label && <span className="text-[11px] text-ink ml-1 font-medium">{a.resource_label}</span>}
-                        </Td>
-                        <Td>
-                          <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                            a.outcome === "success" ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                            : "bg-red-50 text-red-600 border border-red-200"
-                          }`}>
-                            {a.outcome}
-                          </span>
-                        </Td>
-                        <Td><code className="text-[11px] text-muted font-mono">{a.actor_ip ?? "—"}</code></Td>
-                      </DataRow>
-                    );
-                  })}
-                </DataTable>
-              )}
-            </div>
-          )}
-
-          {/* Governance */}
-          {tab === "governance" && (
-            <div className="bg-white border border-line rounded-xl overflow-hidden">
-              {report.governance.length === 0 ? (
-                <p className="text-[13px] text-muted text-center py-10">No approval actions recorded.</p>
-              ) : (
-                <DataTable headers={["Date", "Action", "Resource", "Status", "Their role"]} caption="Approval actions">
-                  {report.governance.map((g: GovernanceEvent) => {
-                    const { date } = fmtDate(g.created_at);
-                    const isMaker = g.maker_role != null;
-                    return (
-                      <DataRow key={g.id}>
-                        <Td><span className="text-[12px] font-mono text-ink">{date}</span></Td>
-                        <Td className="text-[12px] font-medium text-ink">{g.category?.replace(/_/g, " ") ?? "—"}</Td>
-                        <Td className="text-[11px] text-muted">{g.resource_type ?? "—"}{g.resource_label ? ` · ${g.resource_label}` : ""}</Td>
-                        <Td>
-                          <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                            g.status === "approved" ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                            : g.status === "rejected" ? "bg-red-50 text-red-600 border border-red-200"
-                            : "bg-amber-50 text-amber-700 border border-amber-200"
-                          }`}>
-                            {g.status}
-                          </span>
-                        </Td>
-                        <Td>
-                          <span className="text-[11px] text-muted">{isMaker ? "Maker" : "Checker"}</span>
-                        </Td>
-                      </DataRow>
-                    );
-                  })}
-                </DataTable>
-              )}
-            </div>
-          )}
-        </>
+        </div>
       )}
     </div>
   );
 }
 
+/** The API gives at most this many of the latest events. */
+const MOST = 500;
+const COLUMNS: Column<AuditEvent>[] = [
+  { key: "event", label: "Event", sort: (e) => e.event_label, cell: (e) => <>{words(e.event_label)}{e.outcome_note && <Sub>{e.outcome_note}</Sub>}</> },
+  { key: "resource", label: "On", sort: (e) => e.resource_type, cell: (e) => <>{words(e.resource_type ?? "—")}{e.resource_label && <Sub>{e.resource_label}</Sub>}</> },
+  { key: "by", label: "By", sort: (e) => e.actor_role, cell: (e) => words(e.actor_role ?? "system") },
+  { key: "outcome", label: "Outcome", sort: (e) => e.outcome, cell: (e) => <StatusBadge status={e.outcome} /> },
+  { key: "when", label: "When", sort: (e) => e.created_at, cell: (e) => <When iso={e.created_at} /> },
+];
+
 export default function InstitutionAudit() {
-  const [activeTab, setActiveTab] = useState<"log" | "users">("log");
-  const [limit,    setLimit]    = useState(50);
-  const [outcome,  setOutcome]  = useState<OutcomeKey>("all");
-  const [category, setCategory] = useState<CategoryKey>("all");
-  const [search,   setSearch]   = useState("");
-  const [selectedEvent, setSelectedEvent] = useState<AuditEvent | null>(null);
-
-  const { data: events = [], isLoading } = useAuditEvents(limit);
-
-  const filtered = useMemo(() => {
-    const lc = search.toLowerCase();
-    return events.filter((e) => {
-      const matchOutcome   = outcome  === "all" || e.outcome === outcome;
-      const matchCategory  = category === "all" || (e.action_category ?? "").startsWith(category);
-      const matchSearch    = !search  ||
-        e.event_label.toLowerCase().includes(lc) ||
-        (e.resource_type ?? "").toLowerCase().includes(lc) ||
-        (e.actor_role    ?? "").toLowerCase().includes(lc) ||
-        (e.action_category ?? "").toLowerCase().includes(lc);
-      return matchOutcome && matchCategory && matchSearch;
-    });
-  }, [events, outcome, category, search]);
-
-  const handleExport = useCallback(() => {
-    const filename = `ficium-audit-${new Date().toISOString().slice(0, 10)}.csv`;
-    exportCSV(filtered, filename);
-  }, [filtered]);
-
-  // KPIs
-  const totalEvents = events.length;
-  const successCount = events.filter((e) => e.outcome === "success").length;
-  const failCount    = events.filter((e) => ["rejected", "failed"].includes(e.outcome)).length;
+  const [tab, setTab] = useUrlTab(["log", "person"] as const);
+  const [limit, setLimit] = useState(200);
+  const [open, setOpen] = useState<AuditEvent | null>(null);
+  const { data: events = [], isLoading, isFetching } = useAuditEvents(limit);
+  const area = (e: AuditEvent) => (e.action_category ? e.action_category.split(".")[0]! : null);
 
   return (
-    <PageFrame className="p-6 lg:p-8 max-w-[1440px] mx-auto">
-      {/* Event detail drawer */}
-      <AuditEventDrawer event={selectedEvent} onClose={() => setSelectedEvent(null)} />
-      <SectionHeader
-        title="Audit"
-        subtitle="Immutable activity log · append-only · WORM compliant"
-        actions={
-          activeTab === "log" ? (
-            <Btn variant="secondary" size="sm" icon={Download} onClick={handleExport}>
-              Export CSV
-            </Btn>
-          ) : undefined
-        }
-      />
-
-      {/* Page tabs */}
-      <div className="flex gap-1 border-b border-line mb-6">
-        {([["log", "Audit log", ScrollText], ["users", "User reports", Users]] as const).map(([key, label, Icon]) => (
-          <button
-            key={key}
-            onClick={() => setActiveTab(key as "log" | "users")}
-            className={`flex items-center gap-2 px-4 py-2.5 text-[13px] font-semibold border-b-2 -mb-px transition-colors ${
-              activeTab === key ? "border-ficium text-ficium" : "border-transparent text-muted hover:text-ink"
-            }`}
-          >
-            <Icon className="w-3.5 h-3.5" />
-            {label}
-          </button>
-        ))}
+    <PageFrame>
+      <AuditEventDrawer event={open} onClose={() => setOpen(null)} />
+      <SectionHeader title="Audit log" subtitle="Everything that happened in your bank's portal. Nothing here can be changed or deleted, and it is kept for 7 years."
+        actions={tab === "log" && <Btn variant="secondary" icon={Download} disabled={!events.length}
+          onClick={() => exportCSV(events, `ficium-audit-${new Date().toISOString().slice(0, 10)}.csv`)}>Export loaded events</Btn>} />
+      <SectionTabs idPrefix="audit" label="Audit log" active={tab} onChange={setTab} tabs={[{ key: "log", label: "All events" }, { key: "person", label: "By person" }]} />
+      <div role="tabpanel" id={`audit-panel-${tab}`} aria-labelledby={`audit-tab-${tab}`} className="mt-5">
+        {tab === "person" ? <PersonReport /> : (
+          <DataList id="audit" label="Events" items={events} loading={isLoading} rowKey={(e) => e.id} columns={COLUMNS} onOpen={setOpen}
+            search={(e) => `${e.event_label} ${e.resource_type ?? ""} ${e.resource_label ?? ""} ${e.actor_role ?? ""} ${e.action_category ?? ""} ${e.outcome_note ?? ""}`} searchHint="Search events"
+            filters={[
+              { key: "area", label: "Area", options: optionsFrom(events, area, words), test: (e, v) => area(e) === v },
+              { key: "outcome", label: "Outcome", options: optionsFrom(events, (e) => e.outcome, words), test: (e, v) => e.outcome === v },
+              { key: "by", label: "By", options: optionsFrom(events, (e) => e.actor_role ?? "system", words), test: (e, v) => (e.actor_role ?? "system") === v },
+              { key: "when", label: "When", options: [{ value: "1", label: "Last day" }, { value: "7", label: "Last 7 days" }, { value: "30", label: "Last 30 days" }], test: (e, v) => Date.now() - new Date(e.created_at).getTime() < Number(v) * 86_400_000 },
+            ]}
+            empty={<EmptyState icon={ScrollText} title="Nothing recorded yet" description="Events appear here as things happen." />}
+            footer={events.length >= limit && (
+              <div className="pt-4 text-center">{limit < MOST && <Btn variant="secondary" size="sm" loading={isFetching} onClick={() => setLimit(MOST)}>Load older events</Btn>}
+                <p className="text-[13px] text-muted mt-2">Search and filters cover the latest {events.length} events.</p></div>
+            )} />
+        )}
       </div>
-
-      {activeTab === "users" && <UserAuditReport />}
-
-      {activeTab === "log" && (
-        <>
-          {/* Compliance banner */}
-          <div className="bg-ink/2.5 border border-ink/[0.07] rounded-xl px-5 py-3 flex items-center gap-3 mb-6">
-            <ScrollText className="w-4 h-4 text-muted shrink-0" aria-hidden />
-            <p className="text-[11px] text-muted font-mono tracking-wide uppercase">
-              Append-only · WORM compliant · FSC Mauritius reportable · 7-year retention ·
-              No updates or deletes permitted
-            </p>
-          </div>
-
-          {/* KPIs */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            <KpiCard label="Total events"    value={totalEvents}   />
-            <KpiCard label="Successful"      value={successCount}  />
-            <KpiCard label="Rejected/failed" value={failCount} alert={failCount > 0} />
-            <KpiCard label="Showing"         value={filtered.length} />
-          </div>
-
-          {/* Filters row */}
-          <div className="flex flex-col lg:flex-row lg:items-center gap-3 mb-5">
-            <div className="flex items-center gap-2 flex-wrap">
-              <Filter className="w-4 h-4 text-muted shrink-0" aria-hidden />
-              <FilterPills
-                options={OUTCOME_OPTIONS}
-                value={outcome}
-                onChange={(v) => setOutcome(v as OutcomeKey)}
-              />
-            </div>
-            <div className="flex items-center gap-2 flex-wrap lg:ml-4">
-              <FilterPills
-                options={CATEGORY_OPTIONS}
-                value={category}
-                onChange={(v) => setCategory(v as CategoryKey)}
-              />
-            </div>
-            {/* Search */}
-            <div className="relative lg:ml-auto">
-              <Search className="w-3.5 h-3.5 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search event, resource, role…"
-                aria-label="Search audit events"
-                className="bg-white border border-ink/12 rounded-xl pl-9 pr-9 py-2 text-[13px] outline-hidden focus:border-ficium focus:ring-2 focus:ring-ficium/20 w-full lg:w-60 transition-all"
-              />
-              {search && (
-                <button
-                  onClick={() => setSearch("")}
-                  aria-label="Clear search"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-ink"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Table */}
-          {isLoading ? (
-            <DataTable
-              headers={["Timestamp", "Event", "Category", "Resource", "Actor role", "Outcome", "Note"]}
-              caption="Audit events loading…"
-            >
-              {Array.from({ length: 8 }).map((_, i) => (
-                <SkeletonRow key={i} cols={7} />
-              ))}
-            </DataTable>
-          ) : filtered.length === 0 ? (
-            <EmptyState
-              icon={ScrollText}
-              title="No events match"
-              description={search || outcome !== "all" || category !== "all"
-                ? "Try adjusting your filters or clearing the search"
-                : "Audit events will appear here as actions occur"
-              }
-            />
-          ) : (
-            <>
-              <DataTable
-                headers={["Timestamp", "Event", "Category", "Resource", "Actor role", "Outcome", "Note"]}
-                caption="Institution audit log"
-              >
-                {filtered.map((e) => {
-                  const { date, time } = fmtDate(e.created_at);
-                  return (
-                    <DataRow
-                      key={e.id}
-                      onClick={() => setSelectedEvent(e)}
-                      className="cursor-pointer hover:bg-ficium/2 transition-colors"
-                    >
-                      <Td>
-                        <div className="font-semibold text-[13px] whitespace-nowrap">{date}</div>
-                        <div className="text-[11px] text-muted font-mono">{time}</div>
-                      </Td>
-                      <Td>
-                        <code className="text-[11px] text-ink bg-ink/4 px-2 py-0.5 rounded-lg font-mono">
-                          {e.event_label}
-                        </code>
-                      </Td>
-                      <Td className="text-muted text-[12px]">{e.action_category ?? "—"}</Td>
-                      <Td className="text-ficium font-medium">{e.resource_type ?? "—"}</Td>
-                      <Td className="text-muted text-[12px]">{e.actor_role ?? "system"}</Td>
-                      <Td><StatusBadge status={e.outcome} size="xs" /></Td>
-                      <Td className="text-muted max-w-[200px]">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="block truncate text-[12px]" title={e.outcome_note ?? ""}>
-                            {e.outcome_note ?? "—"}
-                          </span>
-                          <span className="text-muted/40 text-[10px] shrink-0">›</span>
-                        </div>
-                      </Td>
-                    </DataRow>
-                  );
-                })}
-              </DataTable>
-
-              {events.length >= limit && (
-                <div className="flex justify-center mt-5">
-                  <Btn variant="secondary" size="sm" onClick={() => setLimit((l) => l + 50)}>
-                    Load more (showing {limit})
-                  </Btn>
-                </div>
-              )}
-            </>
-          )}
-        </>
-      )}
     </PageFrame>
   );
 }

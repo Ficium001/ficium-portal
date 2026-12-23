@@ -5,16 +5,17 @@ origination flow:
 
 | Stage | What happens | Today |
 |---|---|---|
-| Origination | Find a request, make an offer, answer the client | Marketplace, My bids, Messages |
-| Authorisation | Second pair of eyes (maker-checker) | Inbox: Bids, Credit, Team & setup |
+| Origination | Find a request, make an offer, answer the client | Requests, Bids, Autobid, Messages |
+| Authorisation | Second pair of eyes (maker-checker) | Approvals: Offers to clients, Credit decisions, Team and setup, Autobid changes |
 | Fulfilment | Accepted offer becomes a deal, is processed, and is booked in the bank's core system | Deals: overview, documents, signatures, booking, messages |
 | Servicing | Booked loan is serviced | *(no module yet)* |
 | Reports | Performance | Analytics |
 | Configuration | Product factory, templates, team, integrations | Setup |
 
-Features plug into that lifecycle through **one manifest**. The shell, router,
-Inbox, Setup, deal page, deal lifecycle strip and flow bar read the registry;
-none of them name a feature.
+Features plug into that lifecycle through **one manifest**. The menu, page finder
+(Ctrl K), router, approval queues, Setup, dashboard, deal page and deal lifecycle
+strip read the registry (`src/app/registry/nav.ts` builds the menus); none of them
+name a feature.
 
 ## Steps
 
@@ -34,10 +35,9 @@ none of them name a feature.
    | Extension point | Appears as |
    |---|---|
    | `routes` | Pages. Wrapped in `RequireModule` when `moduleKey` is set |
-   | `nav` | Drawer item under the module's stage |
-   | `flowSteps` | Step with a live count in the flow bar under the top bar |
-   | `inboxQueues` | A tab in Inbox, with a pending count |
-   | `setupSections` | A tab in Setup |
+   | `nav` | Menu item under the module's stage, with an optional count |
+   | `inboxQueues` | A page under Approvals (`/inbox?section=<key>`), with a pending count |
+   | `setupSections` | A page in the Setup menu (`/setup?section=<key>`), in one of its groups |
    | `dealTabs` | A tab on every deal page |
    | `dealSteps` | A step in every deal's lifecycle strip |
 
@@ -55,14 +55,17 @@ catalogue key with no surface.
   opened.
 - Count and step hooks receive `enabled`; pass it to the query so users
   without the module make no calls (they would 403).
-- A page shown inside a hub renders through `PageFrame` and `SectionHeader`;
-  both drop the page's own title when embedded.
+- Every page renders through `PageFrame` and starts with `SectionHeader`. Records people
+  look through use `shared/ui/list/DataList`; tabs use `SectionTabs` with `useUrlTab`.
+- Each menu entry needs `about` (one line) and an `iconKey` from `shared/shell/icons.tsx`.
+- `/inbox?section=` and `/setup?section=` addresses are sent by portal-api in
+  notifications. Never change them.
 - No redirects for renamed routes before go-live: rename and fix the links.
 
 ## Worked example: booking (Oct 2026)
 
 `src/institution/booking/manifest.tsx` — one file adds a **Booking** tab and a
-**Booked** step to every deal, and an **Awaiting booking** step to the flow bar.
+**Booked** step to every deal.
 Backend: portal-api `db/025_deal_booking.sql` + `app/core/booking.py`.
 
 ## Example: a servicing module
@@ -72,11 +75,11 @@ export const servicingModule: ModuleManifest = {
   id: 'servicing',
   stage: 'servicing',
   routes: [{ path: '/loans', moduleKey: 'inst:servicing', element: <LoanBook /> }],
-  nav: [{ label: 'Loan book', path: '/loans', iconKey: 'Landmark', moduleKeys: ['inst:servicing'], order: 10 }],
-  flowSteps: [{ key: 'arrears', label: 'In arrears', path: '/loans', moduleKeys: ['inst:servicing'], order: 10, useCount: useArrearsCount }],
+  nav: [{ label: 'Loan book', path: '/loans', iconKey: 'Handshake', about: 'Booked loans, and which are in arrears.',
+          moduleKeys: ['inst:servicing'], order: 10, useBadge: useArrearsCount }],
   dealSteps: [{ key: 'disbursed', label: 'Disbursed', moduleKey: 'inst:servicing', order: 50, useStep: useDisbursementStep }],
 }
 ```
 
-That one file adds a **Servicing** section to the drawer, an **In arrears**
-step to the flow bar, and a **Disbursed** step to every deal.
+That one file adds a **Servicing** group to the menu, with how many
+loans are in arrears, and a **Disbursed** step to every deal.

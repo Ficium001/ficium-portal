@@ -1,55 +1,10 @@
 import { describe, it, expect } from "vitest";
 import {
-  allowedModules,
   MODULE_CATALOGUE,
   MODULE_BY_KEY,
   INSTITUTION_MODULE_LIST,
   ADMIN_MODULE_LIST,
 } from "./modules";
-
-describe("allowedModules — access control", () => {
-  it("returns only explicitly-permitted modules for a scoped permission list", () => {
-    const perms = ["inst:dashboard", "inst:marketplace"];
-    const result = allowedModules(INSTITUTION_MODULE_LIST, perms);
-    const keys = result.map((m) => m.key);
-    expect(keys).toContain("inst:dashboard");
-    expect(keys).toContain("inst:marketplace");
-    expect(keys).not.toContain("inst:bids");
-  });
-
-  it("returns an empty list when no permissions are granted", () => {
-    expect(allowedModules(INSTITUTION_MODULE_LIST, [])).toEqual([]);
-  });
-
-  it("wildcard '*' for an institution user returns ONLY institution modules", () => {
-    const result = allowedModules(MODULE_CATALOGUE, ["*"], "institution");
-    expect(result.length).toBeGreaterThan(0);
-    expect(result.every((m) => m.category === "institution")).toBe(true);
-    expect(result.some((m) => m.category === "admin")).toBe(false);
-  });
-
-  it("wildcard '*' for a Ficium staff (admin) user returns nothing: platform admin moved to the Portal Admin site", () => {
-    const result = allowedModules(MODULE_CATALOGUE, ["*"], "admin");
-    expect(result).toEqual([]);
-    expect(MODULE_CATALOGUE.some((m) => m.category === "admin")).toBe(false);
-  });
-
-  it("wildcard with unknown user_type falls back to the full list (defensive)", () => {
-    const result = allowedModules(MODULE_CATALOGUE, ["*"]);
-    expect(result).toEqual(MODULE_CATALOGUE);
-  });
-
-  it("ignores permission keys that don't map to any module", () => {
-    const result = allowedModules(INSTITUTION_MODULE_LIST, ["inst:does_not_exist"]);
-    expect(result).toEqual([]);
-  });
-
-  it("does not leak admin modules to an institution scoped-permission list", () => {
-    // Even if an institution somehow has an admin key, the list is filtered to its own surface
-    const result = allowedModules(INSTITUTION_MODULE_LIST, ["admin:institutions"]);
-    expect(result).toEqual([]);
-  });
-});
 
 describe("MODULE_CATALOGUE integrity", () => {
   it("has unique keys across every module", () => {

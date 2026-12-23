@@ -136,7 +136,7 @@ describe('ControlsSetup', () => {
   it('turn all on switches every control back on', async () => {
     api.post.mockResolvedValue({ enabled: ['bid.withdraw'] })
     await render(MIXED)
-    expect(host.textContent).toContain('6 controls · 5 on · 1 off')
+    expect(host.textContent).toContain('5 of 6 on')
     act(() => { startsWith('Turn all on')!.click() })
     act(() => { [...document.querySelectorAll('button')].filter((b) => b.textContent?.trim() === 'Turn all on').pop()!.click() })
     await flush()

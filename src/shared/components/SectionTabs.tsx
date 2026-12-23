@@ -61,7 +61,7 @@ export function SectionTabs<K extends string>({
           >
             {t.label}
             {t.badge && (
-              <span className={`ml-1.5 text-[11px] font-medium ${selected ? "text-ficium" : "text-muted"}`}>
+              <span className={`ml-1.5 text-[13px] font-medium ${selected ? "text-ficium" : "text-muted"}`}>
                 {t.badge}
               </span>
             )}

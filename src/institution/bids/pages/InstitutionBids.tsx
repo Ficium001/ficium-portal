@@ -7,8 +7,10 @@ import { FileText } from 'lucide-react'
 import { Btn, EmptyState, InlineAlert, SectionHeader, SkeletonCard } from '@/institution/components/primitives'
 import { SectionTabs } from '@/shared/components/SectionTabs'
 import { useModuleAccess } from '@/shared/hooks/useModuleAccess'
-import { AwaitingRow, LiveRow, LostRow, ToPriceRow, WonRow } from '../components/Rows'
-import { STAGES, STAGE_LABEL, useHistory, useWorkspace, type Bid, type Stage, type Workspace } from '../lib/bids'
+import { PageFrame } from '@/shared/components/PageFrame'
+import { DataList, optionsFrom } from '@/shared/ui/list/DataList'
+import { LIVE, LOST, ShowOlder, TO_PRICE, WON, awaitingAction, awaitingColumns, toPriceAction, who } from '../components/columns'
+import { STAGES, STAGE_LABEL, WHY_LOST, useHistory, useWorkspace, type Bid, type Stage, type Workspace } from '../lib/bids'
 
 const EMPTY: Record<Stage, { title: string; help: string }> = {
   to_price: { title: 'Nothing to price', help: 'New requests in your products appear here as clients post them.' },
@@ -25,21 +27,51 @@ function firstStage(w: Workspace): Stage {
   return STAGES.find((s) => w.counts[s] > 0) ?? 'to_price'
 }
 
-function Older({ stage, shown, total, row }: { stage: 'won' | 'lost'; shown: number; total: number; row: (b: Bid) => React.ReactNode }) {
+const EmptyStage = ({ stage }: { stage: Stage }) => <EmptyState icon={FileText} title={EMPTY[stage].title} description={EMPTY[stage].help} />
+
+/** Won and lost keep only the latest; older ones are fetched when asked for. */
+function History({ stage, recent, total, canOpenDeal }: { stage: 'won' | 'lost'; recent: Bid[]; total: number; canOpenDeal: boolean }) {
   const h = useHistory(stage)
-  const pages = h.data?.pages ?? []
-  const more = h.data ? h.hasNextPage : total > shown
+  const bids = [...recent, ...(h.data?.pages.flat() ?? [])]
+  const more = h.data ? h.hasNextPage : total > recent.length
+  const open = (b: Bid) => (stage === 'won' && canOpenDeal && b.pipeline_id ? `/deals/${b.pipeline_id}` : `/bids/${b.id}`)
   return (
-    <>
-      {pages.flat().map(row)}
-      {more && (
-        <li className="p-3 text-center">
-          <Btn variant="ghost" size="sm" loading={h.isFetching} onClick={() => (h.data ? h.fetchNextPage() : h.refetch())}>Show older</Btn>
-        </li>
-      )}
-      {h.isError && <li className="px-5 py-3 text-[13px] text-bad">{h.error.message}</li>}
-    </>
+    <DataList id={`bids-${stage}`} label={STAGE_LABEL[stage]} items={bids} rowKey={(b) => b.id} columns={stage === 'won' ? WON : LOST} href={open}
+      search={(b) => `${b.product_label} ${who(b)}`} searchHint="Search product or client"
+      filters={[
+        { key: 'product', label: 'Product', options: optionsFrom(bids, (b) => b.product_label), test: (b, v) => b.product_label === v },
+        ...(stage === 'lost' ? [{ key: 'why', label: 'Why', options: optionsFrom(bids, (b) => WHY_LOST[b.closed_reason ?? 'no_decision'].short), test: (b: Bid, v: string) => WHY_LOST[b.closed_reason ?? 'no_decision'].short === v }] : []),
+      ]}
+      empty={<EmptyStage stage={stage} />}
+      footer={<>
+        {more && <ShowOlder loading={h.isFetching} onClick={() => { void (h.data ? h.fetchNextPage() : h.refetch()) }} />}
+        {h.isError && <p role="alert" className="pt-3 text-[13px] text-red-700">{h.error.message}</p>}
+      </>} />
   )
+}
+
+function StageList({ stage, w, canOpenDeal }: { stage: Stage; w: Workspace; canOpenDeal: boolean }) {
+  const byProduct = <T extends { product_label: string }>(items: T[]) => ({
+    key: 'product', label: 'Product', options: optionsFrom(items, (r) => r.product_label), test: (r: T, v: string) => r.product_label === v,
+  })
+  const words = (r: { product_label: string; consumer_ref: string | null; client_name?: string | null }) => `${r.product_label} ${who(r)}`
+  const hint = 'Search product or client'
+  if (stage === 'to_price') {
+    return <DataList id="bids-to-price" label="To price" items={w.to_price} rowKey={(r) => r.request_id} columns={TO_PRICE} search={words} searchHint={hint}
+      filters={[byProduct(w.to_price), { key: 'tier', label: 'Tier', options: optionsFrom(w.to_price, (r) => r.ficium_risk_tier), test: (r, v) => r.ficium_risk_tier === v }]}
+      rowActions={(r) => toPriceAction(r, w.can.price)} quiet={(r) => !r.licensed} empty={<EmptyStage stage={stage} />} />
+  }
+  if (stage === 'awaiting') {
+    return <DataList id="bids-awaiting" label="Awaiting approval" items={w.awaiting} rowKey={(a) => a.action_id} columns={awaitingColumns(w.market?.apr_label ?? 'APR')} search={words} searchHint={hint}
+      filters={[byProduct(w.awaiting), { key: 'mine', label: 'Asked by', options: [{ value: 'me', label: 'Me' }, { value: 'others', label: 'Others' }], test: (a, v) => a.is_mine === (v === 'me') }]}
+      rowActions={(a) => awaitingAction(a, w.can.approve)} empty={<EmptyStage stage={stage} />} />
+  }
+  if (stage === 'live') {
+    return <DataList id="bids-live" label="Live" items={w.live} rowKey={(b) => b.id} columns={LIVE} href={(b) => `/bids/${b.id}`} search={words} searchHint={hint}
+      filters={[byProduct(w.live), { key: 'improve', label: 'Better terms', options: [{ value: 'yes', label: 'Can be improved' }], test: (b) => b.can_improve }]}
+      empty={<EmptyStage stage={stage} />} />
+  }
+  return <History key={stage} stage={stage} recent={w[stage]} total={w.counts[stage]} canOpenDeal={canOpenDeal} />
 }
 
 export default function InstitutionBids() {
@@ -47,31 +79,24 @@ export default function InstitutionBids() {
   const { data: w, isLoading, isError, error, refetch } = useWorkspace()
   const { allowed: canOpenDeal } = useModuleAccess('inst:pipeline')
 
-  if (isLoading) return <main className="p-4 sm:p-6 lg:p-8 max-w-[1200px] mx-auto space-y-4"><SkeletonCard /><SkeletonCard /></main>
+  if (isLoading) return <PageFrame><SectionHeader title="Bids" /><SkeletonCard /></PageFrame>
   if (isError || !w) {
     return (
-      <main className="p-4 sm:p-6 lg:p-8 max-w-[1200px] mx-auto">
+      <PageFrame>
+        <SectionHeader title="Bids" />
         <InlineAlert variant="error">{error?.message ?? 'Bids could not be loaded.'}</InlineAlert>
         <div className="mt-3"><Btn variant="secondary" size="sm" onClick={() => refetch()}>Try again</Btn></div>
-      </main>
+      </PageFrame>
     )
   }
 
   const asked = params.get('stage') as Stage | null
   const stage = asked && STAGES.includes(asked) ? asked : firstStage(w)
-  const rows = {
-    to_price: w.to_price.map((r) => <ToPriceRow key={r.request_id} r={r} canPrice={w.can.price} />),
-    awaiting: w.awaiting.map((a) => <AwaitingRow key={a.action_id} a={a} canApprove={w.can.approve} aprLabel={w.market?.apr_label ?? 'APR'} />),
-    live:     w.live.map((b) => <LiveRow key={b.id} b={b} />),
-    won:      w.won.map((b) => <WonRow key={b.id} b={b} canOpenDeal={canOpenDeal} />),
-    lost:     w.lost.map((b) => <LostRow key={b.id} b={b} />),
-  }[stage]
-
   return (
-    <main className="p-4 sm:p-6 lg:p-8 max-w-[1200px] mx-auto">
+    <PageFrame>
       <SectionHeader title="Bids"
-        subtitle={w.win_rate_pct == null ? 'From a client’s request to your deal'
-          : `You win ${w.win_rate_pct}% of the offers clients decide on`} />
+        subtitle={w.win_rate_pct == null ? 'From a client’s request to your deal.'
+          : `You win ${w.win_rate_pct}% of the offers clients decide on.`} />
       {w.market?.status !== 'live' && (
         <div className="mb-4"><InlineAlert variant="warning">
           {w.market ? `Bidding is not open in ${w.market.country_name} yet.` : 'Your bank’s country is not set up on Ficium yet. Ask Ficium.'}
@@ -79,17 +104,9 @@ export default function InstitutionBids() {
       )}
       <SectionTabs idPrefix="bids" label="Bid stages" active={stage} onChange={(s) => setParams({ stage: s }, { replace: true })}
                    tabs={STAGES.map((s) => ({ key: s, label: STAGE_LABEL[s], badge: w.counts[s] || undefined }))} />
-      <div role="tabpanel" id={`bids-panel-${stage}`} aria-labelledby={`bids-tab-${stage}`} className="mt-4">
-        {rows.length === 0 ? <EmptyState icon={FileText} title={EMPTY[stage].title} description={EMPTY[stage].help} /> : (
-          <ul className="bg-white rounded-xl border border-ink/[0.07] overflow-hidden">
-            {rows}
-            {(stage === 'won' || stage === 'lost') && (
-              <Older key={stage} stage={stage} shown={w[stage].length} total={w.counts[stage]}
-                     row={(b) => (stage === 'won' ? <WonRow key={b.id} b={b} canOpenDeal={canOpenDeal} /> : <LostRow key={b.id} b={b} />)} />
-            )}
-          </ul>
-        )}
+      <div role="tabpanel" id={`bids-panel-${stage}`} aria-labelledby={`bids-tab-${stage}`} className="mt-5">
+        <StageList key={stage} stage={stage} w={w} canOpenDeal={canOpenDeal} />
       </div>
-    </main>
+    </PageFrame>
   )
 }
