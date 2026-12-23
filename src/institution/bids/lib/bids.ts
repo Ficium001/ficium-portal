@@ -30,16 +30,22 @@ export interface FeeStructure {
 export interface Terms {
   rate: number; rate_type: 'fixed' | 'variable'; amount_offered: number; term_months: number
   rate_valid_days?: number; fee_structure?: FeeStructure; conditions?: string
+  /** Why the amount is lower than the client asked. The client reads it. */
+  counter_reason?: string
   allocations?: { product_type: string; amount_offered: number; rate?: number; term_months?: number }[]
 }
-export interface QuoteResult { problem: string | null; warnings: string[]; terms: FeeStructure | null; accept_by: string | null }
+/** The most this client qualifies for, when that is less than they asked. amount null: no amount fits. */
+export interface Eligible { amount: number | null; limited_by: 'income' | 'product'; share: number | null; asked_share: number | null }
+export interface QuoteResult {
+  problem: string | null; warnings: string[]; terms: FeeStructure | null; accept_by: string | null; eligible?: Eligible | null
+}
 
 export type ClosedReason = 'another_offer' | 'withdrawn' | 'lapsed' | 'client_cancelled' | 'no_decision'
 export interface Bid {
   id: string; request_id: string; status: string; consumer_ref: string | null; client_name?: string | null
   product_label: string; pricing: Pricing; currency: string
   rate: number; rate_type: 'fixed' | 'variable'; amount_offered: number; term_months: number
-  rate_valid_days: number | null; fee_structure: FeeStructure; conditions_text: string | null
+  rate_valid_days: number | null; fee_structure: FeeStructure; conditions_text: string | null; counter_reason?: string | null
   requested_amount: number; requested_term_months: number
   submitted_at: string; submitted_via: string; accept_by: string | null; bid_window_closes_at: string; updated_at: string
   version: number; can_improve: boolean; closed_reason: ClosedReason | null; withdraw_reason: string | null
@@ -86,6 +92,9 @@ export const STAGE_LABEL: Record<Stage, string> = {
   to_price: 'To price', awaiting: 'Awaiting approval', live: 'Live', won: 'Won', lost: 'Lost',
 }
 const HISTORY_PAGE = 25
+
+/** An offer below what the client asked for. */
+export const isCounter = (b: Pick<Bid, 'amount_offered' | 'requested_amount'>) => Number(b.amount_offered) < Number(b.requested_amount)
 
 // ── Data ────────────────────────────────────────────────────────────────────
 

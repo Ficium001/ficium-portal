@@ -7,7 +7,7 @@ export interface OfferForm {
   rate: string; reference: string; margin: string
   rateType: 'fixed' | 'variable'
   amount: string; term: string; validity: string
-  fees: FeeRow[]; late: string; conditions: string
+  fees: FeeRow[]; late: string; conditions: string; counterReason: string
   split: Record<string, { amount: string; rate: string }>
 }
 
@@ -15,7 +15,7 @@ export interface OfferForm {
 const toFraction = (pct: number): number => Math.round(pct * 1e4) / 1e6
 const trim = (n: number) => String(Math.round(n * 1e6) / 1e6)
 
-const blank = { mode: 'rate', rate: '', reference: '', margin: '', rateType: 'fixed', fees: [], late: '', conditions: '', split: {} } as const
+const blank = { mode: 'rate', rate: '', reference: '', margin: '', rateType: 'fixed', fees: [], late: '', conditions: '', counterReason: '', split: {} } as const
 
 export function startForm(r: Pick<ToPrice, 'amount' | 'term_months'>, validity: number): OfferForm {
   return { ...blank, fees: [], split: {}, amount: trim(Number(r.amount)), term: String(r.term_months), validity: String(validity) }
@@ -46,8 +46,11 @@ export function ratePct(f: OfferForm, refs: Record<string, number>): number | nu
   return base === undefined || margin === null ? null : Math.round((base + margin) * 1e4) / 1e4
 }
 
+/** The amount typed, or null while it is not a number. */
+export const typedAmount = (f: OfferForm): number | null => num(f.amount)
+
 /** Terms ready to quote or send, or what is still missing (one thing at a time, top to bottom). */
-export function toTerms(f: OfferForm, refs: Record<string, number>, pricing: Pricing): { terms: Terms } | { missing: string } {
+export function toTerms(f: OfferForm, refs: Record<string, number>, pricing: Pricing, asked?: number): { terms: Terms } | { missing: string } {
   const pct = ratePct(f, refs)
   if (pct === null) return { missing: f.mode === 'rate' ? 'Enter a rate to see what the client would pay.' : 'Choose a reference rate and your margin.' }
   if (pct < 0 || pct > 100) return { missing: 'The rate must be between 0 and 100%.' }
@@ -74,6 +77,7 @@ export function toTerms(f: OfferForm, refs: Record<string, number>, pricing: Pri
         ...(f.late.trim() && pricing !== 'pays_customer' ? { late_charges: f.late.trim() } : {}),
       },
       ...(f.conditions.trim() ? { conditions: f.conditions.trim() } : {}),
+      ...(asked !== undefined && amount < asked && f.counterReason.trim() ? { counter_reason: f.counterReason.trim() } : {}),
       ...(allocations.length ? { allocations } : {}),
     },
   }

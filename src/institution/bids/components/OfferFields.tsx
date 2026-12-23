@@ -2,7 +2,7 @@
 import { FormField, inputCls } from '@/institution/components/primitives'
 import { formatRate } from '@/shared/lib/format'
 import { money, type LimitRow, type Pricing, type ReferenceRate } from '../lib/bids'
-import { ratePct, type OfferForm } from '../lib/form'
+import { ratePct, typedAmount, type OfferForm } from '../lib/form'
 import { FeeEditor } from './FeeEditor'
 
 const range = (lo: string | null, hi: string | null) => (lo && hi ? `${lo} to ${hi}` : lo ? `from ${lo}` : hi ? `up to ${hi}` : null)
@@ -17,13 +17,16 @@ function Limits({ limits, currency }: { limits: LimitRow | undefined; currency: 
   return parts.length ? <p className="text-[13px] text-muted">Your bank’s limits: {parts.join(' · ')}</p> : null
 }
 
-export function OfferFields({ form, set, refs, limits, pricing, currency, improving, lateRequired, split }: {
+export function OfferFields({ form, set, refs, limits, pricing, currency, improving, lateRequired, split, asked }: {
   form: OfferForm; set: (p: Partial<OfferForm>) => void
   refs: ReferenceRate[]; limits: LimitRow | undefined
   pricing: Pricing; currency: string; improving: boolean; lateRequired: boolean
   split: { product_type: string; product_label: string }[]
+  /** What the client asked for. */
+  asked: number
 }) {
   const active = refs.filter((r) => r.is_active)
+  const amount = typedAmount(form)
   const loan = pricing !== 'pays_customer'
   const total = ratePct(form, Object.fromEntries(active.map((r) => [r.code, Number(r.rate_pct)])))
   const radio = (on: boolean) => `flex-1 text-[12.5px] font-semibold px-3 py-2 rounded-lg transition-colors ${on ? 'bg-white text-ink ' : 'text-muted hover:text-ink'}`
@@ -79,6 +82,13 @@ export function OfferFields({ form, set, refs, limits, pricing, currency, improv
           <input className={inputCls} inputMode="numeric" value={form.validity} onChange={(e) => set({ validity: e.target.value })} aria-label="Valid for, days" />
         </FormField>
       </div>
+
+      {!improving && amount !== null && amount > 0 && amount < asked && (
+        <FormField label="Why you offer less" hint="The client reads this with your offer.">
+          <input className={inputCls} maxLength={300} placeholder="This is the most we can lend on your income" value={form.counterReason}
+                 onChange={(e) => set({ counterReason: e.target.value })} aria-label="Why you offer less" />
+        </FormField>
+      )}
 
       {split.length > 0 && (
         <fieldset>

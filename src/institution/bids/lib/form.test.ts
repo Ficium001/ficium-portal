@@ -26,6 +26,11 @@ describe('offer form', () => {
     expect(toTerms({ ...base, rate: 'abc' }, {}, 'instalment_loan')).toHaveProperty('missing')
     expect(toTerms({ ...base, rate: '900' }, {}, 'instalment_loan')).toHaveProperty('missing')
   })
+  it('says why only when the amount is lower than the client asked', () => {
+    const f = { ...base, rate: '9', counterReason: ' Your income ' }
+    expect(ok(toTerms({ ...f, amount: '700000' }, {}, 'instalment_loan', 1_000_000)).counter_reason).toBe('Your income')
+    expect(ok(toTerms(f, {}, 'instalment_loan', 1_000_000)).counter_reason).toBeUndefined()
+  })
   it('has no late charges on a deposit', () => {
     expect(ok(toTerms({ ...base, rate: '4', late: 'x' }, {}, 'pays_customer')).fee_structure?.late_charges).toBeUndefined()
   })

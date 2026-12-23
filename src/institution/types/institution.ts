@@ -387,6 +387,8 @@ export interface Product {
   family_id: string
   code: string
   label: string
+  /** How it earns: only an instalment loan has a repayment to hold against income. */
+  pricing?: 'instalment_loan' | 'revolving' | 'pays_customer'
   description?: string
   currency: string
   active: boolean

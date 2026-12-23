@@ -94,6 +94,28 @@ describe('pricing', () => {
     expect(h.textContent).toContain('Outside your product limits.')
     expect(btn(h, 'Send offer').disabled).toBe(true)
   })
+  it('offers the most the client qualifies for, and tells them why it is less', async () => {
+    const eligible = { amount: 320000, limited_by: 'income', share: 0.4, asked_share: 0.512 }
+    post.mockImplementation((p: string) => Promise.resolve(p === '/marketplace/quote'
+      ? { problem: null, warnings: [], terms: { fees: [], quote }, accept_by: soon, eligible } : { action_id: 'a', status: 'pending_approval', bid_id: null }))
+    const h = await open('/bids/new/r2')
+    expect(h.querySelector('[aria-label="Why you offer less"]')).toBeNull()
+    await type(h, 'Rate, % a year', '8.75'); await wait(420); await wait()
+    expect(h.textContent).toContain('51.20% of the client’s income'); expect(h.textContent).toContain('Your limit is 40.00%')
+    await act(async () => { btn(h, 'Offer MUR 320,000').click() }); await wait(420); await wait()
+    expect((h.querySelector('[aria-label="Amount"]') as HTMLInputElement).value).toBe('320000')
+    expect(h.textContent).toContain('MUR 180,000 less than the client asked')
+    expect(h.textContent).not.toContain('they qualify for up to')                 // done: nothing left to suggest
+    await act(async () => { btn(h, 'Send offer').click() }); await wait()
+    expect(post.mock.calls.find(([p]) => p === '/marketplace/bids')![1]).toMatchObject({
+      amount_offered: 320000, counter_reason: 'This is the most we can lend on your income and current repayments.' })
+  })
+  it('says so when no amount fits', async () => {
+    post.mockResolvedValue({ problem: null, warnings: [], terms: { fees: [], quote }, accept_by: soon, eligible: { amount: null, limited_by: 'income', share: 0.4, asked_share: 0.9 } })
+    const h = await open('/bids/new/r2')
+    await type(h, 'Rate, % a year', '8.75'); await wait(420); await wait()
+    expect(h.textContent).toContain('No amount fits your limits')
+  })
   it('improves through the improve endpoint without resending what cannot change', async () => {
     post.mockImplementation((p: string) => Promise.resolve(p === '/marketplace/quote'
       ? { problem: null, warnings: [], terms: { fees: [], quote }, accept_by: soon } : { action_id: 'a', status: 'live', bid_id: 'b1' }))
