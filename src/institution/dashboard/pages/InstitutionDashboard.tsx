@@ -69,6 +69,7 @@ export default function InstitutionDashboard() {
   const noGroup = people.filter((p) => !p.custom_group_id).length
   const todo: Todo[] = [
     ...QUEUES.map((q) => ({ n: queued[q.path] ?? 0, to: q.path, text: `${many(queued[q.path] ?? 0, 'request waits', 'requests wait')} for a second person in ${q.label}` })),
+    { n: count('my_tasks', 'pipeline'), to: '/tasks', text: `${many(count('my_tasks', 'pipeline'), 'task is', 'tasks are')} with you` },
     { n: count('client_messages', 'marketplace'), to: '/messages', text: `${many(count('client_messages', 'marketplace'), 'client is', 'clients are')} waiting for an answer` },
     { n: count('awaiting_signature', 'esign'), to: '/deals', text: `${many(count('awaiting_signature', 'esign'), 'document waits', 'documents wait')} for a signature` },
     { n: count('awaiting_booking', 'booking'), to: '/deals', text: `${many(count('awaiting_booking', 'booking'), 'finished deal is', 'finished deals are')} not booked in your core system yet` },

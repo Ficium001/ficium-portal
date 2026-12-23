@@ -13,6 +13,7 @@ import { bidApprovalModule }   from '@/institution/approvals/manifest'
 import { approvalChainsModule } from '@/institution/approval-chains/manifest'
 import { dualControlModule }   from '@/institution/dual-control/manifest'
 import { dealsModule }         from '@/institution/pipeline/manifest'
+import { tasksModule }         from '@/institution/tasks/manifest'
 import { docTemplatesModule }  from '@/institution/doc-templates/manifest'
 import { esignModule }         from '@/institution/esign/manifest'
 import { bookingModule }       from '@/institution/booking/manifest'
@@ -28,7 +29,7 @@ import { autobidModule }       from '@/institution/autobid/manifest'
 export const FEATURE_MODULES: readonly ModuleManifest[] = [
   marketplaceModule, bidsModule, autobidModule,
   bidApprovalModule, approvalChainsModule, dualControlModule,
-  dealsModule, docTemplatesModule, esignModule, bookingModule,
+  dealsModule, tasksModule, docTemplatesModule, esignModule, bookingModule,
   analyticsModule, notificationsModule,
   settingsModule, securityModule, productsModule, teamModule, auditModule,
 ]

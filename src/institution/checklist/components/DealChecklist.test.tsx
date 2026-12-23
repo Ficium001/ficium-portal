@@ -56,6 +56,20 @@ describe('DealChecklist', () => {
     expect(buttons()).toEqual(expect.arrayContaining(['Verify', 'Reject', 'Replace file']))
   })
 
+  it('says when a document has left the workflow, and lets it be waived', async () => {
+    await render([doc({ still_asked: false }), doc({ id: 'd2', name: 'Old', still_asked: false, status: 'verified' })])
+    expect(host.textContent?.match(/No longer in this workflow/g)).toHaveLength(1)
+    expect(buttons()).toContain('Waive')
+  })
+
+  it('a document can be given to a colleague until it is done', async () => {
+    await render([doc({}), doc({ id: 'd2', name: 'Done', status: 'verified' })])
+    expect(buttons().filter((b) => b === 'Assign')).toHaveLength(1)
+    act(() => root.unmount()); host.remove()
+    await render([doc({})], true)
+    expect(buttons()).not.toContain('Assign')
+  })
+
   it('waiving needs a reason', async () => {
     await render([doc({})])
     const waive = [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Waive')!

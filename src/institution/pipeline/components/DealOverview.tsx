@@ -1,24 +1,25 @@
 /**
- * DealOverview — the deal page's first tab: terms, borrower, processing stages.
+ * DealOverview — the deal page's first tab: where it stands, tasks, terms, borrower, processing stages.
  */
-import { locale } from "@/shared/lib/market";
-import { CheckCircle2 } from "lucide-react";
 import type { PipelineDetail } from "@/institution/pipeline/types/pipeline";
 import { DealSummaryPanel }      from "./DealSummaryPanel";
 import { BorrowerIdentityPanel } from "./BorrowerIdentityPanel";
 import { StageCard }             from "./StageCard";
 import { CreditDecisionHistory } from "./CreditDecisionHistory";
-
-const fmtDate = (s: string | null) =>
-  s ? new Date(s).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" }) : "—";
+import { DealStanding }          from "./DealStanding";
+import { DealTasks }             from "@/institution/tasks/components/DealTasks";
 
 export function DealOverview({ deal }: { deal: PipelineDetail }) {
   const activeStageId = deal.stages.find(
     (s) => s.status === "active" || s.status === "awaiting_approval",
   )?.id;
+  // The page's own notice already says when and why it was closed.
+  const closed = deal.status === "declined" || deal.status === "withdrawn";
 
   return (
     <div className="space-y-5">
+      {!closed && <DealStanding deal={deal} />}
+      <DealTasks pipelineId={deal.id} closed={closed} />
       <DealSummaryPanel amount={deal.deal_amount} rate={deal.deal_rate} termMonths={deal.deal_term_months} />
       <BorrowerIdentityPanel
         name={deal.borrower_name}
@@ -35,17 +36,6 @@ export function DealOverview({ deal }: { deal: PipelineDetail }) {
         </div>
       </div>
       <CreditDecisionHistory decisions={deal.credit_decisions ?? []} />
-      {deal.status === "completed" && (
-        <div className="flex items-center gap-3 bg-green-50 border border-green-200 rounded-2xl px-4 py-3 text-[13px] text-green-800">
-          <CheckCircle2 size={18} className="text-green-600 shrink-0" />
-          <div>
-            <div className="font-semibold">Processing complete</div>
-            <div className="text-[13px] text-green-700 mt-0.5">
-              Processing completed {fmtDate(deal.completed_at)}.
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

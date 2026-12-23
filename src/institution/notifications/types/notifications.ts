@@ -13,6 +13,9 @@ export type PortalNotificationKind =
   | 'approval_needed'
   | 'compliance_expiring'
   | 'client_message'
+  | 'task_assigned'
+  | 'task_done'
+  | 'task_late'
   | 'system'
 
 export interface PortalNotification {
