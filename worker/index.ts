@@ -1,7 +1,7 @@
 // =============================================================
 // ficium-portal Worker: sign-in through Keycloak (ADR 0008 step 2e)
 //
-// Only /auth/* reaches this code (wrangler assets.run_worker_first);
+// Only /auth/* and /assets/* reach this code (wrangler assets.run_worker_first);
 // every other path is the static site, served as before.
 //
 //   GET  /auth/login?return=/path   start sign-in (PKCE S256, state, nonce)
@@ -305,9 +305,19 @@ async function logout(req: Request, cfg: Cfg): Promise<Response> {
   return new Response(null, { status: 204, headers: h })
 }
 
+/** A built file. For one it does not have, the static site answers with the page itself, marked
+ *  "keep for a year" like every asset: a browser that opened the portal in the middle of a
+ *  release then showed a blank page until its cache was cleared. */
+async function asset(req: Request, env: Env): Promise<Response> {
+  const res = await env.ASSETS.fetch(req)
+  if (!res.headers.get("content-type")?.startsWith("text/html")) return res
+  return new Response("Not found", { status: 404, headers: noStore() })
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(req.url)
+    if (pathname.startsWith("/assets/")) return asset(req, env)
     if (!pathname.startsWith("/auth/")) return env.ASSETS.fetch(req)
 
     const cfg = await config(env, req)

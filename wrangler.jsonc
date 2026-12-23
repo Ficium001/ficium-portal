@@ -1,6 +1,6 @@
 // Bank portal on Cloudflare Workers. The site is static assets; the only code
-// is worker/index.ts, which runs for /auth/* alone (sign-in through Keycloak,
-// ADR 0008 step 2e). Every other path is served from ./dist as before.
+// is worker/index.ts, which runs for /auth/* (sign-in through Keycloak, ADR 0008
+// step 2e) and /assets/* (a missing file is a 404). Every other path is served from ./dist.
 // Deploy: npm run deploy:uat | deploy:prd. Custom domains: wrangler creates the
 // DNS record and certificate.
 //
@@ -16,7 +16,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/auth/*"]
+    "run_worker_first": ["/auth/*", "/assets/*"]
   },
   "workers_dev": false,
   "preview_urls": false,

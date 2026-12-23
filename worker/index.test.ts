@@ -305,3 +305,22 @@ describe("one realm per bank (ADR 0009)", () => {
       "/realms/ficium/protocol/openid-connect/auth")
   })
 })
+
+describe("built files", () => {
+  const get = (contentType: string) => worker.fetch(new Request("https://portal.test/assets/a-1.js"), env({
+    ASSETS: { fetch: async () => new Response("x", {
+      headers: { "content-type": contentType, "cache-control": "public, max-age=31536000, immutable" } }) },
+  }))
+
+  it("are served as they are", async () => {
+    const res = await get("text/javascript")
+    expect(res.status).toBe(200)
+    expect(res.headers.get("cache-control")).toContain("immutable")
+  })
+
+  it("answer 404, never kept, when missing", async () => {
+    const res = await get("text/html; charset=utf-8")
+    expect(res.status).toBe(404)
+    expect(res.headers.get("cache-control")).toBe("no-store")
+  })
+})
