@@ -1,6 +1,7 @@
 /** API keys: shown once, approved by somebody else, revoked at once, administrators only. */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { vi, describe, it, expect, afterEach, beforeEach } from 'vitest'
 import type { ApiKey } from '@/institution/types/institution'
@@ -14,13 +15,14 @@ const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString(
 const key = (over: Partial<ApiKey>): ApiKey => ({
   id: 'k1', label: 'Loan system', key_prefix: 'fic_live_ab12cd34', scopes: ['bids:write'], status: 'active',
   created_at: inDays(-1), expires_at: inDays(364), revoked_at: null, last_used_at: null, last_used_ip: null,
-  rejection_note: null, requested_by: 'Ann', approved_by: 'Bob', revoked_by: null, ...over,
+  rejection_note: null, requested_by: 'Ann', approved_by: 'Bob', revoked_by: null, replaces: null, replaced_by: null, overlap_days: null, ...over,
 })
 const SCOPES = [
   { key: 'bids:read', label: 'Read bids', description: 'See your own bids.', writes: false },
   { key: 'bids:write', label: 'Place bids', description: 'Send bids.', writes: true },
 ]
 
+let router: ReturnType<typeof createMemoryRouter>
 let root: Root; let el: HTMLDivElement
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)) })
 beforeEach(() => { el = document.createElement('div'); document.body.appendChild(el); root = createRoot(el) })
@@ -29,7 +31,8 @@ afterEach(() => { act(() => root.unmount()); el.remove(); vi.resetAllMocks() })
 async function render(keys: ApiKey[], isAdmin = true) {
   api.get.mockImplementation((p: string) => Promise.resolve(p.endsWith('/scopes') ? SCOPES : keys))
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  act(() => { root.render(<QueryClientProvider client={qc}><ApiKeysTab isAdmin={isAdmin} /></QueryClientProvider>) })
+  router = createMemoryRouter([{ path: '/', element: <ApiKeysTab isAdmin={isAdmin} /> }, { path: '/elsewhere', element: <p>Elsewhere</p> }])
+  act(() => { root.render(<QueryClientProvider client={qc}><RouterProvider router={router} /></QueryClientProvider>) })
   for (let i = 0; i < 5; i++) await flush()
 }
 const button = (text: string) => [...el.querySelectorAll('button')].filter((b) => b.textContent?.trim() === text).at(-1)!
@@ -52,8 +55,35 @@ describe('ApiKeysTab', () => {
     expect(api.post).toHaveBeenCalledWith('/api-keys', { label: 'Loan system', scopes: ['bids:write'], expires_days: 365 })
     expect(el.textContent).toContain('fic_live_whole')
     expect(el.textContent).toContain('another administrator has approved it in Approvals')
-    await click("I've stored it")
+    // Not gone by accident: "Done" waits for the tick, and leaving asks first.
+    expect(button('Done').disabled).toBe(true)
+    await act(async () => { await router.navigate('/elsewhere') })
+    expect(el.textContent).toContain('Have you saved it?')
+    expect(el.textContent).toContain('fic_live_whole')
+    await click('Cancel')
+    act(() => { el.querySelector<HTMLInputElement>('section input[type="checkbox"]')!.click() })
+    await click('Done')
     expect(el.textContent).not.toContain('fic_live_whole')
+    await act(async () => { await router.navigate('/elsewhere') })
+    expect(el.textContent).toContain('Elsewhere')
+  })
+
+  it('replaces a key, and says when the old one stops', async () => {
+    await render([key({})])
+    await click('Replace')
+    api.post.mockResolvedValue({ ...key({ id: 'k2', status: 'pending', replaces: 'fic_live_ab12cd34' }), raw_key: 'fic_live_next' })
+    await click('Create the new key')
+    expect(api.post).toHaveBeenCalledWith('/api-keys/k1/replace', { expires_days: 365, overlap_days: 7 })
+    expect(el.textContent).toContain('fic_live_next')
+  })
+
+  it('tells who takes over from whom', async () => {
+    await render([key({ expires_at: inDays(6.5), replaced_by: 'fic_live_99999999', last_used_at: inDays(-1) }),
+      key({ id: 'k2', status: 'pending', replaces: 'fic_live_ab12cd34', overlap_days: 1 })])
+    expect(el.textContent).toContain('Stops in 7 days. Switch your system to fic_live_99999999… before then.')
+    expect(el.textContent).toContain('which works for 1 day more once this one is approved')
+    expect(button('Replace')).toBeUndefined()
+    expect(el.querySelector('a[href*="tab=api-calls&key=k1"]')).not.toBeNull()
   })
 
   it('says what the server refused', async () => {

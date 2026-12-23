@@ -279,6 +279,10 @@ export interface InstitutionWebhook {
   status: 'pending' | 'active' | 'failing' | 'paused' | 'rejected'
   /** Events stored and not delivered yet. */
   waiting: number
+  /** Events given up on; they can be sent again. */
+  not_delivered: number
+  /** Until then the replaced signing secret also signs. */
+  old_secret_until: string | null
   /** A change waiting for a second administrator; the current settings are in use until then. */
   pending_change: ActionChangeRow[] | null
   /** 'failing': Ficium switched it off after three days without an answer. */
@@ -309,6 +313,7 @@ export interface WebhookDelivery {
   attempts: number
   created_at: string
   next_retry_at: string | null
+  resent_at: string | null
   response_status: number | null
   response_body: string | null
 }
@@ -343,11 +348,38 @@ export interface ApiKey {
   requested_by: string | null
   approved_by: string | null
   revoked_by: string | null
+  /** The key it takes over from, and the one that takes over from it (their first characters). */
+  replaces: string | null
+  replaced_by: string | null
+  overlap_days: number | null
 }
 
 /** The answer to creating one: the only time the key itself is shown. */
 export interface CreatedApiKey extends ApiKey {
   raw_key: string
+}
+
+/** One call a bank's system made (portal-api GET /api-keys/calls). */
+export interface ApiCall {
+  id: number
+  at: string
+  request_id: string
+  method: string
+  path: string
+  status: number
+  duration_ms: number
+  client_ip: string | null
+  /** The error code and sentence the caller got; null when the call worked. */
+  error: string | null
+  message: string | null
+  api_key_id: string
+  key_label: string
+  key_prefix: string
+}
+
+export interface ApiCallPage {
+  calls: ApiCall[]
+  next: { until: string; before: number } | null
 }
 
 export interface Product {

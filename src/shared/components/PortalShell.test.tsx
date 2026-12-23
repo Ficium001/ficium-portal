@@ -40,7 +40,7 @@ describe('PortalShell', () => {
     s.perms = ['inst:dashboard', 'inst:settings', 'inst:team']
     await at('/dashboard')
     const shown = [...menu().querySelectorAll('ul:not([hidden]) a')].map((a) => a.textContent)
-    expect(shown).toEqual(['Dashboard', 'Setup', 'Team and groups', 'Sign-in security', 'API keys', 'Webhooks'])
+    expect(shown).toEqual(['Dashboard', 'Setup', 'Team and groups', 'Sign-in security', 'API keys', 'API calls', 'Webhooks'])
     const heads = [...menu().querySelectorAll('button')].map((b) => `${b.textContent} ${b.getAttribute('aria-expanded')}`)
     expect(heads).toEqual(['People and access true', 'Integrations true', 'Rules and approvals false', 'Your bank false'])
     expect(links()).not.toContain('Audit log')

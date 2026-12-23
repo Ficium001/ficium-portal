@@ -1,12 +1,12 @@
 /** The icons a page can use in the menu, by the name its manifest gives. */
 import {
-  Building2, ChartColumn, CreditCard, FileCheck, FileText, FolderCheck, GitBranch, Handshake, KeyRound, LayoutDashboard,
+  Building2, ChartColumn, CreditCard, FileCheck, FileText, FolderCheck, GitBranch, Handshake, KeyRound, LayoutDashboard, ListTree,
   LockKeyhole, MessageSquare, Package, Scale, ScrollText, Settings, ShieldCheck, Store, UserCheck, Users, Webhook, Zap,
   type LucideIcon,
 } from 'lucide-react'
 
 export const NAV_ICONS: Record<string, LucideIcon> = {
-  Building2, ChartColumn, CreditCard, FileCheck, FileText, FolderCheck, GitBranch, Handshake, KeyRound, LayoutDashboard,
+  Building2, ChartColumn, CreditCard, FileCheck, FileText, FolderCheck, GitBranch, Handshake, KeyRound, LayoutDashboard, ListTree,
   LockKeyhole, MessageSquare, Package, Scale, ScrollText, Settings, ShieldCheck, Store, UserCheck, Users, Webhook, Zap,
 }
 

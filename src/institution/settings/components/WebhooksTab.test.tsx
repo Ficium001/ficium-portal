@@ -1,6 +1,7 @@
 /** Webhooks: added and changed with a second administrator, the state in words, the log. */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { vi, describe, it, expect, afterEach, beforeEach } from 'vitest'
 import type { InstitutionWebhook, WebhookDelivery, WebhookEventInfo } from '@/institution/types/institution'
@@ -19,11 +20,11 @@ const HOUR = 3_600_000
 const at = (ms: number) => new Date(Date.now() + ms).toISOString()
 const hook = (over: Partial<InstitutionWebhook>): InstitutionWebhook => ({
   id: 'w1', label: 'Loan system', endpoint_url: 'https://bank.test/in', event_types: ['bid.accepted'], status: 'active',
-  waiting: 0, pending_change: null, paused_reason: null, failing_since: null, last_fired_at: null, rejection_note: null, ...over,
+  waiting: 0, not_delivered: 0, old_secret_until: null, pending_change: null, paused_reason: null, failing_since: null, last_fired_at: null, rejection_note: null, ...over,
 })
 const delivery = (over: Partial<WebhookDelivery>): WebhookDelivery => ({
   id: 'd1', event_type: 'bid.accepted', event_id: 'e-1', status: 'delivered', attempts: 1, created_at: at(-HOUR),
-  next_retry_at: null, response_status: 200, response_body: 'ok', ...over,
+  next_retry_at: null, resent_at: null, response_status: 200, response_body: 'ok', ...over,
 })
 
 describe('events', () => {
@@ -65,7 +66,7 @@ describe('WebhooksTab', () => {
       : p.includes('/deliveries') ? { total: log.length, max_attempts: 10, deliveries: log }
       : hooks))
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    act(() => { root.render(<QueryClientProvider client={qc}><WebhooksTab isAdmin={isAdmin} /></QueryClientProvider>) })
+    act(() => { root.render(<QueryClientProvider client={qc}><RouterProvider router={createMemoryRouter([{ path: '/', element: <WebhooksTab isAdmin={isAdmin} /> }])} /></QueryClientProvider>) })
     for (let i = 0; i < 5; i++) await flush()
   }
   const button = (text: string) => [...el.querySelectorAll('button')].filter((b) => b.textContent?.trim().startsWith(text)).at(-1)!
@@ -87,7 +88,8 @@ describe('WebhooksTab', () => {
     expect(api.post).toHaveBeenCalledWith('/webhooks', {
       label: 'Loan system', endpoint_url: 'https://bank.test/in', event_types: ['request.new', 'bid.accepted', 'deal.booked'] })
     expect(el.textContent).toContain('whsec_once')
-    await click("I've stored it")
+    act(() => { el.querySelector<HTMLInputElement>('section input[type="checkbox"]')!.click() })
+    await click('Done')
     expect(el.textContent).not.toContain('whsec_once')
   })
 
@@ -139,6 +141,34 @@ describe('WebhooksTab', () => {
     await click('Withdraw')
     await click('Withdraw')
     expect(api.delete).toHaveBeenCalledWith('/webhooks/w1')
+  })
+
+  it('gives a new secret while the old one goes on signing', async () => {
+    await render([hook({})])
+    await click('New secret')
+    api.post.mockResolvedValue({ ...hook({ old_secret_until: at(7 * 24 * HOUR) }), signing_secret: 'whsec_new' })
+    await click('Create the new secret')
+    expect(api.post).toHaveBeenCalledWith('/webhooks/w1/secret', { keep_old_days: 7 })
+    expect(el.textContent).toContain('whsec_new')
+  })
+
+  it('ends the old secret early', async () => {
+    await render([hook({ old_secret_until: at(5 * 24 * HOUR + 1000) })])
+    expect(el.textContent).toContain('The old one ends in 5d')
+    api.post.mockResolvedValue(hook({}))
+    await click('End it now')
+    expect(api.post).toHaveBeenCalledWith('/webhooks/w1/secret/end-old', {})
+  })
+
+  it('sends again: everything that was not delivered, or one event', async () => {
+    await render([hook({ not_delivered: 4 })], [delivery({ status: 'failed', attempts: 10 })])
+    expect(el.textContent).toContain('4 events could not be delivered.')
+    api.post.mockResolvedValue({ events: 4 })
+    await click('Send again')
+    expect(api.post).toHaveBeenCalledWith('/webhooks/w1/resend', { delivery_id: null })
+    await click('Log')
+    await click('Send again')
+    expect(api.post).toHaveBeenLastCalledWith('/webhooks/w1/resend', { delivery_id: 'd1' })
   })
 
   it('asks the server nothing for people who are not administrators', async () => {

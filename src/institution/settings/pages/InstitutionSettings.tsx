@@ -4,7 +4,7 @@
  *   Each part is a page of its own in the Setup menu (settings/manifest.tsx).
  * @access protected — inst:settings; API keys and webhooks for administrators only
  * @description
- *   The bank itself: profile (read-only), API keys, webhooks, compliance documents, plan.
+ *   The bank itself: profile (read-only), API keys, API calls, webhooks, compliance documents, plan.
  *   New keys, new endpoints and changes to one are approved by a second administrator (Inbox).
  *
  * @dataSource
@@ -35,6 +35,7 @@ import {
 } from "@/institution/components/primitives";
 import { ClientContactTime }    from "@/institution/settings/components/ClientContactTime";
 import { ApiKeysTab }           from "@/institution/settings/components/ApiKeysTab";
+import { ApiCallsTab }          from "@/institution/settings/components/ApiCallsTab";
 import { WebhooksTab }          from "@/institution/settings/components/WebhooksTab";
 import { PlanUsageTab }         from "@/institution/settings/components/PlanUsageTab";
 import { PageFrame } from "@/shared/components/PageFrame"
@@ -43,12 +44,13 @@ import { PageFrame } from "@/shared/components/PageFrame"
 // Tab types
 // ─────────────────────────────────────────────────────────────────────────────
 
-type Part = "profile" | "documents" | "plan" | "api-keys" | "webhooks";
+type Part = "profile" | "documents" | "plan" | "api-keys" | "api-calls" | "webhooks";
 const PARTS: Record<Part, { title: string; subtitle: string }> = {
   "profile":   { title: "Bank profile", subtitle: "Your bank as Ficium has it. To change a detail, contact your Ficium account manager." },
   "documents": { title: "Compliance documents", subtitle: "Ficium must approve every required document before your bank can bid." },
   "plan":      { title: "Plan and usage", subtitle: "The modules in your plan and how much you used them in the last 30 days." },
   "api-keys":  { title: "API keys", subtitle: "Let your own systems read requests, place bids and update deals." },
+  "api-calls": { title: "API calls", subtitle: "Every call your systems made with an API key, kept for 90 days." },
   "webhooks":  { title: "Webhooks", subtitle: "Be told in your own system when something happens here." },
 };
 
@@ -330,6 +332,7 @@ export default function InstitutionSettings() {
       {tab === "documents" && <DocumentsTab />}
       {tab === "plan"      && <PlanUsageTab />}
       {tab === "api-keys"  && <ApiKeysTab  isAdmin={isAdmin} />}
+      {tab === "api-calls" && <ApiCallsTab isAdmin={isAdmin} />}
       {tab === "webhooks"  && <WebhooksTab isAdmin={isAdmin} />}
     </PageFrame>
   );

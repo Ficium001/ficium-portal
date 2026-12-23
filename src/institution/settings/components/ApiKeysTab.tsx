@@ -6,9 +6,10 @@
  * decisions name the key that recorded them.
  */
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { ExternalLink, Key, Plus } from "lucide-react";
 import {
-  useApiKeys, useApiKeyScopes, useCreateApiKey, useRevokeApiKey,
+  useApiKeys, useApiKeyScopes, useCreateApiKey, useReplaceApiKey, useRevokeApiKey,
 } from "@/institution/hooks/useInstitution";
 import type { ApiKey, ApiKeyScope } from "@/institution/types/institution";
 import { formatDistanceToNow } from "@/institution/lib/utils";
@@ -31,9 +32,12 @@ const DAY_MS = 86_400_000;
 
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const daysLeft = (iso: string) => Math.ceil((new Date(iso).getTime() - Date.now()) / DAY_MS);
 
-function KeyCard({ apiKey, scopes, onRevoke }: { apiKey: ApiKey; scopes: ApiKeyScope[]; onRevoke?: () => void }) {
+function KeyCard({ apiKey, scopes, onRevoke, onReplace }: {
+  apiKey: ApiKey; scopes: ApiKeyScope[]; onRevoke?: () => void; onReplace?: () => void;
+}) {
   const { badge, label } = STATUS[apiKey.status];
   const left = daysLeft(apiKey.expires_at);
   const facts = [
@@ -67,14 +71,30 @@ function KeyCard({ apiKey, scopes, onRevoke }: { apiKey: ApiKey; scopes: ApiKeyS
         <p className="text-[13px] text-amber-700">Another administrator approves it in Approvals. Until then it does not work.</p>
       )}
       {apiKey.rejection_note && <p className="text-[13px] text-red-600">Not approved: {apiKey.rejection_note}</p>}
-      {apiKey.status === "active" && left <= 30 && (
-        <p className="text-[13px] text-amber-700">
-          Stops in {left} {left === 1 ? "day" : "days"}. Create the next key now and switch your system over: both work until this one ends.
+      {apiKey.status === "pending" && apiKey.replaces && (
+        <p className="text-[13px] text-muted">
+          Takes over from {apiKey.replaces}…, which works for {plural(apiKey.overlap_days ?? 0, "day")} more once this one is approved.
         </p>
       )}
-      {onRevoke && (
-        <Btn variant="secondary" size="sm" onClick={onRevoke}>{apiKey.status === "pending" ? "Withdraw" : "Revoke"}</Btn>
+      {apiKey.status === "active" && (apiKey.replaced_by || left <= 30) && (
+        <p className="text-[13px] text-amber-700">
+          Stops in {plural(left, "day")}.{" "}
+          {apiKey.replaced_by ? `Switch your system to ${apiKey.replaced_by}… before then.` : "Replace it now: both keys work while you switch over."}
+        </p>
       )}
+      <div className="flex flex-wrap items-center gap-2">
+        {onReplace && apiKey.status === "active" && !apiKey.replaced_by && (
+          <Btn variant="secondary" size="sm" onClick={onReplace}>Replace</Btn>
+        )}
+        {onRevoke && (
+          <Btn variant="secondary" size="sm" onClick={onRevoke}>{apiKey.status === "pending" ? "Withdraw" : "Revoke"}</Btn>
+        )}
+        {apiKey.last_used_at && (
+          <Link to={`/setup?section=institution&tab=api-calls&key=${apiKey.id}`} className="text-[13px] font-semibold text-ficium hover:underline px-2">
+            See its calls
+          </Link>
+        )}
+      </div>
     </article>
   );
 }
@@ -133,12 +153,50 @@ function CreateKeyModal({ scopes, onClose, onCreated }: {
   );
 }
 
+const OVERLAPS = [{ days: 7, label: "7 days" }, { days: 1, label: "1 day" }, { days: 30, label: "30 days" }];
+
+function ReplaceKeyModal({ apiKey, onClose, onCreated }: {
+  apiKey: ApiKey; onClose: () => void; onCreated: (rawKey: string) => void;
+}) {
+  const [days, setDays] = useState(LIFETIMES[0]!.days);
+  const [overlap, setOverlap] = useState(OVERLAPS[0]!.days);
+  const replace = useReplaceApiKey();
+  const submit = () => replace.mutate({ id: apiKey.id, expires_days: days, overlap_days: overlap },
+    { onSuccess: (key) => { onCreated(key.raw_key); onClose(); } });
+  return (
+    <Modal open onClose={onClose} title={`Replace “${apiKey.label}”`}>
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        {replace.error && <InlineAlert variant="error">{replace.error.message}</InlineAlert>}
+        <p className="text-[13px] text-muted">
+          You get a new key that may do the same. Another administrator approves it in Approvals; from then both keys work,
+          so your system can switch over without a gap.
+        </p>
+        <FormField label="How long should the old key keep working?" hint="Counted from the approval. If the old key leaked, revoke it instead.">
+          <select aria-label="How long should the old key keep working?" value={overlap} onChange={(e) => setOverlap(Number(e.target.value))} className={inputCls}>
+            {OVERLAPS.map((o) => <option key={o.days} value={o.days}>{o.label}</option>)}
+          </select>
+        </FormField>
+        <FormField label="How long should the new key work?">
+          <select aria-label="How long should the new key work?" value={days} onChange={(e) => setDays(Number(e.target.value))} className={inputCls}>
+            {LIFETIMES.map((l) => <option key={l.days} value={l.days}>{l.label}</option>)}
+          </select>
+        </FormField>
+        <div className="flex gap-3">
+          <Btn type="submit" loading={replace.isPending}>Create the new key</Btn>
+          <Btn variant="ghost" onClick={onClose}>Cancel</Btn>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 export function ApiKeysTab({ isAdmin }: { isAdmin: boolean }) {
   const { data: keys = [], isLoading, error } = useApiKeys(isAdmin);
   const { data: scopes = [] } = useApiKeyScopes(isAdmin);
   const revoke = useRevokeApiKey();
   const [creating, setCreating] = useState(false);
   const [rawKey, setRawKey] = useState<string | null>(null);
+  const [replacing, setReplacing] = useState<ApiKey | null>(null);
   const [ending, setEnding] = useState<ApiKey | null>(null);
 
   if (!isAdmin) {
@@ -158,7 +216,7 @@ export function ApiKeysTab({ isAdmin }: { isAdmin: boolean }) {
             API reference <ExternalLink className="w-3 h-3" aria-hidden />
           </a>
         </p>
-        {inUse.length > 0 && createButton}
+        {inUse.length > 0 && !rawKey && createButton}
       </div>
 
       {rawKey && (
@@ -172,7 +230,8 @@ export function ApiKeysTab({ isAdmin }: { isAdmin: boolean }) {
         : inUse.length === 0 && !error
           ? <EmptyState icon={Key} title="No API keys yet"
                         description="Create one to connect your loan system or core banking." action={createButton} />
-          : inUse.map((k) => <KeyCard key={k.id} apiKey={k} scopes={scopes} onRevoke={() => { revoke.reset(); setEnding(k); }} />)}
+          : inUse.map((k) => <KeyCard key={k.id} apiKey={k} scopes={scopes}
+              onRevoke={() => { revoke.reset(); setEnding(k); }} onReplace={rawKey ? undefined : () => setReplacing(k)} />)}
 
       {over.length > 0 && (
         <details>
@@ -184,6 +243,7 @@ export function ApiKeysTab({ isAdmin }: { isAdmin: boolean }) {
       )}
 
       {creating && <CreateKeyModal scopes={scopes} onClose={() => setCreating(false)} onCreated={setRawKey} />}
+      {replacing && <ReplaceKeyModal apiKey={replacing} onClose={() => setReplacing(null)} onCreated={setRawKey} />}
       <ConfirmModal
         open={ending !== null} onClose={() => setEnding(null)} isPending={revoke.isPending}
         title={ending?.status === "pending" ? "Withdraw this key?" : `Revoke “${ending?.label}”?`}

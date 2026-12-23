@@ -1,12 +1,25 @@
-/** A key or secret Ficium shows once and cannot show again. Stays until the person says it is stored. */
-import { useState, type ReactNode } from "react";
+/** A key or secret Ficium shows once and cannot show again. It stays until the person says it is
+ *  saved, and nobody leaves the page by accident before that. */
+import { useEffect, useState, type ReactNode } from "react";
+import { useBlocker } from "react-router-dom";
 import { Check, Copy, KeyRound } from "lucide-react";
-import { Btn } from "@/institution/components/primitives";
+import { Btn, ConfirmModal } from "@/institution/components/primitives";
 
 export function SecretOnce({ title, value, onStored, children }: {
   title: string; value: string; onStored: () => void; children: ReactNode;
 }) {
   const [copied, setCopied] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const leaving = useBlocker(({ currentLocation, nextLocation }) =>
+    currentLocation.pathname + currentLocation.search !== nextLocation.pathname + nextLocation.search);
+
+  // Closing the tab or reloading: the browser asks in its own words.
+  useEffect(() => {
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, []);
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(value);
@@ -23,10 +36,19 @@ export function SecretOnce({ title, value, onStored, children }: {
         {value}
       </code>
       <div className="text-[13px] text-amber-800">{children}</div>
+      <label className="flex items-start gap-2.5 text-[13px] font-semibold text-amber-900 cursor-pointer">
+        <input type="checkbox" className="mt-0.5 accent-ficium" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
+        I have saved it somewhere safe. Ficium cannot show it again.
+      </label>
       <div className="flex flex-wrap gap-2">
         <Btn size="sm" icon={copied ? Check : Copy} onClick={() => void copy()}>{copied ? "Copied" : "Copy"}</Btn>
-        <Btn size="sm" variant="secondary" onClick={onStored}>I've stored it</Btn>
+        <Btn size="sm" variant="secondary" disabled={!saved} onClick={onStored}>Done</Btn>
       </div>
+      <ConfirmModal
+        open={leaving.state === "blocked"} onClose={() => leaving.reset?.()} onConfirm={() => leaving.proceed?.()}
+        title="Have you saved it?" confirmLabel="Leave the page"
+        description="Ficium cannot show it again. Without it you have to create a new one and have it approved."
+      />
     </section>
   );
 }

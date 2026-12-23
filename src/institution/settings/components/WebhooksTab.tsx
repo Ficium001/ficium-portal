@@ -7,10 +7,12 @@
  */
 import { useState } from "react";
 import {
-  Ban, CheckCircle, ChevronDown, ChevronUp, Clock, Pause, Pencil, Play, Plus, Send, Trash2, Webhook, XCircle,
+  Ban, CheckCircle, ChevronDown, ChevronUp, Clock, KeyRound, Pause, Pencil, Play, Plus, Send, Trash2, Webhook,
+  XCircle,
 } from "lucide-react";
 import {
-  useChangeWebhook, useCreateWebhook, useDeleteWebhook, useSwitchWebhook, useTestWebhook,
+  useChangeWebhook, useCreateWebhook, useDeleteWebhook, useEndOldSecret, useReplaceSecret, useResendEvents,
+  useSwitchWebhook, useTestWebhook,
   useWebhookDeliveries, useWebhookEvents, useWebhooks, type WebhookSettings,
 } from "@/institution/hooks/useInstitution";
 import type {
@@ -86,7 +88,7 @@ function testResult(r: WebhookTestResult): string {
 
 // ─── Log ──────────────────────────────────────────────────────────────────────
 
-function DeliveryRow({ d, maxAttempts }: { d: WebhookDelivery; maxAttempts: number }) {
+function DeliveryRow({ d, maxAttempts, onResend }: { d: WebhookDelivery; maxAttempts: number; onResend?: () => void }) {
   const [Icon, tone] =
     d.status === "delivered" ? [CheckCircle, "text-emerald-600"] as const
     : d.status === "abandoned" ? [Ban, "text-ink/40"] as const
@@ -104,13 +106,20 @@ function DeliveryRow({ d, maxAttempts }: { d: WebhookDelivery; maxAttempts: numb
         {d.response_body && d.status !== "delivered" && <p className="text-muted wrap-break-word">{d.response_body.slice(0, 200)}</p>}
         <p className="text-[13px] text-muted">
           {formatDistanceToNow(d.created_at)} · <code className="font-mono select-all break-all" title="webhook-id">{d.event_id}</code>
+          {d.resent_at && ` · sent again ${formatDistanceToNow(d.resent_at)}`}
         </p>
       </div>
+      {onResend && (
+        <button onClick={onResend} className="shrink-0 font-semibold text-ficium hover:underline">Send again</button>
+      )}
     </li>
   );
 }
 
-function DeliveryLog({ webhookId }: { webhookId: string }) {
+const FINAL = new Set<WebhookDelivery["status"]>(["delivered", "failed", "abandoned"]);
+
+function DeliveryLog({ webhookId, paused }: { webhookId: string; paused: boolean }) {
+  const resend = useResendEvents();
   const [limit, setLimit] = useState(25);
   const { data, error } = useWebhookDeliveries(webhookId, limit);
   if (error) return <div className="p-4"><InlineAlert variant="error">{error.message}</InlineAlert></div>;
@@ -118,7 +127,12 @@ function DeliveryLog({ webhookId }: { webhookId: string }) {
   if (data.total === 0) return <p className="p-5 text-[13px] text-muted">Nothing yet. Send a test to check the connection.</p>;
   return (
     <>
-      <ul>{data.deliveries.map((d) => <DeliveryRow key={d.id} d={d} maxAttempts={data.max_attempts} />)}</ul>
+      {resend.error && <div className="p-4"><InlineAlert variant="error">{resend.error.message}</InlineAlert></div>}
+      <ul>{data.deliveries.map((d) => (
+        <DeliveryRow key={d.id} d={d} maxAttempts={data.max_attempts}
+                     onResend={!paused && !resend.isPending && FINAL.has(d.status) && d.event_type !== "ping"
+                       ? () => resend.mutate({ id: webhookId, deliveryId: d.id }) : undefined} />
+      ))}</ul>
       {data.total > data.deliveries.length && (
         <div className="px-5 py-3 text-[13px] text-muted">
           The latest {data.deliveries.length} of {data.total}.{" "}
@@ -222,16 +236,53 @@ function EndpointModal({ hook, onClose, onCreated }: {
 
 // ─── One endpoint ─────────────────────────────────────────────────────────────
 
-function EndpointCard({ hook, onChange }: { hook: InstitutionWebhook; onChange: () => void }) {
+const KEEP_OLD = [
+  { days: 7, label: "7 days: we sign with both" }, { days: 1, label: "1 day: we sign with both" },
+  { days: 30, label: "30 days: we sign with both" }, { days: 0, label: "Stop it now: it leaked" },
+];
+
+function SecretModal({ hook, onClose, onCreated }: {
+  hook: InstitutionWebhook; onClose: () => void; onCreated: (secret: string) => void;
+}) {
+  const [keep, setKeep] = useState(KEEP_OLD[0]!.days);
+  const replace = useReplaceSecret();
+  const submit = () => replace.mutate({ id: hook.id, keep_old_days: keep },
+    { onSuccess: (made) => { onCreated(made.signing_secret); onClose(); } });
+  return (
+    <Modal open onClose={onClose} title={`New signing secret for “${hook.label}”`}>
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        {replace.error && <InlineAlert variant="error">{replace.error.message}</InlineAlert>}
+        <FormField label="How long should the old secret keep working?"
+                   hint={keep > 0 ? "Every message is signed with both, so nothing is lost while you switch."
+                     : "Your system refuses our messages until it has the new secret. We keep trying for 3 days."}>
+          <select aria-label="How long should the old secret keep working?" value={keep} onChange={(e) => setKeep(Number(e.target.value))} className={inputCls}>
+            {KEEP_OLD.map((o) => <option key={o.days} value={o.days}>{o.label}</option>)}
+          </select>
+        </FormField>
+        <p className="text-[13px] text-muted">It takes effect at once, without a second administrator, and is on the audit trail.</p>
+        <div className="flex gap-3">
+          <Btn type="submit" loading={replace.isPending}>Create the new secret</Btn>
+          <Btn variant="ghost" onClick={onClose}>Cancel</Btn>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function EndpointCard({ hook, onChange, onNewSecret }: {
+  hook: InstitutionWebhook; onChange: () => void; onNewSecret?: () => void;
+}) {
   const [showLog, setShowLog] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const test = useTestWebhook();
   const turn = useSwitchWebhook();
   const remove = useDeleteWebhook();
+  const resend = useResendEvents();
+  const endOld = useEndOldSecret();
   const { badge, label } = STATUS[hook.status];
   const approved = hook.status !== "pending" && hook.status !== "rejected";
   const note = explain(hook);
-  const error = test.error ?? turn.error;
+  const error = test.error ?? turn.error ?? resend.error ?? endOld.error;
 
   return (
     <article aria-label={hook.label} className="bg-white rounded-xl border border-line overflow-hidden">
@@ -258,6 +309,19 @@ function EndpointCard({ hook, onChange }: { hook: InstitutionWebhook; onChange: 
             ))}
           </div>
         )}
+        {hook.old_secret_until && (
+          <p className="text-[13px] text-amber-700">
+            Messages are signed with the new and the old secret. The old one ends {formatDistanceToNow(hook.old_secret_until)}.{" "}
+            <button onClick={() => endOld.mutate(hook.id)} className="font-semibold underline">End it now</button>
+          </p>
+        )}
+        {hook.not_delivered > 0 && (
+          <p className="text-[13px] text-amber-700">
+            {events(hook.not_delivered)} could not be delivered.{" "}
+            {hook.status === "paused" ? "Resume to send again."
+              : <button disabled={resend.isPending} onClick={() => resend.mutate({ id: hook.id })} className="font-semibold underline">Send again</button>}
+          </p>
+        )}
         {error && <InlineAlert variant="error">{error.message}</InlineAlert>}
         {test.data && !test.isPending && (
           <InlineAlert variant={test.data.delivered ? "success" : "warning"} onDismiss={test.reset}>{testResult(test.data)}</InlineAlert>
@@ -268,6 +332,7 @@ function EndpointCard({ hook, onChange }: { hook: InstitutionWebhook; onChange: 
             <>
               <Btn variant="secondary" size="sm" icon={Send} loading={test.isPending} onClick={() => test.mutate(hook.id)}>Send test</Btn>
               {!hook.pending_change && <Btn variant="secondary" size="sm" icon={Pencil} onClick={onChange}>Change</Btn>}
+              {onNewSecret && <Btn variant="secondary" size="sm" icon={KeyRound} onClick={onNewSecret}>New secret</Btn>}
               <Btn variant="secondary" size="sm" icon={hook.status === "paused" ? Play : Pause} loading={turn.isPending}
                    onClick={() => turn.mutate({ id: hook.id, on: hook.status === "paused" })}>
                 {hook.status === "paused" ? "Resume" : "Pause"}
@@ -288,7 +353,7 @@ function EndpointCard({ hook, onChange }: { hook: InstitutionWebhook; onChange: 
           {hook.last_fired_at && <span className="ml-auto">Last sent {formatDistanceToNow(hook.last_fired_at)}</span>}
         </button>
       )}
-      {showLog && <DeliveryLog webhookId={hook.id} />}
+      {showLog && <DeliveryLog webhookId={hook.id} paused={hook.status === "paused"} />}
 
       <ConfirmModal
         open={deleting} onClose={() => setDeleting(false)} isPending={remove.isPending}
@@ -308,6 +373,7 @@ export function WebhooksTab({ isAdmin }: { isAdmin: boolean }) {
   /** "new", or the endpoint being changed. */
   const [open, setOpen] = useState<"new" | InstitutionWebhook | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
+  const [renewing, setRenewing] = useState<InstitutionWebhook | null>(null);
 
   if (!isAdmin) {
     return <EmptyState icon={Webhook} title="For administrators"
@@ -321,7 +387,7 @@ export function WebhooksTab({ isAdmin }: { isAdmin: boolean }) {
         <p className="text-[13px] text-muted max-w-[52ch]">
           We call your system when something happens: a new request, an accepted bid, a deal that moved.
         </p>
-        {hooks.length > 0 && addButton}
+        {hooks.length > 0 && !secret && addButton}
       </div>
 
       {secret && (
@@ -337,8 +403,10 @@ export function WebhooksTab({ isAdmin }: { isAdmin: boolean }) {
         : hooks.length === 0 && !error
           ? <EmptyState icon={Webhook} title="No webhooks yet"
                         description="Add your system's address to be told instead of asking." action={addButton} />
-          : hooks.map((w) => <EndpointCard key={w.id} hook={w} onChange={() => setOpen(w)} />)}
+          : hooks.map((w) => <EndpointCard key={w.id} hook={w} onChange={() => setOpen(w)}
+                                              onNewSecret={secret ? undefined : () => setRenewing(w)} />)}
 
+      {renewing && <SecretModal hook={renewing} onClose={() => setRenewing(null)} onCreated={setSecret} />}
       {open && <EndpointModal hook={open === "new" ? undefined : open} onClose={() => setOpen(null)} onCreated={setSecret} />}
     </div>
   );
