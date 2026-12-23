@@ -270,63 +270,84 @@ export interface WebhookEventInfo {
   description: string
 }
 
+/** An endpoint of the bank that Ficium sends events to (portal-api GET /webhooks). */
 export interface InstitutionWebhook {
   id: string
-  institution_id: string
   label: string
   endpoint_url: string
   event_types: string[]
-  active: boolean
-  retry_max: number
-  timeout_ms: number
-  failure_count: number
-  last_fired_at?: string | null
-  last_status?: string | null
-  created_at: string
-  updated_at: string
-  // Only present on creation response
-  signing_secret?: string
+  status: 'pending' | 'active' | 'failing' | 'paused' | 'rejected'
+  /** Events stored and not delivered yet. */
+  waiting: number
+  /** A change waiting for a second administrator; the current settings are in use until then. */
+  pending_change: ActionChangeRow[] | null
+  /** 'failing': Ficium switched it off after three days without an answer. */
+  paused_reason: 'admin' | 'failing' | null
+  failing_since: string | null
+  last_fired_at: string | null
+  rejection_note: string | null
+}
+
+/** The answer to creating one: the only time the signing secret is shown. */
+export interface CreatedWebhook extends InstitutionWebhook {
+  signing_secret: string
+}
+
+export interface WebhookTestResult {
+  delivered: boolean
+  /** HTTP status, or null when nothing answered; `answer` says why. */
+  status: number | null
+  answer: string
+  ms: number
 }
 
 export interface WebhookDelivery {
   id: string
   event_type: string
   event_id: string
-  status: 'delivered' | 'failed' | 'pending'
+  status: 'pending' | 'retrying' | 'delivered' | 'failed' | 'abandoned'
   attempts: number
-  last_attempt_at?: string | null
-  response_status?: number | null
-  response_body?: string | null
-  delivered_at?: string | null
   created_at: string
+  next_retry_at: string | null
+  response_status: number | null
+  response_body: string | null
 }
 
 export interface WebhookDeliveryPage {
   total: number
-  limit: number
-  offset: number
+  max_attempts: number
   deliveries: WebhookDelivery[]
 }
 
-type ApiKeyMcStatus = 'pending_approval' | 'approved' | 'rejected'
+/** Something an API key can be allowed to do (portal-api GET /api-keys/scopes). */
+export interface ApiKeyScope {
+  key: string
+  label: string
+  description: string
+  writes: boolean
+}
 
 export interface ApiKey {
   id: string
   label: string
+  /** The first characters, to recognise it by. */
   key_prefix: string
   scopes: string[]
-  active: boolean
-  mc_status: ApiKeyMcStatus
+  status: 'pending' | 'active' | 'expired' | 'revoked' | 'rejected'
   created_at: string
-  expires_at?: string | null
-  last_used_at?: string | null
-  last_used_ip?: string | null
-  revoked_at?: string | null
-  rejection_note?: string | null
-  requested_by_username?: string | null
-  approved_by_username?: string | null
-  // Only present on creation response
-  raw_key?: string
+  expires_at: string
+  revoked_at: string | null
+  last_used_at: string | null
+  last_used_ip: string | null
+  rejection_note: string | null
+  requested_by: string | null
+  approved_by: string | null
+  revoked_by: string | null
+}
+
+/** The answer to creating one: the only time the key itself is shown. */
+export interface CreatedApiKey extends ApiKey {
+  raw_key: string
 }
 
 export interface Product {

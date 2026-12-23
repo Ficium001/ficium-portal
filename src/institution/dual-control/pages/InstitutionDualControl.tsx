@@ -4,8 +4,8 @@
  * @access protected — inst:dual_control
  * @description
  *   Internal four-eyes approval queue for institution admin actions:
- *   group.create, user.create, user.assign_group, webhook.create/delete,
- *   api_key operations, settings changes.
+ *   group.create, user.create, user.assign_group, new API keys, new and
+ *   changed webhooks, settings changes.
  *
  *   Bid approvals (bid.submit, bid.withdraw) are handled separately
  *   in /approvals (Marketplace → Approval).
@@ -54,9 +54,8 @@ const ACTION_META: Record<string, { icon: string; label: string; risk: "low" | "
   "user.remove":                { icon: "✕",  label: "User removed",           risk: "high"   },
   "user.invite":                { icon: "👤", label: "User invited",           risk: "medium" },
   "webhook.create":             { icon: "🔗", label: "Webhook added",          risk: "high"   },
-  "webhook.delete":             { icon: "✂",  label: "Webhook removed",        risk: "high"   },
+  "webhook.update":             { icon: "🔗", label: "Webhook changed",        risk: "high"   },
   "api_key.create":             { icon: "🔑", label: "API key created",        risk: "high"   },
-  "api_key.revoke":             { icon: "🔒", label: "API key revoked",        risk: "high"   },
   "settings.update":            { icon: "⚙",  label: "Settings updated",       risk: "medium" },
   "institution.modules_update": { icon: "◈",  label: "Modules updated",        risk: "high"   },
   // Marketplace
@@ -179,7 +178,7 @@ function ActionCard({
             Initiated by{" "}
             <span className="font-medium text-ink/70">{action.is_mine ? "you" : (action.maker_role ?? "maker")}</span>
             {" · "}
-            {formatDistanceToNow(action.initiated_at)} ago
+            {formatDistanceToNow(action.initiated_at)}
           </div>
         </div>
 
@@ -187,25 +186,25 @@ function ActionCard({
           {isPending && (
             <div className="flex items-center gap-1 justify-end">
               <Clock className="w-3.5 h-3.5" aria-hidden />
-              Expires in {formatDistanceToNow(action.expires_at)}
+              Expires {formatDistanceToNow(action.expires_at)}
             </div>
           )}
           {state === "expired" && (
             <div className="flex items-center gap-1 justify-end">
               <Clock className="w-3.5 h-3.5" aria-hidden />
-              Expired {formatDistanceToNow(action.expires_at)} ago
+              Expired {formatDistanceToNow(action.expires_at)}
             </div>
           )}
           {state === "approved" && (
             <div className="flex items-center gap-1 justify-end text-emerald-700">
               <CheckCircle className="w-3.5 h-3.5" aria-hidden />
-              Authorised {formatDistanceToNow(decidedAt)} ago
+              Authorised {formatDistanceToNow(decidedAt)}
             </div>
           )}
           {state === "rejected" && (
             <div className="flex items-center gap-1 justify-end text-red-600">
               <XCircle className="w-3.5 h-3.5" aria-hidden />
-              Rejected {formatDistanceToNow(decidedAt)} ago
+              Rejected {formatDistanceToNow(decidedAt)}
             </div>
           )}
           {isUrgent && (

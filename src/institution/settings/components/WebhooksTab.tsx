@@ -1,36 +1,35 @@
 /**
- * WebhooksTab — Settings → Webhooks
+ * Webhooks (Setup › Institution): Ficium tells the bank's systems what happened.
  *
- * Manage webhook endpoints for machine-to-machine event delivery.
- * Features: register, update, test ping, view delivery log, reset failures.
+ * One administrator adds an endpoint and sees its signing secret once; a second one approves it
+ * in the Inbox, and every later change to it. Pausing, resuming and deleting take one, at once.
+ * How messages are sent, signed and retried: portal-api docs/API-INTEGRATION-GUIDE.md.
  */
-
 import { useState } from "react";
 import {
-  Webhook, Plus, CheckCircle, XCircle, Clock, AlertTriangle,
-  Shield, Play, RotateCcw, ChevronDown, ChevronUp, Trash2,
-  Check, Copy,
+  Ban, CheckCircle, ChevronDown, ChevronUp, Clock, Pause, Pencil, Play, Plus, Send, Trash2, Webhook, XCircle,
 } from "lucide-react";
 import {
-  useWebhooks, useCreateWebhook, useUpdateWebhook, useDeleteWebhook,
-  useTestWebhook, useWebhookDeliveries, useResetWebhookFailures, useWebhookEvents,
+  useChangeWebhook, useCreateWebhook, useDeleteWebhook, useSwitchWebhook, useTestWebhook,
+  useWebhookDeliveries, useWebhookEvents, useWebhooks, type WebhookSettings,
 } from "@/institution/hooks/useInstitution";
-import type { InstitutionWebhook, WebhookDelivery, WebhookEventInfo } from "@/institution/types/institution";
+import type {
+  InstitutionWebhook, WebhookDelivery, WebhookEventInfo, WebhookTestResult,
+} from "@/institution/types/institution";
 import { formatDistanceToNow } from "@/institution/lib/utils";
 import {
-  InlineAlert, EmptyState, Modal,
-  FormField, inputCls, Btn, StatusBadge,
+  Btn, ConfirmModal, EmptyState, FormField, InlineAlert, Modal, SkeletonCard, StatusBadge, inputCls,
 } from "@/institution/components/primitives";
+import { SecretOnce } from "./SecretOnce";
 
-// ─── Event types ──────────────────────────────────────────────────────────────
-// The catalog comes from portal-api (GET /webhooks/events). New webhooks start with the
-// marketplace and deal events; approvals and e-signature are opt-in, so an integration
-// is never sent event types it was not built for.
+// ─── Events ───────────────────────────────────────────────────────────────────
+// New endpoints start with the marketplace and deal events; approvals and e-signature are
+// opt-in, so an integration is never sent event types it was not built for.
 
 const DEFAULT_GROUPS = new Set(["Marketplace", "Deals"]);
 
 export function defaultEvents(catalog: WebhookEventInfo[]): string[] {
-  return catalog.filter(e => DEFAULT_GROUPS.has(e.group)).map(e => e.key);
+  return catalog.filter((e) => DEFAULT_GROUPS.has(e.group)).map((e) => e.key);
 }
 
 export function byGroup(catalog: WebhookEventInfo[]): [string, WebhookEventInfo[]][] {
@@ -39,443 +38,308 @@ export function byGroup(catalog: WebhookEventInfo[]): [string, WebhookEventInfo[
   return [...groups.entries()];
 }
 
-// ─── Delivery log ─────────────────────────────────────────────────────────────
+// ─── What the state means, in words ───────────────────────────────────────────
 
-function DeliveryRow({ d }: { d: WebhookDelivery }) {
-  const ok = d.status === "delivered";
+const STATUS: Record<InstitutionWebhook["status"], { badge: string; label: string }> = {
+  pending:  { badge: "pending",  label: "Waiting for approval" },
+  active:   { badge: "active",   label: "Active" },
+  failing:  { badge: "failed",   label: "Not answering" },
+  paused:   { badge: "inactive", label: "Paused" },
+  rejected: { badge: "rejected", label: "Rejected" },
+};
+
+const events = (n: number) => `${n} ${n === 1 ? "event" : "events"}`;
+
+export function explain(w: InstitutionWebhook): string | null {
+  switch (w.status) {
+    case "pending":
+      return "Another administrator approves it in Inbox. Until then nothing is sent.";
+    case "rejected":
+      return `Not approved${w.rejection_note ? `: ${w.rejection_note}` : "."} Delete it and add it again to change it.`;
+    case "failing":
+      return `First failed ${formatDistanceToNow(w.failing_since ?? "")}. ${events(w.waiting)} waiting. We keep trying for 3 days, and send everything as soon as it answers.`;
+    case "paused":
+      return w.paused_reason === "failing"
+        ? `Switched off after 3 days without success. ${events(w.waiting)} waiting, kept for 7 days. Send a test, then resume.`
+        : `Nothing is sent. ${events(w.waiting)} waiting, kept for 7 days.`;
+    default:
+      return w.waiting > 0 ? `${events(w.waiting)} on the way.` : null;
+  }
+}
+
+export function outcome(d: WebhookDelivery, maxAttempts: number): string {
+  const tries = `${d.attempts} ${d.attempts === 1 ? "attempt" : "attempts"}`;
+  switch (d.status) {
+    case "delivered": return d.attempts > 1 ? `Delivered after ${tries}` : "Delivered";
+    case "pending":   return "Waiting to be sent";
+    case "retrying":
+      return `Attempt ${d.attempts} of ${maxAttempts} failed${d.next_retry_at ? `, next one ${formatDistanceToNow(d.next_retry_at)}` : ""}`;
+    case "abandoned": return "Not sent";
+    default:          return `Not delivered, ${tries}`;
+  }
+}
+
+function testResult(r: WebhookTestResult): string {
+  if (r.status === null) return r.answer;
+  return `Your server answered ${r.status} in ${r.ms} ms${r.delivered || !r.answer ? "." : `: ${r.answer.slice(0, 200)}`}`;
+}
+
+// ─── Log ──────────────────────────────────────────────────────────────────────
+
+function DeliveryRow({ d, maxAttempts }: { d: WebhookDelivery; maxAttempts: number }) {
+  const [Icon, tone] =
+    d.status === "delivered" ? [CheckCircle, "text-emerald-600"] as const
+    : d.status === "abandoned" ? [Ban, "text-ink/40"] as const
+    : d.status === "failed" ? [XCircle, "text-red-500"] as const
+    : [Clock, d.status === "retrying" ? "text-amber-600" : "text-muted"] as const;
   return (
-    <div className="flex items-start gap-3 px-4 py-3 border-b border-ink/5 last:border-0 text-[12px]">
-      {ok
-        ? <CheckCircle className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
-        : <XCircle     className="w-3.5 h-3.5 text-red-400   shrink-0 mt-0.5" />
-      }
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 flex-wrap">
-          <code className="text-[11px] font-mono font-semibold text-ficium">{d.event_type}</code>
-          {d.response_status && (
-            <span className={`text-[11px] font-mono font-bold ${ok ? "text-emerald-600" : "text-red-500"}`}>
-              HTTP {d.response_status}
-            </span>
-          )}
-          <span className="text-muted">{d.attempts} attempt{d.attempts !== 1 ? "s" : ""}</span>
-          <span className="text-muted">{formatDistanceToNow(d.created_at)} ago</span>
-        </div>
-        {d.response_body && !ok && (
-          <p className="mt-1 text-[11px] text-red-500 truncate">{d.response_body.slice(0, 120)}</p>
-        )}
+    <li className="flex items-start gap-3 px-5 py-3 border-b border-ink/5 last:border-0 text-[12px]">
+      <Icon className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${tone}`} aria-hidden />
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <p className="flex flex-wrap gap-x-2">
+          <code className="font-mono font-semibold text-ink">{d.event_type}</code>
+          <span className={tone}>{outcome(d, maxAttempts)}</span>
+          {d.response_status !== null && <span className="text-muted">HTTP {d.response_status}</span>}
+        </p>
+        {d.response_body && d.status !== "delivered" && <p className="text-muted wrap-break-word">{d.response_body.slice(0, 200)}</p>}
+        <p className="text-[11px] text-muted">
+          {formatDistanceToNow(d.created_at)} · <code className="font-mono select-all break-all" title="webhook-id">{d.event_id}</code>
+        </p>
       </div>
-    </div>
+    </li>
   );
 }
 
 function DeliveryLog({ webhookId }: { webhookId: string }) {
-  const { data, isLoading } = useWebhookDeliveries(webhookId);
-
-  if (isLoading) {
-    return (
-      <div className="p-4 space-y-2 animate-pulse">
-        {[1, 2, 3].map(i => <div key={i} className="h-8 bg-ink/4 rounded-lg" />)}
-      </div>
-    );
-  }
-  if (!data || data.deliveries.length === 0) {
-    return (
-      <div className="p-6 text-center text-[12px] text-muted">
-        No deliveries yet. Send a test ping to verify connectivity.
-      </div>
-    );
-  }
+  const [limit, setLimit] = useState(25);
+  const { data, error } = useWebhookDeliveries(webhookId, limit);
+  if (error) return <div className="p-4"><InlineAlert variant="error">{error.message}</InlineAlert></div>;
+  if (!data) return <div className="h-16 m-4 bg-ink/4 rounded-lg animate-pulse" />;
+  if (data.total === 0) return <p className="p-5 text-[12px] text-muted">Nothing yet. Send a test to check the connection.</p>;
   return (
-    <div>
-      <div className="px-4 py-2.5 bg-ink/2 border-b border-ink/6">
-        <span className="text-[11px] font-semibold text-muted uppercase tracking-wide">
-          {data.total} total deliveries
-        </span>
-      </div>
-      {data.deliveries.map(d => <DeliveryRow key={d.id} d={d} />)}
-    </div>
-  );
-}
-
-// ─── WebhookCard ──────────────────────────────────────────────────────────────
-
-function WebhookCard({
-  webhook, isAdmin,
-}: {
-  webhook: InstitutionWebhook; isAdmin: boolean
-}) {
-  const [expanded,  setExpanded]  = useState(false);
-  const [testing,   setTesting]   = useState(false);
-  const [testMsg,   setTestMsg]   = useState<string | null>(null);
-  const [error,     setError]     = useState<string | null>(null);
-
-  const update = useUpdateWebhook();
-  const del    = useDeleteWebhook();
-  const test   = useTestWebhook();
-  const reset  = useResetWebhookFailures();
-
-  const isDisabled = !webhook.active;
-  const hasFails   = webhook.failure_count > 0;
-
-  const toggleActive = async () => {
-    try { await update.mutateAsync({ id: webhook.id, active: !webhook.active }); }
-    catch (e: unknown) { setError(e instanceof Error ? e.message : "Update failed."); }
-  };
-
-  const doTest = async () => {
-    setTesting(true); setTestMsg(null); setError(null);
-    try {
-      await test.mutateAsync(webhook.id);
-      setTestMsg("Test ping sent — check delivery log below.");
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Test failed.");
-    } finally {
-      setTesting(false);
-    }
-  };
-
-  const doReset = async () => {
-    try { await reset.mutateAsync(webhook.id); }
-    catch (e: unknown) { setError(e instanceof Error ? e.message : "Reset failed."); }
-  };
-
-  const doDelete = async () => {
-    if (!confirm("Delete this webhook? All delivery history will be lost.")) return;
-    try { await del.mutateAsync(webhook.id); }
-    catch (e: unknown) { setError(e instanceof Error ? e.message : "Delete failed."); }
-  };
-
-  const deliveryIcon = () => {
-    if (isDisabled)                              return <XCircle    className="w-4.5 h-4.5 text-ink/30" />;
-    if (webhook.last_status === "success")       return <CheckCircle className="w-4.5 h-4.5 text-emerald-500" />;
-    if (webhook.last_status === "failed")        return <XCircle    className="w-4.5 h-4.5 text-red-400" />;
-    return                                              <Clock      className="w-4.5 h-4.5 text-muted" />;
-  };
-
-  return (
-    <div className={`bg-white rounded-xl border border-ink/[0.07] overflow-hidden ${isDisabled ? "opacity-70" : ""}`}>
-      {/* Header */}
-      <div className="px-5 pt-4 pb-3">
-        <div className="flex items-start justify-between gap-3 mb-3">
-          <div className="flex items-start gap-3">
-            <div className="shrink-0 mt-0.5">{deliveryIcon()}</div>
-            <div>
-              <div className="font-display font-bold text-[14px] text-ink">{webhook.label}</div>
-              <code className="text-[11px] font-mono text-muted mt-0.5 break-all block">{webhook.endpoint_url}</code>
-            </div>
-          </div>
-          <StatusBadge status={webhook.active ? "active" : "inactive"} size="xs" />
-        </div>
-
-        {/* Events */}
-        <div className="flex flex-wrap gap-1.5 mb-3">
-          {webhook.event_types.map(evt => (
-            <span key={evt} className="bg-ficium/8 text-ficium text-[10px] font-mono font-semibold px-2.5 py-1 rounded-full border border-ficium/15">
-              {evt}
-            </span>
-          ))}
-        </div>
-
-        {/* Stats row */}
-        <div className="flex items-center flex-wrap gap-4 text-[11px] text-muted mb-3">
-          <span>Retry <strong className="text-ink">{webhook.retry_max}×</strong></span>
-          <span>Timeout <strong className="text-ink">{(webhook.timeout_ms / 1000).toFixed(0)}s</strong></span>
-          {webhook.last_fired_at && (
-            <span>Last fired <strong className="text-ink">{formatDistanceToNow(webhook.last_fired_at)} ago</strong></span>
-          )}
-          {hasFails && (
-            <span className="flex items-center gap-1 text-amber-600 font-semibold">
-              <AlertTriangle className="w-3 h-3" />
-              {webhook.failure_count} consecutive failure{webhook.failure_count !== 1 ? "s" : ""}
-              {webhook.failure_count >= 10 ? " — auto-disabled" : ""}
-            </span>
-          )}
-        </div>
-
-        {error  && <p className="text-[11px] text-red-500 mb-2">{error}</p>}
-        {testMsg && <p className="text-[11px] text-emerald-600 mb-2">{testMsg}</p>}
-
-        {/* Actions */}
-        {isAdmin && (
-          <div className="flex flex-wrap gap-2">
-            <Btn variant="ghost" size="sm" onClick={doTest} loading={testing}>
-              <Play className="w-3 h-3" /> Test ping
-            </Btn>
-            <Btn variant="ghost" size="sm" onClick={toggleActive} loading={update.isPending}>
-              {webhook.active ? "Disable" : "Enable"}
-            </Btn>
-            {hasFails && (
-              <Btn variant="ghost" size="sm" onClick={doReset} loading={reset.isPending}>
-                <RotateCcw className="w-3 h-3" /> Reset failures
-              </Btn>
-            )}
-            <Btn variant="ghost" size="sm" onClick={doDelete} loading={del.isPending}>
-              <Trash2 className="w-3 h-3 text-red-400" />
-            </Btn>
-          </div>
-        )}
-      </div>
-
-      {/* Delivery log toggle */}
-      <button
-        onClick={() => setExpanded(e => !e)}
-        className="w-full flex items-center gap-2 px-5 py-3 bg-ink/2 border-t border-ink/6 text-[12px] text-muted hover:text-ink transition-colors"
-      >
-        {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-        Delivery log
-      </button>
-      {expanded && (
-        <div className="border-t border-ink/6">
-          <DeliveryLog webhookId={webhook.id} />
+    <>
+      <ul>{data.deliveries.map((d) => <DeliveryRow key={d.id} d={d} maxAttempts={data.max_attempts} />)}</ul>
+      {data.total > data.deliveries.length && (
+        <div className="px-5 py-3 text-[12px] text-muted">
+          The latest {data.deliveries.length} of {data.total}.{" "}
+          {limit < 100 && <button onClick={() => setLimit(100)} className="font-semibold text-ficium hover:underline">Show more</button>}
         </div>
       )}
-    </div>
+    </>
   );
 }
 
-// ─── CreateWebhookModal ───────────────────────────────────────────────────────
+// ─── Add or change an endpoint ────────────────────────────────────────────────
 
-function CreateWebhookModal({
-  open, onClose, onCreated,
-}: {
-  open: boolean; onClose: () => void
-  onCreated: (secret: string) => void
+function EndpointModal({ hook, onClose, onCreated }: {
+  /** The endpoint to change; none to add one. */
+  hook?: InstitutionWebhook; onClose: () => void; onCreated: (secret: string) => void;
 }) {
-  const [label,      setLabel]      = useState("");
-  const [url,        setUrl]        = useState("");
   const catalog = useWebhookEvents();
   const all = catalog.data ?? [];
-  // null = untouched: show the default selection once the catalog has loaded.
-  const [picked,     setPicked]     = useState<string[] | null>(null);
-  const events = picked ?? defaultEvents(all);
-  const [retryMax,   setRetryMax]   = useState("3");
-  const [timeoutMs,  setTimeoutMs]  = useState("30000");
-  const [error,      setError]      = useState<string | null>(null);
+  const [label, setLabel] = useState(hook?.label ?? "");
+  const [url, setUrl] = useState(hook?.endpoint_url ?? "https://");
+  // null = untouched: the default choice, once the catalog has loaded.
+  const [picked, setPicked] = useState<string[] | null>(hook?.event_types ?? null);
+  const chosen = picked ?? defaultEvents(all);
   const create = useCreateWebhook();
+  const change = useChangeWebhook();
+  const error = create.error ?? change.error;
 
-  const toggle = (key: string) =>
-    setPicked(events.includes(key) ? events.filter(e => e !== key) : [...events, key]);
-  const toggleGroup = (keys: string[]) => {
-    const allOn = keys.every(k => events.includes(k));
-    setPicked(allOn ? events.filter(e => !keys.includes(e)) : [...new Set([...events, ...keys])]);
+  const next: WebhookSettings = { label: label.trim(), endpoint_url: url.trim(), event_types: chosen };
+  const same = (a: string[], b: string[]) => [...a].sort().join() === [...b].sort().join();
+  const changes: Partial<WebhookSettings> = !hook ? next : {
+    ...(next.label !== hook.label && { label: next.label }),
+    ...(next.endpoint_url !== hook.endpoint_url && { endpoint_url: next.endpoint_url }),
+    ...(!same(chosen, hook.event_types) && { event_types: chosen }),
   };
+  const ready = next.label !== "" && /^https:\/\/[^\s/]+/.test(next.endpoint_url) && chosen.length > 0
+    && Object.keys(changes).length > 0;
 
-  const valid = label.trim() && url.startsWith("https://") && events.length > 0;
-
-  const handleSubmit = async () => {
-    if (!valid) return;
-    setError(null);
-    try {
-      const wh = await create.mutateAsync({
-        label: label.trim(), endpoint_url: url, event_types: events,
-        retry_max: parseInt(retryMax, 10), timeout_ms: parseInt(timeoutMs, 10),
-      });
-      onCreated(wh.signing_secret ?? "");
-      onClose();
-      setLabel(""); setUrl(""); setPicked(null);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Failed to create webhook.");
-    }
-  };
+  const submit = () => hook
+    ? change.mutate({ id: hook.id, ...changes }, { onSuccess: onClose })
+    : create.mutate(next, { onSuccess: (made) => { onCreated(made.signing_secret); onClose(); } });
+  const toggle = (keys: string[], on: boolean) =>
+    setPicked(on ? [...new Set([...chosen, ...keys])] : chosen.filter((k) => !keys.includes(k)));
 
   return (
-    <Modal open={open} onClose={onClose} title="Add webhook endpoint">
-      <div className="space-y-4">
-        {error && <InlineAlert variant="error">{error}</InlineAlert>}
-
-        <FormField label="Label" hint="Descriptive name — e.g. MCB LOS Production">
-          <input value={label} onChange={e => setLabel(e.target.value)}
-            placeholder="e.g. MCB LOS Production" className={inputCls} />
+    <Modal open onClose={onClose} title={hook ? "Change this endpoint" : "Add an endpoint"}>
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (ready) submit(); }}>
+        {error && <InlineAlert variant="error">{error.message}</InlineAlert>}
+        <FormField label="Name">
+          <input aria-label="Name" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={120}
+                 placeholder="Loan origination system" className={inputCls} />
         </FormField>
-
-        <FormField label="Endpoint URL" hint="Must be HTTPS. TLS 1.2+ required.">
-          <input value={url} onChange={e => setUrl(e.target.value)}
-            placeholder="https://your-system.example.com/ficium/webhook"
-            type="url" className={inputCls} />
+        <FormField label="Address" hint="https only, with a valid certificate, reachable from the internet.">
+          <input aria-label="Address" type="url" value={url} onChange={(e) => setUrl(e.target.value)}
+                 placeholder="https://api.yourbank.com/ficium" className={inputCls} />
         </FormField>
-
-        <div>
-          <div className="text-[12px] font-semibold text-ink mb-2">Events to subscribe</div>
-          {catalog.isLoading && <div className="text-[12px] text-muted">Loading events…</div>}
-          {catalog.isError && <InlineAlert variant="error">Couldn't load the event list. Try again.</InlineAlert>}
-          <div className="space-y-4">
-            {byGroup(all).map(([group, list]) => {
-              const keys = list.map(e => e.key);
-              const allOn = keys.every(k => events.includes(k));
-              return (
-                <div key={group}>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <div className="text-[11px] font-semibold uppercase tracking-wide text-muted">{group}</div>
-                    <button type="button" onClick={() => toggleGroup(keys)}
-                      className="text-[11px] font-semibold text-ficium hover:underline">
-                      {allOn ? "None" : "All"}
-                    </button>
-                  </div>
-                  <div className="space-y-1.5">
-                    {list.map(evt => {
-                      const selected = events.includes(evt.key);
-                      return (
-                        <button key={evt.key} type="button" onClick={() => toggle(evt.key)}
-                          aria-pressed={selected}
-                          className={`w-full flex items-center gap-3 text-left px-3.5 py-2.5 rounded-xl border transition-all ${
-                            selected ? "border-ficium/30 bg-ficium/4" : "border-ink/10 hover:border-ficium/20"
-                          }`}
-                        >
-                          <div className={`w-4 h-4 rounded border-2 shrink-0 flex items-center justify-center ${
-                            selected ? "border-ficium bg-ficium" : "border-ink/20"
-                          }`}>
-                            {selected && <Check className="w-3 h-3 text-white" />}
-                          </div>
-                          <div>
-                            <div className="text-[12px] font-semibold text-ink">
-                              {evt.label} <code className="text-[10px] font-mono font-normal text-ficium">{evt.key}</code>
-                            </div>
-                            <div className="text-[11px] text-muted">{evt.description}</div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
+        <fieldset className="space-y-3">
+          <legend className="text-[12px] font-semibold text-ink">What should we tell it?</legend>
+          {catalog.isLoading && <p className="text-[12px] text-muted">Loading…</p>}
+          {catalog.error && <InlineAlert variant="error">{catalog.error.message}</InlineAlert>}
+          {byGroup(all).map(([group, list]) => {
+            const keys = list.map((e) => e.key);
+            const every = keys.every((k) => chosen.includes(k));
+            return (
+              <div key={group}>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">{group}</span>
+                  <button type="button" onClick={() => toggle(keys, !every)} className="text-[11px] font-semibold text-ficium hover:underline">
+                    {every ? "None" : "All"}
+                  </button>
                 </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <FormField label="Retry max" hint="0–10">
-            <input type="number" value={retryMax} onChange={e => setRetryMax(e.target.value)}
-              min={0} max={10} className={inputCls} />
-          </FormField>
-          <FormField label="Timeout (ms)" hint="1000–120000">
-            <input type="number" value={timeoutMs} onChange={e => setTimeoutMs(e.target.value)}
-              min={1000} max={120000} step={1000} className={inputCls} />
-          </FormField>
-        </div>
-
-        <div className="bg-ficium/4 border border-ficium/15 rounded-xl p-3.5 flex gap-2.5">
-          <Shield className="w-4 h-4 text-ficium shrink-0 mt-0.5" aria-hidden />
-          <p className="text-[12px] text-ink/70">
-            Ficium signs every payload with{" "}
-            <code className="font-mono text-[11px] text-ficium">X-Ficium-Signature-256</code>.
-            The signing secret is shown <strong>once</strong> after creation — store it securely.
-          </p>
-        </div>
-
-        <div className="flex gap-3 pt-1">
-          <Btn variant="primary" onClick={handleSubmit} disabled={!valid} loading={create.isPending}>
-            Register endpoint
+                {list.map((e) => (
+                  <label key={e.key} className="flex items-start gap-3 py-1.5 cursor-pointer text-[12px]">
+                    <input type="checkbox" className="mt-0.5 accent-ficium" checked={chosen.includes(e.key)}
+                           onChange={(ev) => toggle([e.key], ev.target.checked)} />
+                    <span>
+                      <span className="font-semibold text-ink">{e.label}</span>{" "}
+                      <code className="text-[10px] font-mono text-muted">{e.key}</code>
+                      <span className="block text-muted">{e.description}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            );
+          })}
+        </fieldset>
+        <p className="text-[12px] text-muted">
+          {hook
+            ? "Another administrator approves the change in Inbox. The current settings stay in use until then."
+            : "You will see the signing secret once, right after this. Sending starts when another administrator has approved it in Inbox."}
+        </p>
+        <div className="flex gap-3">
+          <Btn type="submit" disabled={!ready} loading={create.isPending || change.isPending}>
+            {hook ? "Ask for approval" : "Add endpoint"}
           </Btn>
           <Btn variant="ghost" onClick={onClose}>Cancel</Btn>
         </div>
-      </div>
+      </form>
     </Modal>
   );
 }
 
-// ─── SecretBanner ─────────────────────────────────────────────────────────────
+// ─── One endpoint ─────────────────────────────────────────────────────────────
 
-function SecretBanner({ secret, onDismiss }: { secret: string; onDismiss: () => void }) {
-  const [copied, setCopied] = useState(false);
-  const copy = () => {
-    void navigator.clipboard.writeText(secret);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
-  };
+function EndpointCard({ hook, onChange }: { hook: InstitutionWebhook; onChange: () => void }) {
+  const [showLog, setShowLog] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const test = useTestWebhook();
+  const turn = useSwitchWebhook();
+  const remove = useDeleteWebhook();
+  const { badge, label } = STATUS[hook.status];
+  const approved = hook.status !== "pending" && hook.status !== "rejected";
+  const note = explain(hook);
+  const error = test.error ?? turn.error;
+
   return (
-    <div className="bg-amber-50 border border-amber-200 rounded-xl p-5 mb-4">
-      <div className="flex items-center gap-2 mb-3">
-        <Shield className="w-4 h-4 text-amber-700 shrink-0" />
-        <span className="text-[13px] font-bold text-amber-800">
-          Copy your signing secret — shown once only
-        </span>
+    <article aria-label={hook.label} className="bg-white rounded-xl border border-ink/[0.07] overflow-hidden">
+      <div className="p-5 space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="font-display font-bold text-[14px] text-ink wrap-break-word">{hook.label}</h3>
+            <code className="text-[11px] font-mono text-muted break-all">{hook.endpoint_url}</code>
+          </div>
+          <StatusBadge status={badge} label={label} size="xs" />
+        </div>
+        {note && <p className={`text-[12px] ${hook.status === "active" ? "text-muted" : "text-amber-700"}`}>{note}</p>}
+        <ul className="flex flex-wrap gap-1.5" aria-label="Events">
+          {hook.event_types.map((e) => (
+            <li key={e} className="bg-ficium/8 text-ficium text-[10px] font-mono font-semibold px-2.5 py-0.5 rounded-full border border-ficium/15">{e}</li>
+          ))}
+        </ul>
+
+        {hook.pending_change && (
+          <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-[12px] text-amber-800">
+            <p className="font-semibold">A change waits for another administrator</p>
+            {hook.pending_change.map((r) => (
+              <p key={r.field} className="wrap-break-word">{r.field}: {r.before ?? "nothing"} → <strong>{r.after}</strong></p>
+            ))}
+          </div>
+        )}
+        {error && <InlineAlert variant="error">{error.message}</InlineAlert>}
+        {test.data && !test.isPending && (
+          <InlineAlert variant={test.data.delivered ? "success" : "warning"} onDismiss={test.reset}>{testResult(test.data)}</InlineAlert>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          {approved && (
+            <>
+              <Btn variant="secondary" size="sm" icon={Send} loading={test.isPending} onClick={() => test.mutate(hook.id)}>Send test</Btn>
+              {!hook.pending_change && <Btn variant="secondary" size="sm" icon={Pencil} onClick={onChange}>Change</Btn>}
+              <Btn variant="secondary" size="sm" icon={hook.status === "paused" ? Play : Pause} loading={turn.isPending}
+                   onClick={() => turn.mutate({ id: hook.id, on: hook.status === "paused" })}>
+                {hook.status === "paused" ? "Resume" : "Pause"}
+              </Btn>
+            </>
+          )}
+          <Btn variant="ghost" size="sm" icon={Trash2} onClick={() => { remove.reset(); setDeleting(true); }}>
+            {hook.status === "pending" ? "Withdraw" : "Delete"}
+          </Btn>
+        </div>
       </div>
-      <div className="flex items-center gap-2">
-        <code className="flex-1 bg-white border border-amber-200 rounded-lg px-3 py-2.5 text-[11px] font-mono text-ink break-all">
-          {secret}
-        </code>
-        <button onClick={copy} className="flex items-center gap-1.5 text-[12px] font-semibold text-amber-700 hover:text-amber-900 shrink-0">
-          {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-          {copied ? "Copied" : "Copy"}
+
+      {approved && (
+        <button onClick={() => setShowLog((v) => !v)} aria-expanded={showLog}
+                className="w-full flex items-center gap-2 px-5 py-3 bg-ink/2 border-t border-ink/6 text-[12px] text-muted hover:text-ink">
+          {showLog ? <ChevronUp className="w-3.5 h-3.5" aria-hidden /> : <ChevronDown className="w-3.5 h-3.5" aria-hidden />}
+          Log
+          {hook.last_fired_at && <span className="ml-auto">Last sent {formatDistanceToNow(hook.last_fired_at)}</span>}
         </button>
-      </div>
-      <div className="flex items-center justify-between mt-3">
-        <p className="text-[11px] text-amber-700">
-          Use this to verify <code className="font-mono">X-Ficium-Signature-256</code> on incoming events.
-        </p>
-        <button onClick={onDismiss} className="text-[11px] text-amber-600 underline">I've saved it</button>
-      </div>
-    </div>
+      )}
+      {showLog && <DeliveryLog webhookId={hook.id} />}
+
+      <ConfirmModal
+        open={deleting} onClose={() => setDeleting(false)} isPending={remove.isPending}
+        title={`${hook.status === "pending" ? "Withdraw" : "Delete"} “${hook.label}”?`}
+        description={remove.error?.message ?? (hook.status === "pending"
+          ? "The approval request is withdrawn too."
+          : "Its log goes too, and what is still waiting is never sent. To stop for a while, pause it instead.")}
+        confirmLabel={hook.status === "pending" ? "Withdraw" : "Delete endpoint"}
+        onConfirm={() => remove.mutate(hook.id, { onSuccess: () => setDeleting(false) })}
+      />
+    </article>
   );
 }
 
-
-// ─── WebhooksTab ──────────────────────────────────────────────────────────────
-
 export function WebhooksTab({ isAdmin }: { isAdmin: boolean }) {
-  const { data: webhooks = [], isLoading, error } = useWebhooks();
-  const [showCreate, setShowCreate] = useState(false);
-  const [newSecret,  setNewSecret]  = useState<string | null>(null);
+  const { data: hooks = [], isLoading, error } = useWebhooks(isAdmin);
+  /** "new", or the endpoint being changed. */
+  const [open, setOpen] = useState<"new" | InstitutionWebhook | null>(null);
+  const [secret, setSecret] = useState<string | null>(null);
 
-  const active = webhooks.filter(w => w.active).length;
+  if (!isAdmin) {
+    return <EmptyState icon={Webhook} title="For administrators"
+                       description="Only your bank's administrators can see and manage webhooks." />;
+  }
+  const addButton = <Btn size="sm" icon={Plus} onClick={() => setOpen("new")}>Add endpoint</Btn>;
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <p className="text-[13px] text-muted">
-          {active} active endpoint{active !== 1 ? "s" : ""}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <p className="text-[13px] text-muted max-w-[52ch]">
+          We call your system when something happens: a new request, an accepted bid, a deal that moved.
         </p>
-        {isAdmin && (
-          <Btn variant="primary" size="sm" icon={Plus} onClick={() => setShowCreate(true)}>
-            Add endpoint
-          </Btn>
-        )}
+        {hooks.length > 0 && addButton}
       </div>
 
-      {newSecret && (
-        <SecretBanner secret={newSecret} onDismiss={() => setNewSecret(null)} />
+      {secret && (
+        <SecretOnce title="Copy this signing secret now. It is not shown again." value={secret} onStored={() => setSecret(null)}>
+          Your system checks with it that a message is from Ficium. Messages use the open{" "}
+          <a href="https://www.standardwebhooks.com" target="_blank" rel="noreferrer" className="font-semibold underline">Standard Webhooks</a>{" "}
+          format, so most languages have a ready library.
+        </SecretOnce>
       )}
+      {error && <InlineAlert variant="error">{error.message}</InlineAlert>}
 
-      {error && <InlineAlert variant="error">Failed to load webhooks.</InlineAlert>}
+      {isLoading ? <SkeletonCard />
+        : hooks.length === 0 && !error
+          ? <EmptyState icon={Webhook} title="No webhooks yet"
+                        description="Add your system's address to be told instead of asking." action={addButton} />
+          : hooks.map((w) => <EndpointCard key={w.id} hook={w} onChange={() => setOpen(w)} />)}
 
-      {isLoading ? (
-        <div className="space-y-3">
-          {[1, 2].map(i => (
-            <div key={i} className="bg-white rounded-xl border border-ink/[0.07] p-5 animate-pulse">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-4 h-4 bg-ink/6 rounded-full" />
-                <div className="flex-1 space-y-1.5">
-                  <div className="h-4 w-36 bg-ink/6 rounded-sm" />
-                  <div className="h-3 w-52 bg-ink/4 rounded-sm" />
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : webhooks.length === 0 ? (
-        <EmptyState
-          icon={Webhook}
-          title="No webhook endpoints"
-          description="Register an HTTPS endpoint to receive real-time Ficium events in your systems"
-          action={isAdmin ? (
-            <Btn variant="primary" size="sm" icon={Plus} onClick={() => setShowCreate(true)}>
-              Add first endpoint
-            </Btn>
-          ) : undefined}
-        />
-      ) : (
-        <div className="space-y-3">
-          {webhooks.map(wh => (
-            <WebhookCard key={wh.id} webhook={wh} isAdmin={isAdmin} />
-          ))}
-        </div>
-      )}
-
-      <CreateWebhookModal
-        open={showCreate}
-        onClose={() => setShowCreate(false)}
-        onCreated={secret => setNewSecret(secret)}
-      />
+      {open && <EndpointModal hook={open === "new" ? undefined : open} onClose={() => setOpen(null)} onCreated={setSecret} />}
     </div>
   );
 }
