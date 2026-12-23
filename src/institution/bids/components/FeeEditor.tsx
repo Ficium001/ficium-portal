@@ -33,7 +33,7 @@ export function FeeEditor({ fees, onChange, currency }: { fees: FeeRow[]; onChan
       <div className="flex flex-wrap gap-2">
         {[...COMMON.filter((c) => !fees.some((f) => f.label === c.label)), { label: '', type: 'fixed', when: 'upfront' } as const].map((c) => (
           <button key={c.label || 'other'} type="button" onClick={() => add(c)}
-                  className="inline-flex items-center gap-1 text-[12px] font-semibold text-ficium border border-ficium/25 rounded-full px-3 py-1.5 hover:bg-ficium/5">
+                  className="inline-flex items-center gap-1 text-[13px] font-semibold text-ficium border border-ficium/25 rounded-full px-3 py-1.5 hover:bg-ficium/5">
             <Plus className="w-3 h-3" aria-hidden /> {c.label || 'Other fee'}
           </button>
         ))}

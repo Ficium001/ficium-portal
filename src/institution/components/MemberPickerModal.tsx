@@ -65,7 +65,7 @@ export function MemberPickerModal({
         className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden max-h-[calc(100dvh-7rem)] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-ink/[0.07] shrink-0">
+        <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-line shrink-0">
           <h2 id="member-picker-title" className="font-semibold text-ink text-[15px]">
             {title}
           </h2>
@@ -120,11 +120,11 @@ export function MemberPickerModal({
                   {m.full_name || m.email || m.auth_user_id}
                 </span>
                 {m.full_name && m.email && (
-                  <span className="block text-[11px] text-muted truncate">{m.email}</span>
+                  <span className="block text-[13px] text-muted truncate">{m.email}</span>
                 )}
               </span>
               {m.member_role && (
-                <span className="shrink-0 rounded bg-ink/4 px-1.5 py-0.5 text-[10px] text-muted uppercase tracking-wide">
+                <span className="shrink-0 rounded bg-ink/4 px-1.5 py-0.5 text-[13px] text-muted">
                   {m.member_role}
                 </span>
               )}

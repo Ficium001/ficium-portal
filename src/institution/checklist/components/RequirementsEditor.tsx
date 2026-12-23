@@ -31,18 +31,18 @@ export function RequirementsEditor({ templateId, stages }: { templateId: string;
     <div className="px-4 py-3 border-t border-border space-y-2">
       <div>
         <p className="text-[13px] font-semibold text-ink">Document checklist</p>
-        <p className="text-[11px] text-muted">Required documents must be verified or waived before their stage can move on.</p>
+        <p className="text-[13px] text-muted">Required documents must be verified or waived before their stage can move on.</p>
       </div>
       {error && <InlineAlert variant="error">{error}</InlineAlert>}
-      {isLoading && <p className="text-[12px] text-muted">Loading…</p>}
+      {isLoading && <p className="text-[13px] text-muted">Loading…</p>}
       <ul className="space-y-1.5">
         {(data ?? []).map((r) => (
-          <li key={r.id} className="flex items-center justify-between gap-3 rounded-lg border border-ink/[0.07] px-3 py-2">
+          <li key={r.id} className="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2">
             <div className="min-w-0">
               <p className="text-[13px] text-ink truncate">
-                {r.name}{!r.mandatory && <span className="ml-1.5 text-[11px] text-muted">optional</span>}
+                {r.name}{!r.mandatory && <span className="ml-1.5 text-[13px] text-muted">optional</span>}
               </p>
-              <p className="text-[11px] text-muted">{stageLabel(r.stage_def_id)} · from {PROVIDED_BY_LABEL[r.provided_by].toLowerCase()}</p>
+              <p className="text-[13px] text-muted">{stageLabel(r.stage_def_id)} · from {PROVIDED_BY_LABEL[r.provided_by].toLowerCase()}</p>
               {r.provided_by === 'borrower' && (
                 <ReuseRule
                   type={r.document_type} maxAge={r.max_age_days} idPrefix={r.id}
@@ -51,7 +51,7 @@ export function RequirementsEditor({ templateId, stages }: { templateId: string;
               )}
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <label className="flex items-center gap-1.5 text-[11px] text-muted cursor-pointer">
+              <label className="flex items-center gap-1.5 text-[13px] text-muted cursor-pointer">
                 <input type="checkbox" className="accent-ficium" checked={r.mandatory}
                        onChange={(e) => save.mutate({ id: r.id, body: { mandatory: e.target.checked } }, { onError: fail })} />
                 Required
@@ -64,7 +64,7 @@ export function RequirementsEditor({ templateId, stages }: { templateId: string;
           </li>
         ))}
         {!isLoading && (data ?? []).length === 0 && !adding && (
-          <li className="text-[12px] text-muted">No documents required yet.</li>
+          <li className="text-[13px] text-muted">No documents required yet.</li>
         )}
       </ul>
       {adding
@@ -114,7 +114,7 @@ function NewRequirement({ stages, saving, onSave, onCancel }: {
                      if ('max_age_days' in b) setMaxAge(b.max_age_days ?? null)
                    }} />
       )}
-      <label className="flex items-center gap-2 text-[12px] text-ink">
+      <label className="flex items-center gap-2 text-[13px] text-ink">
         <input type="checkbox" className="accent-ficium" checked={mandatory} onChange={(e) => setMandatory(e.target.checked)} />
         Required (gates the stage)
       </label>
@@ -147,9 +147,9 @@ function ReuseRule({ type, maxAge, idPrefix, onChange }: {
     if (next !== maxAge) onChange({ max_age_days: next })
   }
   return (
-    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-muted">
+    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-muted">
       <label htmlFor={`${idPrefix}-type`}>Vault match</label>
-      <select id={`${idPrefix}-type`} className={`${inputCls} !w-auto !py-1 !text-[11px]`}
+      <select id={`${idPrefix}-type`} className={`${inputCls} !w-auto !py-1 !text-[13px]`}
               value={type ?? ''} onChange={(e) => onChange({ document_type: (e.target.value || null) as DocumentType | null })}>
         <option value="">None (always upload)</option>
         {(Object.keys(DOCUMENT_TYPE_LABEL) as DocumentType[]).map((k) => (
@@ -159,7 +159,7 @@ function ReuseRule({ type, maxAge, idPrefix, onChange }: {
       <label htmlFor={`${idPrefix}-age`}>no older than</label>
       <input id={`${idPrefix}-age`} inputMode="numeric" placeholder="any" value={age}
              aria-invalid={!ageValid}
-             className={`${inputCls} !w-16 !py-1 !text-[11px] ${ageValid ? '' : '!border-red-400'}`}
+             className={`${inputCls} !w-16 !py-1 !text-[13px] ${ageValid ? '' : '!border-red-400'}`}
              onChange={(e) => setAge(e.target.value.trim())} onBlur={commitAge}
              onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
       <span>days</span>

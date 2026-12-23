@@ -5,9 +5,10 @@
  */
 import { describe, it, expect } from 'vitest'
 import { MODULE_CATALOGUE } from '@/shared/lib/modules'
-import { MODULES, ROUTES, FLOW_STEPS, NAV_BY_STAGE, USED_MODULE_KEYS } from '.'
+import { MODULES, ROUTES, USED_MODULE_KEYS } from '.'
+import { MAIN_NAV, SETUP_HOME, SETUP_NAV, findPages, locate, visibleNav } from './nav'
 import { DEAL_STEPS, DEAL_TABS, INBOX_QUEUES, PRODUCT_PANELS, SETUP_SECTIONS } from './select'
-import { STAGES } from './stages'
+import { NAV_ICONS } from '@/shared/shell/icons'
 
 const INSTITUTION_KEYS = new Set(
   MODULE_CATALOGUE.filter((m) => m.category === 'institution').map((m) => m.key),
@@ -42,7 +43,6 @@ describe('module registry', () => {
     expect(dupes(SETUP_SECTIONS.map((s) => s.key))).toEqual([])
     expect(dupes(DEAL_TABS.map((t) => t.key))).toEqual([])
     expect(dupes(DEAL_STEPS.map((s) => s.key))).toEqual([])
-    expect(dupes(FLOW_STEPS.map((s) => s.key))).toEqual([])
     expect(dupes(PRODUCT_PANELS.map((p) => p.key))).toEqual([])
   })
 
@@ -50,10 +50,16 @@ describe('module registry', () => {
     expect(PRODUCT_PANELS.find((p) => p.key === 'autobid-rules')?.moduleKey).toBe('inst:autobid')
   })
 
-  it('every nav item and flow step points at a registered route', () => {
-    const paths = new Set(ROUTES.map((r) => r.path))
-    for (const s of NAV_BY_STAGE) for (const i of s.items) expect(paths.has(i.path)).toBe(true)
-    for (const f of FLOW_STEPS) expect(paths.has(f.path)).toBe(true)
+  it('every menu entry points at a registered route, has an icon that exists and says what it is for', () => {
+    const paths = new Set(ROUTES.map((r) => r.path)).add('/dashboard')
+    const pages = [...MAIN_NAV, ...SETUP_NAV].flatMap((g) => g.items).concat(SETUP_HOME)
+    for (const p of pages) {
+      expect(paths, p.path).toContain(p.path.split('?')[0])
+      expect(Object.keys(NAV_ICONS), p.iconKey).toContain(p.iconKey)
+      expect(p.about.length, p.label).toBeGreaterThan(20)
+    }
+    expect(dupes(pages.map((p) => p.path))).toEqual([])
+    expect(dupes(pages.map((p) => p.label))).toEqual([])
   })
 
   it('deal steps only open tabs that exist', () => {
@@ -61,7 +67,7 @@ describe('module registry', () => {
     for (const s of DEAL_STEPS) if (s.tab) expect(tabs.has(s.tab)).toBe(true)
   })
 
-  it('catalogue hub paths (used by shortcuts) match a real tab for the same key', () => {
+  it('catalogue hub paths match a real tab for the same key', () => {
     for (const m of MODULE_CATALOGUE.filter((x) => x.path.includes('?section=') && !x.embeddedIn)) {
       const [base, query] = m.path.split('?')
       const section = new URLSearchParams(query).get('section')
@@ -70,9 +76,53 @@ describe('module registry', () => {
     }
   })
 
-  it('stages render in lifecycle order', () => {
-    const order = STAGES.map((s) => s.id)
-    const seen = NAV_BY_STAGE.map((s) => order.indexOf(s.stage))
-    expect([...seen].sort((a, b) => a - b)).toEqual(seen)
+  it('approvals come first, then the order a deal moves in; Setup is a menu of its own', () => {
+    expect(MAIN_NAV.map((g) => `${g.label}: ${g.items.map((i) => i.label).join(', ')}`)).toEqual([
+      ': Dashboard',
+      'Approvals: Offers to clients, Credit decisions, Team and setup, Autobid changes',
+      'Marketplace: Requests, Bids, Autobid, Messages',
+      'Deals: All deals',
+      'Insights: Analytics',
+    ])
+    expect(SETUP_NAV.map((g) => `${g.label}: ${g.items.map((i) => i.label).join(', ')}`)).toEqual([
+      'What you offer: Products and pricing, Document templates',
+      'Rules and approvals: Deal workflows, Credit approval, Four-eyes controls',
+      'People and access: Team and groups, Sign-in security',
+      'Your bank: Bank profile, Compliance documents, Plan and usage',
+      'Integrations: API keys, Webhooks',
+      'Records: Audit log',
+    ])
+  })
+
+  it('keeps the addresses portal-api puts in emails and offer setup', () => {
+    const setup = SETUP_NAV.flatMap((g) => g.items.map((i) => i.path)), main = MAIN_NAV.flatMap((g) => g.items.map((i) => i.path))
+    for (const p of ['/setup?section=team', '/setup?section=credit-approval', '/setup?section=documents', '/setup?section=institution&tab=webhooks']) expect(setup).toContain(p)
+    for (const p of ['/inbox?section=credit', '/inbox?section=bids', '/inbox?section=internal']) expect(main).toContain(p)
+  })
+})
+
+describe('the menu', () => {
+  const at = (nav: typeof MAIN_NAV, path: string) => { const [p = '', q = ''] = path.split('?'); return locate(nav, p, q)?.page.label }
+  it('knows which entry an address belongs to', () => {
+    expect(at(MAIN_NAV, '/inbox?section=credit')).toBe('Credit decisions')
+    expect(at(MAIN_NAV, '/inbox')).toBe('Offers to clients')
+    expect(at(MAIN_NAV, '/bids/new/r1')).toBe('Bids')
+    expect(at(MAIN_NAV, '/deals/d1?tab=documents')).toBe('All deals')
+    expect(at(SETUP_NAV, '/setup?section=institution')).toBe('Bank profile')
+    expect(at(SETUP_NAV, '/setup?section=institution&tab=webhooks')).toBe('Webhooks')
+    expect(at(SETUP_NAV, '/setup?section=team&tab=groups')).toBe('Team and groups')
+    expect(at(SETUP_NAV, '/setup')).toBeUndefined()
+  })
+  it('shows only what the person may open, and no empty groups', () => {
+    const mine = visibleNav(MAIN_NAV, { 'inst:pipeline': true, 'inst:approvals': true })
+    expect(mine.map((g) => [g.label, g.items.map((i) => i.label)])).toEqual([['Approvals', ['Credit decisions']], ['Deals', ['All deals']]])
+    expect(visibleNav(SETUP_NAV, {})).toEqual([])
+  })
+  it('finds a page by its name first, then by what it is about', () => {
+    const first = (q: string) => findPages([...MAIN_NAV, ...SETUP_NAV], q)[0]?.page.label
+    expect(first('webh')).toBe('Webhooks')
+    expect(first('password')).toMatch(/Team and groups|Sign-in security/)
+    expect(first('core banking')).toBe('API keys')
+    expect(findPages(MAIN_NAV, 'zzz')).toEqual([])
   })
 })

@@ -176,7 +176,7 @@ export function EnvelopeCreateModal({
               )}
             </select>
           ) : (
-            <p className="text-[12px] text-muted">
+            <p className="text-[13px] text-muted">
               No documents yet. Use <span className="font-semibold text-ink">Send offer</span> to
               generate the offer from your template, or add a file to the document library first.
             </p>
@@ -184,7 +184,7 @@ export function EnvelopeCreateModal({
         </FormField>
 
         <div className="border-t border-line pt-4">
-          <p className="text-[12px] font-bold text-ink mb-3">Signer 1 — borrower</p>
+          <p className="text-[13px] font-bold text-ink mb-3">Signer 1 — borrower</p>
           <div className="grid grid-cols-2 gap-4">
             <FormField label="Full name" required>
               <input className={inputCls} value={borrowerName} onChange={e => setBorrowerName(e.target.value)} />
@@ -196,7 +196,7 @@ export function EnvelopeCreateModal({
         </div>
 
         <div className="border-t border-line pt-4">
-          <p className="text-[12px] font-bold text-ink mb-3">Signer 2 — institution countersigner</p>
+          <p className="text-[13px] font-bold text-ink mb-3">Signer 2 — institution countersigner</p>
           <FormField label="Team member" required hint="Countersigns after the borrower. Cannot be changed once sent.">
             <select className={inputCls} value={counterRef} onChange={e => setCounterRef(e.target.value)}>
               <option value="">Choose a team member…</option>

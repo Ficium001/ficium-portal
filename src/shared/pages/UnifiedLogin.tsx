@@ -20,42 +20,10 @@
 
 import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { Shield, ArrowRight, Building2, Zap } from 'lucide-react'
 import {
   getTokenPayload, getValidAccessToken, signOut as ficiumSignOut, startSignIn,
 } from '@/shared/lib/ficiumAuth'
 import FiciumLogo from '@/shared/ui/FiciumLogo'
-import { GradText } from '@/shared/ui/dashboard/Hero'
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Drifting background blade (matches the dashboard hero)
-// ─────────────────────────────────────────────────────────────────────────────
-
-function Blade({ className, both = true }: { className: string; both?: boolean }) {
-  return (
-    <svg
-      viewBox='0 0 310 153'
-      className={`absolute opacity-50 blur-[2px] motion-safe:animate-drift will-change-transform pointer-events-none ${className}`}
-      aria-hidden
-    >
-      <defs>
-        <linearGradient id='loginBladeB' x1='85' y1='79' x2='266' y2='20' gradientUnits='userSpaceOnUse'>
-          <stop offset='0' stopColor='#3536DC' />
-          <stop offset='0.5' stopColor='#356EF4' />
-          <stop offset='1' stopColor='#4C90F6' />
-        </linearGradient>
-        <linearGradient id='loginBladeP' x1='85' y1='141' x2='238' y2='91' gradientUnits='userSpaceOnUse'>
-          <stop offset='0' stopColor='#3A148F' />
-          <stop offset='1' stopColor='#8231EC' />
-        </linearGradient>
-      </defs>
-      {both && (
-        <path d='M 121.78,31.83 Q 131,20 146,20 L 251,20 Q 266,20 257.28,32.21 L 244.72,49.79 Q 236,62 221.09,63.68 L 99.91,77.32 Q 85,79 94.22,67.17 Z' fill='url(#loginBladeB)' />
-      )}
-      <path d='M 108.10,103.75 Q 116,91 131,91 L 223,91 Q 238,91 230.12,103.77 L 216.88,125.23 Q 209,138 194,138.36 L 100,140.64 Q 85,141 92.90,128.25 Z' fill='url(#loginBladeP)' />
-    </svg>
-  )
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // User type detection — from the verified JWT payload (no network) with a
@@ -78,60 +46,6 @@ async function detectUserType(): Promise<UserType> {
   // Fallback: any token with an institution_id is an institution user
   if (payload?.institution_id) return 'institution'
   return 'unknown'
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Left panel — marketing/brand
-// ─────────────────────────────────────────────────────────────────────────────
-
-function LeftPanel() {
-  return (
-    <div className='hidden lg:flex lg:w-[45%] xl:w-[40%] flex-col relative overflow-hidden text-white'>
-      <div
-        className='absolute inset-0'
-        style={{ background: 'radial-gradient(120% 160% at 8% 0%, #181842 0%, #0B0B1E 55%)' }}
-      />
-      <Blade className='w-[420px] -top-20 -right-16 [animation-delay:-2s]' />
-      <Blade className='w-[320px] bottom-[12%] -right-10 [animation-duration:18s]' both={false} />
-
-      <div className='relative z-10 flex flex-col h-full p-10 xl:p-14'>
-        <div className='mb-auto'>
-          <FiciumLogo heightPx={22} withWordmark wordmarkClassName='text-[20px] text-white' />
-        </div>
-
-        <div className='mb-auto'>
-          <h1 className='font-display font-bold tracking-display text-[36px] xl:text-[44px] leading-[1.08] mb-4'>
-            The reverse<br />banking<br /><GradText>marketplace.</GradText>
-          </h1>
-          <p className='text-[#A6A6C8] text-[15px] leading-relaxed max-w-xs'>
-            Clients post their needs. Providers compete. Everyone wins.
-          </p>
-        </div>
-
-        <div className='space-y-3 mb-10'>
-          {[
-            { icon: Building2, label: 'Institution portal — bid on client requests'      },
-            { icon: Shield,    label: 'Maker-checker dual control on every action'       },
-            { icon: Zap,       label: 'Live marketplace with real-time intelligence'     },
-          ].map(({ icon: Icon, label }) => (
-            <div key={label} className='flex items-center gap-3'>
-              <div
-                className='w-8 h-8 rounded-lg flex items-center justify-center shrink-0'
-                style={{ background: 'linear-gradient(135deg,rgba(30,108,245,.16),rgba(124,58,237,.16))' }}
-              >
-                <Icon className='w-4 h-4 text-white/80' aria-hidden />
-              </div>
-              <span className='text-[#8E8EB4] text-[13px]'>{label}</span>
-            </div>
-          ))}
-        </div>
-
-        <p className='text-white/20 text-[11px]'>
-          © {new Date().getFullYear()} Ficium Ltd · portal.ficium.net
-        </p>
-      </div>
-    </div>
-  )
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -179,59 +93,33 @@ export default function UnifiedLogin() {
   }, [navigate, from])
 
   return (
-    <div className='min-h-screen flex overflow-hidden'>
-      <LeftPanel />
-
-      <div className='flex-1 flex flex-col items-center justify-center p-6 lg:p-12 bg-paper'>
-        <div className='w-full max-w-[400px]'>
-          <div className='flex items-center gap-2.5 mb-8 lg:hidden'>
-            <FiciumLogo heightPx={20} withWordmark wordmarkClassName='text-[18px] text-ink' />
-          </div>
-
-          <div className='mb-8'>
-            <h2 className='font-display text-[28px] font-bold text-ink tracking-tight mb-1'>
-              Sign in
-            </h2>
-            <p className='text-[14px] text-muted'>
-              Access the Ficium portal with your credentials.
-            </p>
-          </div>
-
-          <div className='space-y-4'>
-            {error && (
-              <p role='alert' className='text-[13px] text-red-600 bg-red-50 border border-red-200 rounded-xl px-4 py-3'>
-                {error}
-              </p>
-            )}
-            <button
-              type='button'
-              onClick={() => { setLoading(true); startSignIn(from ?? '/dashboard') }}
-              disabled={loading}
-              className='w-full disabled:opacity-50 text-white font-bold py-3.5 rounded-[14px] text-[15px] transition-all duration-300 ease-swift hover:-translate-y-0.5 hover:shadow-ficium active:scale-[.98] flex items-center justify-center gap-2'
-              style={{ background: 'linear-gradient(92deg,#1E6CF5,#7C3AED 90%)' }}
-            >
-              {loading ? (
-                <><span className='w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin' /> Redirecting…</>
-              ) : (
-                <>Sign in <ArrowRight className='w-4 h-4' /></>
-              )}
-            </button>
-            <p className='text-[12px] text-muted text-center'>
-              You will sign in with your password and authenticator code.
-            </p>
-          </div>
-
-          <div className='mt-6 pt-5 border-t border-ink/8 space-y-3'>
-            <p className='text-[13px] text-muted text-center'>
-              Access to the portal is by agreement with Ficium. Your administrator receives an
-              invitation by email.
-            </p>
-            <p className='text-[11px] text-muted/60 text-center font-mono'>
-              Your portal type (institution / admin) is determined automatically.
-            </p>
-          </div>
+    <main className="min-h-dvh grid lg:grid-cols-2 bg-white">
+      <div className="flex flex-col px-6 py-8 sm:px-12">
+        <div className="my-auto w-full max-w-[380px] mx-auto">
+          <p className="flex items-center gap-3 mb-10">
+            <FiciumLogo heightPx={26} className="-ml-3.5 -mr-1.5" />
+            <span className="leading-tight">
+              <span className="block font-display font-bold text-[19px] text-ink">Ficium</span>
+              <span className="block text-[13px] text-muted">Bank portal</span>
+            </span>
+          </p>
+          <h1 className="font-display text-[32px] font-bold text-ink">Sign in to your bank’s portal</h1>
+          <p className="text-[15px] text-muted mt-3">You’ll need your password and your second factor.</p>
+          {error && <p role="alert" className="mt-5 text-[14px] text-red-700 bg-red-50 border border-red-200 rounded-lg px-4 py-3">{error}</p>}
+          <button type="button" disabled={loading} onClick={() => { setLoading(true); startSignIn(from ?? '/dashboard') }}
+            className="mt-7 w-full h-12 rounded-lg bg-ficium hover:bg-ficium-deep text-white font-semibold text-[15.5px] transition-colors disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ficium">
+            {loading ? 'Opening sign-in…' : 'Sign in'}
+          </button>
+          <p className="text-[13.5px] text-muted mt-6">
+            New here? Your bank’s administrator invites you by email. If the email has expired, ask them to send it again.
+          </p>
         </div>
+        <p className="text-[13px] text-muted text-center lg:text-left">© {new Date().getFullYear()} Ficium Ltd</p>
       </div>
-    </div>
+      <div className="hidden lg:block relative overflow-hidden m-3.5 rounded-[20px]" aria-hidden
+        style={{ background: 'linear-gradient(150deg,#3536dc 0%,#356ef4 48%,#8231ec 100%)' }}>
+        <FiciumLogo mono size={1000} className="absolute top-[22%] -left-[8%] text-white opacity-20" />
+      </div>
+    </main>
   )
 }

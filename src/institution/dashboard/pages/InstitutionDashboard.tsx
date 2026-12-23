@@ -1,452 +1,164 @@
 /**
- * @page InstitutionDashboard
- * @route /dashboard (institution users)
- * @description
- *   2026 revamp. Same storytelling layout and shared dashboard kit as
- *   the admin dashboard — only the content differs:
- *     1. Hero — greeting, open-request count, count-up KPIs
- *     2. "New requests for you" — open marketplace requests as bid cards
- *        (amount, term, client readiness from client_health_score)
- *     3. "How you're bidding" — bids/day chart + live bid feed
- *     4. "Your standing" — win rate, accepted, pending approvals
- *     5. "Your recent bids" + one-best-action dark callout
+ * Dashboard (/dashboard) — what needs this person now, then how the bank is doing.
  *
- *   Every number on this page is real (react-query hooks) — no mock data.
- *
- * @owner Ficium Engineering
+ * One page for everyone: each part shows only if the person's group may open the page it leads to,
+ * so a dealer sees requests and offers while an administrator sees approvals and activity.
+ * Every number comes from the same place as the page behind it (GET /portal/badges and the lists).
  */
-
-import { locale } from '@/shared/lib/market';
-import { useLive } from "@/institution/hooks/useLive";
-import { useMemo } from 'react'
+import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { ChevronRight, CircleCheck } from 'lucide-react'
+import { MAIN_NAV, NAV_BADGES } from '@/app/registry/nav'
+import { useBadgeCounts, type BadgeKey } from '@/app/registry/useBadges'
+import { useCounts } from '@/app/registry/useCounts'
+import { useAuditEvents, useInstitutionUsers, useMarketplace, useMyBids } from '@/institution/hooks/useInstitution'
+import { useLive } from '@/institution/hooks/useLive'
+import { EmptyState, Figures, SectionHeader, SkeletonCard, StatusBadge } from '@/institution/components/primitives'
+import { PageFrame } from '@/shared/components/PageFrame'
+import { useModulesAccess } from '@/shared/hooks/useModuleAccess'
 import { getTokenPayload } from '@/shared/lib/ficiumAuth'
-import { useNavigate, Link } from 'react-router-dom'
-import {
-  Gavel, BarChart2, Store, Trophy,
-} from 'lucide-react'
-import {
-  useMyInstitution, useMyBids, usePendingActions, useMarketplace,
-} from '@/institution/hooks/useInstitution'
-import {
-  Hero, HeroButton, GradText, type HeroStat,
-  Reveal, SectionHead, Panel, PanelHead, HoverCard, CardIcon,
-  StatMini, Feed, FeedItem, DarkCallout, Tag, statusTone, ProgressBar,
-  LineChart, type ChartPoint, SkeletonBlock,
-} from '@/shared/ui/dashboard'
+import { formatAmount, formatDistanceToNow, formatRate } from '@/shared/lib/format'
+import { locale } from '@/shared/lib/market'
 
-// ─── Helpers ──────────────────────────────────────────────────
+const KEYS = ['inst:marketplace', 'inst:bids', 'inst:pipeline', 'inst:booking', 'inst:esign', 'inst:team', 'inst:audit', 'inst:settings', 'inst:products']
+const QUEUES = MAIN_NAV.flatMap((g) => g.items).filter((i) => i.path.startsWith('/inbox'))
 
-function greeting(): string {
-  const h = new Date().getHours()
-  if (h < 12) return 'Good morning'
-  if (h < 17) return 'Good afternoon'
-  return 'Good evening'
-}
+interface Todo { n: number; text: string; to: string }
+const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`
 
-/** Offers clients decided on or let run out; not live ones, nor ones the bank withdrew. */
-function winRatePct(bids: { status: string }[]): number {
-  const won = bids.filter(b => b.status === 'accepted').length
-  const decided = won + bids.filter(b => b.status === 'rejected' || b.status === 'expired').length
-  return decided > 0 ? Math.round((won / decided) * 100) : 0
-}
-
-function fmtMoney(v: number): string {
-  if (v >= 1_000_000) return `Rs ${(v / 1_000_000).toFixed(1)}M`
-  if (v >= 1_000)     return `Rs ${(v / 1_000).toFixed(0)}K`
-  return `Rs ${v.toLocaleString()}`
-}
-
-function timeAgo(iso: string): string {
-  const s = Math.floor((Date.now() - new Date(iso).getTime()) / 1000)
-  if (s < 60)    return `${s}s ago`
-  if (s < 3600)  return `${Math.floor(s / 60)}m ago`
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`
-  return `${Math.floor(s / 86400)}d ago`
-}
-
-function titleCase(s: string) {
-  return s.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
-}
-
-// ─── Sections ─────────────────────────────────────────────────
-
-function InstitutionHero() {
-  const navigate = useNavigate()
-  const { data: institution }      = useMyInstitution()
-  const { data: marketplace = [] } = useMarketplace(undefined, { enabled: useLive().live === true })
-  const { data: bids = [] }        = useMyBids()
-  const { data: pending = [] }     = usePendingActions()
-
-  const open      = marketplace.filter(r => r.status === 'open' || r.status === 'bidding')
-  const active    = bids.filter(b => b.status === 'submitted').length
-  const winRate   = winRatePct(bids)
-
-  const stats: HeroStat[] = [
-    { label: 'Open requests',     value: open.length },
-    { label: 'Your active bids',  value: active },
-    { label: 'Win rate',          value: winRate, suffix: '%' },
-    { label: 'Pending approvals', value: pending.length },
-  ]
-
-  // Greet the person signed in, not the bank's primary contact.
-  const me = getTokenPayload()
-  const myName = typeof me?.display_name === 'string' ? me.display_name.trim() : ''
-  const name = myName.split(/[\s.]+/)[0] || institution?.name || 'there'
-  // Same source as the "not live yet" banner, so the two can never disagree.
-  const { live } = useLive()
-  const notLive = live === false
-  const dateLabel = new Date()
-    .toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })
-    .toUpperCase()
-
+function Rows({ title, to, more, empty, children }: { title: string; to: string; more: string; empty: string | null; children: ReactNode }) {
   return (
-    <Hero
-      eyebrow={live ? `MARKETPLACE LIVE · ${dateLabel}` : notLive ? `SETTING UP · ${dateLabel}` : dateLabel}
-      live={live === true}
-      headline={
-        notLive ? (
-          <>
-            {greeting()}, {name}.<br />
-            Your bank is <GradText>almost ready.</GradText>
-          </>
-        ) : open.length > 0 ? (
-          <>
-            {greeting()}, {name}.<br />
-            <GradText>{open.length} request{open.length > 1 ? 's' : ''}</GradText> {open.length > 1 ? 'are' : 'is'} open for bids.
-          </>
-        ) : (
-          <>
-            {greeting()}, {name}.<br />
-            The marketplace is <GradText>quiet — for now.</GradText>
-          </>
-        )
-      }
-      subline={
-        notLive
-          ? 'Set up your users, products and approval rules now. The marketplace opens once Ficium approves your bank.'
-          : pending.length > 0
-          ? `${pending.length} bid${pending.length > 1 ? 's' : ''} in your approval queue need a checker before they reach clients.`
-          : open.length > 0
-          ? 'Fresh financing requests are matched to your products. First credible offers win attention.'
-          : 'New client requests will appear here the moment they\'re posted.'
-      }
-      actions={
-        notLive ? (
-          <>
-            <HeroButton onClick={() => navigate('/onboarding')}>Upload compliance documents</HeroButton>
-            <HeroButton variant='ghost' onClick={() => navigate('/team/users')}>Set up users</HeroButton>
-          </>
-        ) : (
-          <>
-            <HeroButton onClick={() => navigate('/marketplace')}>Browse requests</HeroButton>
-            <HeroButton variant='ghost' onClick={() => navigate('/bids')}>My bids</HeroButton>
-          </>
-        )
-      }
-      stats={stats}
-    />
-  )
-}
-
-function NewRequests() {
-  const { data: marketplace = [], isLoading } = useMarketplace(undefined, { enabled: useLive().live === true })
-  const open = marketplace
-    .filter(r => r.status === 'open' || r.status === 'bidding')
-    .slice(0, 3)
-  const total = marketplace.filter(r => r.status === 'open' || r.status === 'bidding').length
-
-  return (
-    <Reveal as='section' className='mt-12'>
-      <SectionHead
-        title='New requests for you'
-        subtitle='Matched to your product catalogue'
-        to='/marketplace'
-        toLabel={total > 3 ? `Browse all ${total}` : 'Marketplace'}
-      />
-      {isLoading ? (
-        <div className='grid sm:grid-cols-2 xl:grid-cols-3 gap-4'>
-          {[...Array(3)].map((_, i) => <SkeletonBlock key={i} className='h-56' />)}
-        </div>
-      ) : open.length === 0 ? (
-        <Panel className='text-center py-10'>
-          <Store className='w-8 h-8 text-muted/50 mx-auto mb-2' aria-hidden />
-          <p className='text-[13.5px] text-muted'>No open requests right now — new ones land here automatically.</p>
-        </Panel>
-      ) : (
-        <div className='grid sm:grid-cols-2 xl:grid-cols-3 gap-4'>
-          {open.map(req => {
-            const readiness = req.client_health_score ?? null
-            return (
-              <HoverCard key={req.id}>
-                <div className='flex items-center gap-3 mb-3'>
-                  <CardIcon>
-                    <Store className='w-5 h-5 text-ficium' aria-hidden />
-                  </CardIcon>
-                  <div className='min-w-0'>
-                    <h3 className='text-[15.5px] font-semibold text-ink truncate'>
-                      {titleCase(req.product_label ?? req.product_type)}
-                    </h3>
-                    <div className='text-[12.5px] text-muted mt-0.5'>
-                      Posted {timeAgo(req.created_at)}
-                    </div>
-                  </div>
-                </div>
-
-                <div className='font-display font-bold tracking-display text-[24px] text-ink'>
-                  {fmtMoney(Number(req.amount) || 0)}
-                  <span className='font-body font-medium tracking-normal text-[12.5px] text-muted ml-1.5'>
-                    {req.term_months ? `· ${req.term_months} months` : ''}
-                  </span>
-                </div>
-
-                {readiness !== null ? (
-                  <ProgressBar value={readiness} label='Client readiness' />
-                ) : (
-                  <div className='my-3' />
-                )}
-
-                <div className='flex items-center gap-2 mb-4 flex-wrap'>
-                  <Tag tone={statusTone(req.status)}>{req.status}</Tag>
-                  {req.client_employment_status && (
-                    <Tag tone='blue'>{titleCase(req.client_employment_status)}</Tag>
-                  )}
-                </div>
-
-                <div className='flex gap-2.5'>
-                  <Link
-                    to='/marketplace'
-                    className='bg-ink hover:bg-ficium text-white text-[13px] font-semibold px-4 py-2 rounded-[11px] transition-colors'
-                  >
-                    Place bid
-                  </Link>
-                  <Link
-                    to='/marketplace'
-                    className='border border-line hover:border-ficium hover:text-ficium text-ink text-[13px] font-semibold px-4 py-2 rounded-[11px] transition-colors'
-                  >
-                    Details
-                  </Link>
-                </div>
-              </HoverCard>
-            )
-          })}
-        </div>
-      )}
-    </Reveal>
-  )
-}
-
-function BiddingPulse() {
-  const { data: bids = [], isLoading } = useMyBids()
-
-  const chartData: ChartPoint[] = useMemo(() => {
-    const days: Record<string, number> = {}
-    const now = new Date()
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(now); d.setDate(d.getDate() - i)
-      days[d.toLocaleDateString(locale(), { month: 'short', day: 'numeric' })] = 0
-    }
-    bids.forEach(b => {
-      const label = new Date(b.submitted_at).toLocaleDateString(locale(), { month: 'short', day: 'numeric' })
-      if (label in days) days[label] = (days[label] ?? 0) + 1
-    })
-    return Object.entries(days).map(([label, value]) => ({ label, value }))
-  }, [bids])
-
-  const weekTotal = chartData.reduce((s, p) => s + p.value, 0)
-  const accepted  = bids.filter(b => b.status === 'accepted').length
-  const recent    = bids.slice(0, 5)
-
-  return (
-    <Reveal as='section' className='mt-12'>
-      <SectionHead title="How you're bidding" subtitle='Your bids across the marketplace' to='/bids' toLabel='All bids' />
-      <div className='grid lg:grid-cols-[1.6fr_1fr] gap-4'>
-        <Panel>
-          <PanelHead
-            title='Bids placed'
-            subtitle={
-              <span>
-                <b className='text-ink text-[22px] font-display tracking-display'>{weekTotal}</b>
-                <span className='ml-2 text-good font-semibold'>this week · {accepted} accepted all-time</span>
-              </span>
-            }
-          />
-          {isLoading
-            ? <SkeletonBlock className='h-52 mt-5' />
-            : <LineChart data={chartData} unit='bids' ariaLabel='Bids placed, last 7 days' />}
-        </Panel>
-        <Panel>
-          <PanelHead title='Bid updates' subtitle='Latest from your bids' />
-          {isLoading ? (
-            <SkeletonBlock className='h-52 mt-5' />
-          ) : recent.length === 0 ? (
-            <p className='text-[13px] text-muted text-center py-10'>
-              No bids yet — your first one starts the story.
-            </p>
-          ) : (
-            <Feed>
-              {recent.map((b, i) => (
-                <FeedItem
-                  key={b.id}
-                  tone={
-                    b.status === 'accepted' ? 'good'
-                    : b.status === 'rejected' ? 'bad'
-                    : b.status === 'expired' ? 'warn'
-                    : 'blue'
-                  }
-                  title={`${titleCase(b.product_label ?? b.product_type ?? 'Bid')} — ${fmtMoney(Number(b.amount_offered) || 0)}`}
-                  detail={titleCase(b.status)}
-                  time={timeAgo(b.submitted_at)}
-                  last={i === recent.length - 1}
-                />
-              ))}
-            </Feed>
-          )}
-        </Panel>
+    <section aria-label={title}>
+      <div className="flex items-baseline justify-between gap-4 pb-2.5 border-b border-line">
+        <h2 className="text-[16px] font-semibold text-ink">{title}</h2>
+        <Link to={to} className="text-[13.5px] font-semibold text-ficium hover:underline">{more}</Link>
       </div>
-    </Reveal>
+      {empty ? <p className="py-8 text-[14px] text-muted">{empty}</p> : <ul>{children}</ul>}
+    </section>
   )
 }
-
-function Standing() {
-  const { data: bids = [], isLoading }    = useMyBids()
-  const { data: pending = [] }            = usePendingActions()
-  const { data: marketplace = [] }        = useMarketplace(undefined, { enabled: useLive().live === true })
-
-  const accepted = bids.filter(b => b.status === 'accepted').length
-  const winRate  = winRatePct(bids)
-
+function Line({ to, main, sub, end }: { to: string; main: ReactNode; sub: ReactNode; end: ReactNode }) {
   return (
-    <Reveal as='section' className='mt-12'>
-      <SectionHead title='Your standing' subtitle='How your institution is performing on Ficium' />
-      {isLoading ? (
-        <div className='grid grid-cols-2 xl:grid-cols-4 gap-3.5'>
-          {[...Array(4)].map((_, i) => <SkeletonBlock key={i} className='h-20' />)}
-        </div>
-      ) : (
-        <div className='grid grid-cols-2 xl:grid-cols-4 gap-3.5'>
-          <StatMini
-            icon={<BarChart2 className='w-[18px] h-[18px] text-[#7C3AED]' aria-hidden />}
-            label='Win rate' value={`${winRate}%`} to='/bids'
-          />
-          <StatMini
-            icon={<Trophy className='w-[18px] h-[18px] text-[#7C3AED]' aria-hidden />}
-            label='Bids accepted' value={accepted} to='/bids'
-          />
-          <StatMini
-            icon={<Gavel className='w-[18px] h-[18px] text-[#7C3AED]' aria-hidden />}
-            label='Total bids' value={bids.length} to='/bids'
-          />
-          <StatMini
-            icon={<Store className='w-[18px] h-[18px] text-[#7C3AED]' aria-hidden />}
-            label='Open requests' value={marketplace.filter(r => r.status === 'open' || r.status === 'bidding').length}
-            to='/marketplace'
-          />
-        </div>
-      )}
-      {pending.length > 0 && (
-        <p className='text-[12.5px] text-muted mt-3'>
-          {pending.length} bid{pending.length > 1 ? 's' : ''} waiting in your{' '}
-          <Link to='/inbox?section=bids' className='text-ficium font-semibold hover:underline'>approval queue</Link>.
-        </p>
-      )}
-    </Reveal>
+    <li className="border-b border-line">
+      <Link to={to} className="flex items-center justify-between gap-4 py-3 -mx-2 px-2 rounded-lg hover:bg-rail focus-visible:outline-2 focus-visible:outline-ficium">
+        <span className="min-w-0"><span className="block text-[14px] font-semibold text-ink truncate">{main}</span><span className="block text-[13px] text-muted truncate">{sub}</span></span>
+        <span className="text-right text-[13.5px] shrink-0">{end}</span>
+      </Link>
+    </li>
   )
 }
-
-function BidsAndCallout() {
-  const navigate = useNavigate()
-  const { data: bids = [], isLoading }     = useMyBids()
-  const { data: pending = [] }             = usePendingActions()
-  const { data: marketplace = [] }         = useMarketplace(undefined, { enabled: useLive().live === true })
-
-  const recent = bids.slice(0, 5)
-  const openCount = marketplace.filter(r => r.status === 'open' || r.status === 'bidding').length
-
-  // One best action for this institution right now.
-  const callout = pending.length > 0
-    ? {
-        title: `${pending.length} bid${pending.length > 1 ? 's are' : ' is'} stuck in approvals.`,
-        body: 'Nothing in this queue takes effect until a second person approves it.',
-        cta: 'Open approvals',
-        to: '/inbox?section=bids',
-      }
-    : openCount > 0
-    ? {
-        title: `${openCount} open request${openCount > 1 ? 's' : ''}, zero of your bids on ${openCount > 1 ? 'them' : 'it'} yet.`,
-        body: 'Early, credible offers set the benchmark other institutions have to beat. A first bid takes about two minutes.',
-        cta: 'Browse requests',
-        to: '/marketplace',
-      }
-    : {
-        title: 'Keep your products sharp.',
-        body: 'No open requests right now — a good moment to review your product catalogue and rates so the next match is instant.',
-        cta: 'Review products',
-        to: '/setup?section=products',
-      }
-
-  return (
-    <Reveal as='section' className='mt-12'>
-      <div className='grid lg:grid-cols-2 gap-4'>
-        <Panel>
-          <PanelHead
-            title='Your recent bids'
-            subtitle={`${bids.length} all-time`}
-            action={
-              <Link to='/bids' className='text-[13px] font-semibold text-ficium hover:underline'>
-                All bids
-              </Link>
-            }
-          />
-          {isLoading ? (
-            <SkeletonBlock className='h-48 mt-4' />
-          ) : recent.length === 0 ? (
-            <p className='text-[13px] text-muted text-center py-10'>No bids yet.</p>
-          ) : (
-            <div className='mt-2 flex flex-col'>
-              {recent.map(b => (
-                <div key={b.id} className='flex items-center gap-3 px-1.5 py-3 rounded-xl hover:bg-[#F7F7FB] transition-colors'>
-                  <div
-                    className='w-9 h-9 rounded-[11px] grid place-items-center shrink-0'
-                    style={{ background: 'linear-gradient(135deg,rgba(30,108,245,.10),rgba(124,58,237,.10))' }}
-                    aria-hidden
-                  >
-                    <Gavel className='w-4 h-4 text-ficium' aria-hidden />
-                  </div>
-                  <div className='min-w-0 flex-1'>
-                    <div className='text-[13.5px] font-semibold text-ink truncate'>
-                      {titleCase(b.product_label ?? b.product_type ?? 'Bid')}
-                    </div>
-                    <div className='text-[11.5px] text-muted'>
-                      {fmtMoney(Number(b.amount_offered) || 0)} · {timeAgo(b.submitted_at)}
-                    </div>
-                  </div>
-                  <Tag tone={statusTone(b.status)}>{b.status.replace(/_/g, ' ')}</Tag>
-                </div>
-              ))}
-            </div>
-          )}
-        </Panel>
-
-        <DarkCallout
-          title={callout.title}
-          body={callout.body}
-          action={<HeroButton onClick={() => navigate(callout.to)}>{callout.cta}</HeroButton>}
-        />
-      </div>
-    </Reveal>
-  )
-}
-
-// ─── Page ─────────────────────────────────────────────────────
 
 export default function InstitutionDashboard() {
+  const { allowed, isLoading: checking } = useModulesAccess(KEYS)
+  const { live } = useLive()
+  const can = (k: string) => !!allowed[`inst:${k}`]
+  const { data: badges } = useBadgeCounts()
+  const queued = useCounts(NAV_BADGES)
+  const { data: requests = [], isLoading: loadingRequests } = useMarketplace(undefined, { enabled: can('marketplace') && live === true })
+  const { data: bids = [], isLoading: loadingBids } = useMyBids(undefined, { enabled: can('bids') })
+  const { data: people = [] } = useInstitutionUsers(can('team'))
+  const { data: events = [], isLoading: loadingEvents } = useAuditEvents(8, can('audit') && !can('marketplace'))
+
+  const me = getTokenPayload()
+  const first = typeof me?.display_name === 'string' ? me.display_name.trim().split(/[\s.]+/)[0] : ''
+  const hour = new Date().getHours()
+  const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+  const today = new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })
+
+  const count = (k: BadgeKey, module: string) => (can(module) ? badges?.[k] ?? 0 : 0)
+  const noGroup = people.filter((p) => !p.custom_group_id).length
+  const todo: Todo[] = [
+    ...QUEUES.map((q) => ({ n: queued[q.path] ?? 0, to: q.path, text: `${many(queued[q.path] ?? 0, 'request waits', 'requests wait')} for a second person in ${q.label}` })),
+    { n: count('client_messages', 'marketplace'), to: '/messages', text: `${many(count('client_messages', 'marketplace'), 'client is', 'clients are')} waiting for an answer` },
+    { n: count('awaiting_signature', 'esign'), to: '/deals', text: `${many(count('awaiting_signature', 'esign'), 'document waits', 'documents wait')} for a signature` },
+    { n: count('awaiting_booking', 'booking'), to: '/deals', text: `${many(count('awaiting_booking', 'booking'), 'finished deal is', 'finished deals are')} not booked in your core system yet` },
+    { n: noGroup, to: '/setup?section=team', text: `${many(noGroup, 'person has', 'people have')} no group, so they can't open anything` },
+  ].filter((t) => t.n > 0)
+
+  const open = requests.filter((r) => r.status === 'open' || r.status === 'bidding')
+  const newest = [...open].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5)
+  const won = bids.filter((b) => b.status === 'accepted').length
+  // Offers clients decided on or let run out; not live ones, nor ones the bank withdrew.
+  const decided = won + bids.filter((b) => b.status === 'rejected' || b.status === 'expired').length
+
+  const figures = [
+    ...(can('marketplace') ? [{ label: 'Open requests', value: badges?.open_requests ?? open.length, href: '/marketplace' }] : []),
+    ...(can('bids') ? [
+      { label: 'Live offers', value: badges?.live_bids ?? 0, href: '/bids?stage=live' },
+      { label: 'Win rate', value: decided ? `${Math.round((won / decided) * 100)}%` : '—', sub: decided ? `${won} of ${decided} decided` : 'No decisions yet', href: '/bids?stage=won' },
+    ] : []),
+    ...(can('pipeline') ? [{ label: 'Deals in progress', value: badges?.active_deals ?? 0, href: '/deals' }] : []),
+    ...(can('team') && !can('marketplace') ? [{ label: 'People', value: people.length, href: '/setup?section=team' }] : []),
+  ]
+
+  const steps = [
+    { show: true, to: '/onboarding', main: 'Upload compliance documents', sub: 'Ficium must approve them before you can bid.' },
+    { show: can('team'), to: '/setup?section=team', main: 'Add your people', sub: 'And the group that decides what each can open.' },
+    { show: can('products'), to: '/setup?section=products', main: 'Set your product limits', sub: 'Rates, amounts and terms every offer must respect.' },
+    { show: can('settings'), to: '/setup?section=controls', main: 'Choose your controls', sub: 'Which actions need a second person.' },
+  ].filter((s) => s.show)
+
+  if (checking) return <PageFrame><SkeletonCard /></PageFrame>
   return (
-    <div className='max-w-[1180px] mx-auto px-4 sm:px-6 pt-4 pb-20'>
-      <InstitutionHero />
-      <NewRequests />
-      <BiddingPulse />
-      <Standing />
-      <BidsAndCallout />
-    </div>
+    <PageFrame>
+      <SectionHeader title={first ? `${hello}, ${first}` : hello} subtitle={today}
+        badge={live === undefined ? undefined : <StatusBadge status={live ? 'active' : 'pending'} label={live ? 'Marketplace open' : 'Setting up'} />} />
+
+      {live === false && (
+        <div className="mb-10">
+          <Rows title="Get ready to go live" to="/setup" more="Open Setup" empty={null}>
+            {steps.map((s) => <Line key={s.to} to={s.to} main={s.main} sub={s.sub} end={<ChevronRight className="w-4 h-4 text-muted" aria-hidden />} />)}
+          </Rows>
+        </div>
+      )}
+
+      <section aria-label="Needs you" className="mb-10">
+        <h2 className="text-[16px] font-semibold text-ink pb-2.5 border-b border-line">Needs you</h2>
+        {todo.length === 0 ? (
+          <p className="flex items-center gap-2.5 py-4 text-[14px] text-muted border-b border-line"><CircleCheck className="w-[18px] h-[18px] text-emerald-700" aria-hidden />Nothing is waiting for you.</p>
+        ) : (
+          <ul>
+            {todo.map((t) => (
+              <li key={t.to + t.text} className="border-b border-line">
+                <Link to={t.to} className="flex items-center gap-3 py-3 -mx-2 px-2 rounded-lg text-[14.5px] text-ink hover:bg-rail focus-visible:outline-2 focus-visible:outline-ficium">
+                  <span className="w-2 h-2 rounded-full bg-ficium shrink-0" aria-hidden /><span className="flex-1">{t.text}</span><ChevronRight className="w-4 h-4 text-muted" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {live !== false && figures.length > 0 && <div className="mb-10"><Figures items={figures} loading={!badges} /></div>}
+
+      <div className="grid gap-10 lg:grid-cols-2">
+        {can('marketplace') && live === true && (
+          <Rows title="Newest requests" to="/marketplace" more="All requests" empty={!loadingRequests && newest.length === 0 ? 'No open requests right now.' : null}>
+            {newest.map((r) => (
+              <Line key={r.id} to={can('bids') ? `/bids/new/${r.id}` : '/marketplace'} main={r.product_label ?? r.product_type.replace(/_/g, ' ')} sub={`Posted ${formatDistanceToNow(r.created_at)}${r.ficium_risk_tier ? `, tier ${r.ficium_risk_tier}` : ''}`}
+                end={<><span className="block font-semibold text-ink tabular-nums">{formatAmount(Number(r.amount), r.currency)}</span>{r.term_months && <span className="block text-[13px] text-muted">{r.term_months} months</span>}</>} />
+            ))}
+          </Rows>
+        )}
+        {can('bids') && live !== false && (
+          <Rows title="Your latest offers" to="/bids" more="All bids" empty={!loadingBids && bids.length === 0 ? 'You have not sent an offer yet.' : null}>
+            {bids.slice(0, 5).map((b) => (
+              <Line key={b.id} to={`/bids/${b.id}`} main={b.product_label ?? (b.product_type ?? 'Offer').replace(/_/g, ' ')} sub={`Sent ${formatDistanceToNow(b.submitted_at)}, ${formatRate(b.rate)}`}
+                end={<><span className="block font-semibold text-ink tabular-nums">{formatAmount(Number(b.amount_offered))}</span><StatusBadge status={b.status} /></>} />
+            ))}
+          </Rows>
+        )}
+        {can('audit') && !can('marketplace') && (
+          <Rows title="Latest activity" to="/setup?section=audit" more="Audit log" empty={!loadingEvents && events.length === 0 ? 'Nothing recorded yet.' : null}>
+            {events.map((e) => (
+              <Line key={e.id} to="/setup?section=audit" main={<span className="inline-block first-letter:uppercase">{e.event_label.replace(/[._]/g, ' ')}</span>} sub={`${e.resource_label ?? e.resource_type ?? 'Portal'}, ${formatDistanceToNow(e.created_at)}`} end={<StatusBadge status={e.outcome} />} />
+            ))}
+          </Rows>
+        )}
+      </div>
+      {!can('marketplace') && !can('bids') && !can('audit') && todo.length === 0 && figures.length === 0 && (
+        <EmptyState title="Your group can't open much yet" description="Ask your bank's administrator which pages you should have." />
+      )}
+    </PageFrame>
   )
 }

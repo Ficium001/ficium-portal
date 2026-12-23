@@ -13,6 +13,7 @@ vi.mock('@/shared/lib/portalApi', () => {
   return { portalApi: api, PortalApiError }
 })
 
+import { MemoryRouter } from 'react-router-dom'
 import { ApprovalPerformance, hours } from './ApprovalPerformance'
 import { PortalApiError } from '@/shared/lib/portalApi'
 
@@ -22,7 +23,7 @@ afterEach(() => { act(() => root.unmount()); el.remove(); vi.resetAllMocks() })
 
 async function render() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  await act(async () => { root.render(<QueryClientProvider client={qc}><ApprovalPerformance /></QueryClientProvider>) })
+  await act(async () => { root.render(<QueryClientProvider client={qc}><MemoryRouter><ApprovalPerformance /></MemoryRouter></QueryClientProvider>) })
   await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
 }
 
@@ -39,15 +40,15 @@ describe('ApprovalPerformance', () => {
     const t = el.textContent ?? ''
     expect(t).toContain('30.0 h')
     expect(t).toContain('Credit committee')
-    expect(t).toContain('of 22 stage decisions')
+    expect(t).toContain('of 22 decisions')
     expect(t).toContain('MUR 2,500,000')
     expect(t).toContain('30 min')
   })
 
-  it('renders nothing for members without approval access', async () => {
+  it('says why there is nothing for members without approval access', async () => {
     api.get.mockRejectedValue(new PortalApiError(403, 'forbidden'))
     await render()
-    expect(el.textContent).toBe('')
+    expect(el.textContent).toContain('Only approvers and administrators')
   })
 
   it('formats durations', () => {

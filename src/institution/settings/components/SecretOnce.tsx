@@ -19,10 +19,10 @@ export function SecretOnce({ title, value, onStored, children }: {
         <KeyRound className="w-4 h-4 shrink-0" aria-hidden />
         {title}
       </h3>
-      <code className="block select-all bg-white border border-amber-200 rounded-lg px-3 py-2.5 text-[12px] font-mono text-ink break-all">
+      <code className="block select-all bg-white border border-amber-200 rounded-lg px-3 py-2.5 text-[13px] font-mono text-ink break-all">
         {value}
       </code>
-      <div className="text-[12px] text-amber-800">{children}</div>
+      <div className="text-[13px] text-amber-800">{children}</div>
       <div className="flex flex-wrap gap-2">
         <Btn size="sm" icon={copied ? Check : Copy} onClick={() => void copy()}>{copied ? "Copied" : "Copy"}</Btn>
         <Btn size="sm" variant="secondary" onClick={onStored}>I've stored it</Btn>

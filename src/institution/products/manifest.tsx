@@ -7,5 +7,6 @@ const InstitutionProducts = lazy(() => import('./pages/InstitutionProducts'))
 export const productsModule: ModuleManifest = {
   id: 'products',
   stage: 'configuration',
-  setupSections: [{ key: 'products', label: 'Products', moduleKey: 'inst:products', order: 20, element: <InstitutionProducts /> }],
+  setupSections: [{ key: 'products', label: 'Products and pricing', moduleKey: 'inst:products', order: 20, group: 'offers', iconKey: 'Package', element: <InstitutionProducts />,
+    about: 'Your limits, benefits and reference rates for each product.', words: 'benefits limits rates plr key rate' }],
 }

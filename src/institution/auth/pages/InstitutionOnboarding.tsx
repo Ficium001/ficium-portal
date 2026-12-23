@@ -92,7 +92,7 @@ function StepIndicator({ current }: { current: Step }) {
             <div className="flex flex-col items-center">
               <div
                 className={[
-                  "w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-bold transition-all",
+                  "w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-bold transition-all",
                   done   ? "bg-ficium text-white" :
                   active ? "bg-ficium text-white ring-4 ring-ficium/20" :
                            "bg-ink/6 text-muted",
@@ -101,7 +101,7 @@ function StepIndicator({ current }: { current: Step }) {
               >
                 {done ? <CheckCircle className="w-4 h-4" /> : step.n}
               </div>
-              <span className={`text-[10px] font-semibold mt-1.5 ${active ? "text-ficium" : "text-muted"}`}>
+              <span className={`text-[13px] font-semibold mt-1.5 ${active ? "text-ficium" : "text-muted"}`}>
                 {step.label}
               </span>
             </div>
@@ -149,7 +149,7 @@ function Step1Welcome({
         </p>
       </div>
 
-      <div className="bg-white rounded-xl border border-ink/[0.07] p-6 mb-6">
+      <div className="bg-white rounded-xl border border-line p-6 mb-6">
         <h3 className="font-display font-bold text-[15px] text-ink mb-4">
           What you will need
         </h3>
@@ -204,13 +204,13 @@ function FileUploadField({
   return (
     <div>
       <div className="flex items-center gap-1 mb-1.5">
-        <label className="text-[12px] font-semibold text-ink">{label}</label>
+        <label className="text-[13px] font-semibold text-ink">{label}</label>
         {required
-          ? <span className="text-[10px] text-red-500 font-semibold">Required</span>
-          : <span className="text-[10px] text-muted">Optional</span>
+          ? <span className="text-[13px] text-red-500 font-semibold">Required</span>
+          : <span className="text-[13px] text-muted">Optional</span>
         }
       </div>
-      {hint && <p className="text-[11px] text-muted mb-2">{hint}</p>}
+      {hint && <p className="text-[13px] text-muted mb-2">{hint}</p>}
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
@@ -234,14 +234,14 @@ function FileUploadField({
           {file ? (
             <>
               <div className="text-[13px] font-semibold text-emerald-700 truncate">{file.name}</div>
-              <div className="text-[11px] text-emerald-600">
+              <div className="text-[13px] text-emerald-600">
                 {(file.size / 1024).toFixed(0)} KB
               </div>
             </>
           ) : (
             <>
               <div className="text-[13px] font-medium text-ink">Click to upload</div>
-              <div className="text-[11px] text-muted">{accept.replace(/\./g, "").toUpperCase()} · max 10 MB</div>
+              <div className="text-[13px] text-muted">{accept.replace(/\./g, "").toUpperCase()} · max 10 MB</div>
             </>
           )}
         </div>
@@ -360,7 +360,7 @@ function SelectCard<T extends string>({
       ].join(" ")} aria-hidden />
       <div>
         <div className="text-[13px] font-semibold text-ink">{option.label}</div>
-        <div className="text-[11px] text-muted mt-0.5">{option.description}</div>
+        <div className="text-[13px] text-muted mt-0.5">{option.description}</div>
       </div>
     </button>
   );
@@ -391,7 +391,7 @@ function Step3Technical({
 
       {/* Deployment model */}
       <div className="mb-6">
-        <div className="text-[12px] font-bold text-ink uppercase tracking-wide mb-2.5">
+        <div className="text-[13px] font-bold text-ink mb-2.5">
           Deployment model
         </div>
         <div className="space-y-2">
@@ -408,7 +408,7 @@ function Step3Technical({
 
       {/* Integration mode */}
       <div className="mb-6">
-        <div className="text-[12px] font-bold text-ink uppercase tracking-wide mb-2.5">
+        <div className="text-[13px] font-bold text-ink mb-2.5">
           Integration mode
         </div>
         <div className="space-y-2">
@@ -424,8 +424,8 @@ function Step3Technical({
       </div>
 
       {/* IT contact */}
-      <div className="bg-ink/2.5 rounded-xl p-4 mb-6 space-y-4">
-        <div className="text-[12px] font-bold text-ink uppercase tracking-wide">
+      <div className="bg-rail rounded-xl p-4 mb-6 space-y-4">
+        <div className="text-[13px] font-bold text-ink">
           IT contact
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -534,16 +534,16 @@ function Step4Review({
         commercial review team.
       </p>
 
-      <div className="bg-white rounded-xl border border-ink/[0.07] overflow-hidden mb-5">
-        <div className="px-5 py-3.5 border-b border-ink/[0.07] bg-ink/1.5">
-          <span className="text-[11px] font-bold text-muted uppercase tracking-wider">
+      <div className="bg-white rounded-xl border border-line overflow-hidden mb-5">
+        <div className="px-5 py-3.5 border-b border-line bg-ink/1.5">
+          <span className="text-[13px] font-bold text-muted">
             Application summary
           </span>
         </div>
         <div className="divide-y divide-ink/5">
           {rows.map(([label, value]) => (
             <div key={label} className="flex items-center px-5 py-3">
-              <div className="w-40 text-[12px] text-muted shrink-0 capitalize">{label}</div>
+              <div className="w-40 text-[13px] text-muted shrink-0 capitalize">{label}</div>
               <div className="text-[13px] font-medium text-ink capitalize">{value}</div>
             </div>
           ))}
@@ -671,7 +671,7 @@ export default function InstitutionOnboarding() {
         <StepIndicator current={step} />
 
         {/* Card */}
-        <div className="bg-white rounded-2xl border border-ink/[0.07] shadow-card p-7">
+        <div className="bg-white rounded-2xl border border-line shadow-card p-7">
           {step === 1 && (
             <Step1Welcome
               institution={{ name: institution.name, institution_type: institution.institution_type }}
@@ -708,7 +708,7 @@ export default function InstitutionOnboarding() {
           )}
         </div>
 
-        <p className="text-center text-[12px] text-muted mt-6">
+        <p className="text-center text-[13px] text-muted mt-6">
           Questions? Email{" "}
           <a href="mailto:institutions@ficium.mu" className="text-ficium font-semibold hover:underline">
             institutions@ficium.mu

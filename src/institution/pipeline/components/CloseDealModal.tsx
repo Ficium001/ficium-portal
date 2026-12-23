@@ -38,7 +38,7 @@ export function CloseDealModal({ pipelineId, onClose }: { pipelineId: string; on
     <Modal open onClose={onClose} title="Close deal" width="max-w-md">
       <div className="space-y-4">
         <fieldset className="space-y-2">
-          <legend className="text-[12px] font-semibold text-ink mb-1">Outcome</legend>
+          <legend className="text-[13px] font-semibold text-ink mb-1">Outcome</legend>
           {([
             ["declined",  "Declined by us",       "Conditions not met, affordability, fraud or policy."],
             ["withdrawn", "Withdrawn by borrower", "The borrower no longer wants this facility."],
@@ -49,7 +49,7 @@ export function CloseDealModal({ pipelineId, onClose }: { pipelineId: string; on
                      onChange={() => setOutcome(value)} className="mt-1 accent-ficium" />
               <span>
                 <span className="block text-[13px] font-medium text-ink">{label}</span>
-                <span className="block text-[11px] text-muted">{hint}</span>
+                <span className="block text-[13px] text-muted">{hint}</span>
               </span>
             </label>
           ))}

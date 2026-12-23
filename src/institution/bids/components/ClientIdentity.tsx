@@ -15,7 +15,7 @@ export function ClientIdentity({ bid }: { bid: BidDetail }) {
   })
   const early = useDisclosedIdentity(bid.request_id, !won && bid.identity_disclosed)
   const p: Person | undefined = won ? reveal.data : early.data
-  if (won && reveal.isError) return <section className="bg-white rounded-xl border border-ink/[0.07] p-5 text-[13px] text-bad">The client’s details could not be loaded: {reveal.error.message}</section>
+  if (won && reveal.isError) return <section className="bg-white rounded-xl border border-line p-5 text-[13px] text-bad">The client’s details could not be loaded: {reveal.error.message}</section>
   if (!p) return null
   return (
     <section className="bg-emerald-50 rounded-xl border border-emerald-200 p-5">
@@ -28,7 +28,7 @@ export function ClientIdentity({ bid }: { bid: BidDetail }) {
         {p.date_of_birth && <div><span className="text-muted">Born </span>{p.date_of_birth}</div>}
         {p.document_number && <div><span className="text-muted">{market().id_document_label} </span>{p.document_number}</div>}
       </div>
-      <p className="text-[12px] text-emerald-800/80 mt-3">
+      <p className="text-[13px] text-emerald-800/80 mt-3">
         {won && reveal.data ? `Shared ${dateTime(reveal.data.revealed_at)} when they accepted.` : 'Shared before acceptance with the client’s agreement.'} Confidential.
       </p>
     </section>

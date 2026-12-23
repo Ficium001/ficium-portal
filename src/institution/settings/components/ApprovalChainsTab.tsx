@@ -27,8 +27,8 @@
  * @owner Ficium Engineering
  */
 import { currency } from '@/shared/lib/market'
-import { useState } from 'react'
-import { Users, GitBranch, Route, Plus, ChevronUp, ChevronDown, Trash2, UserPlus, Repeat } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { Users, GitBranch, Plus, ChevronUp, ChevronDown, Trash2, UserPlus, Repeat } from 'lucide-react'
 import {
   useApprovalCommittees, useCreateCommittee, useAddCommitteeMember, useEndCommitteeMembership,
   useApprovalTemplates, useCreateApprovalTemplate, useActivateTemplate,
@@ -37,12 +37,16 @@ import {
 } from '@/institution/hooks/useApprovalEngine'
 import { useInstitutionMembers } from '@/institution/hooks/useInstitutionMembers'
 import { MemberPickerModal } from '@/institution/components/MemberPickerModal'
+import { ApprovalPerformance } from '@/institution/approval-chains/components/ApprovalPerformance'
+import { SectionTabs } from '@/shared/components/SectionTabs'
+import { useUrlTab } from '@/shared/lib/useUrlTab'
+import { DataList, Sub } from '@/shared/ui/list/DataList'
 import { PortalApiError } from '@/shared/lib/portalApi'
 import type {
   Committee, StageDef, StageType, EntityType, DoaConditions, Delegation,
 } from '@/institution/types/approvalEngine'
 import {
-  SectionHeader, StatusBadge, EmptyState, InlineAlert,
+  StatusBadge, EmptyState, InlineAlert,
   Btn, FormField, inputCls, Modal,
 } from '@/institution/components/primitives'
 
@@ -60,40 +64,32 @@ const ROLES = ['checker', 'officer', 'credit_manager', 'legal', 'admin']
 // Sub-tabs within the tab (Committees / Templates / Routing)
 // ─────────────────────────────────────────────────────────────────────────────
 
-type SubTab = 'committees' | 'templates' | 'routing' | 'delegations'
+const SUBS = [
+  { key: 'templates',   label: 'Approval steps' },
+  { key: 'routing',     label: 'Routing' },
+  { key: 'committees',  label: 'Committees' },
+  { key: 'delegations', label: 'Cover for absences' },
+  { key: 'performance', label: 'Performance' },
+] as const
+/** The line above each part: what it decides, and how to add one. */
+function PartHeader({ subtitle, actions }: { subtitle: string; actions?: ReactNode }) {
+  return <div className="flex flex-wrap items-start justify-between gap-3 mb-5"><p className="text-[14px] text-muted max-w-[62ch]">{subtitle}</p>{actions}</div>
+}
+const SUB_KEYS = SUBS.map((s) => s.key)
 
 export function ApprovalChainsTab({ isAdmin }: { isAdmin: boolean }) {
-  const [sub, setSub] = useState<SubTab>('committees')
-
-  const SUBS: { key: SubTab; label: string; icon: typeof Users }[] = [
-    { key: 'committees',  label: 'Committees',  icon: Users },
-    { key: 'templates',   label: 'Workflows',   icon: GitBranch },
-    { key: 'routing',     label: 'Routing',     icon: Route },
-    { key: 'delegations', label: 'Delegations', icon: Repeat },
-  ]
-
+  const [sub, setSub] = useUrlTab(SUB_KEYS)
   return (
-    <div className="space-y-5">
-      <div className="flex gap-1.5 bg-ink/[0.03] rounded-xl p-1 w-fit">
-        {SUBS.map((s) => (
-          <button
-            key={s.key}
-            onClick={() => setSub(s.key)}
-            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold transition-colors ${
-              sub === s.key ? 'bg-white text-ink shadow-xs' : 'text-muted hover:text-ink'
-            }`}
-          >
-            <s.icon className="w-3.5 h-3.5" aria-hidden />
-            {s.label}
-          </button>
-        ))}
+    <>
+      <SectionTabs idPrefix="credit-setup" label="Credit approval" active={sub} onChange={setSub} tabs={[...SUBS]} />
+      <div role="tabpanel" id={`credit-setup-panel-${sub}`} aria-labelledby={`credit-setup-tab-${sub}`} className="mt-6">
+        {sub === 'templates'   && <TemplatesSection isAdmin={isAdmin} />}
+        {sub === 'routing'     && <RoutingSection isAdmin={isAdmin} />}
+        {sub === 'committees'  && <CommitteesSection isAdmin={isAdmin} />}
+        {sub === 'delegations' && <DelegationsSection isAdmin={isAdmin} />}
+        {sub === 'performance' && <ApprovalPerformance />}
       </div>
-
-      {sub === 'committees'  && <CommitteesSection isAdmin={isAdmin} />}
-      {sub === 'templates'   && <TemplatesSection isAdmin={isAdmin} />}
-      {sub === 'routing'     && <RoutingSection isAdmin={isAdmin} />}
-      {sub === 'delegations' && <DelegationsSection isAdmin={isAdmin} />}
-    </div>
+    </>
   )
 }
 
@@ -120,9 +116,8 @@ function CommitteesSection({ isAdmin }: { isAdmin: boolean }) {
 
   return (
     <div className="space-y-4">
-      <SectionHeader
-        title="Committees"
-        subtitle="Who decides — membership is date-bounded to support rotation."
+      <PartHeader
+        subtitle="Groups that decide by vote. Each membership has a start and an end, so people can rotate."
         actions={isAdmin && (
           <Btn icon={Plus} onClick={() => setShowCreate(true)}>New committee</Btn>
         )}
@@ -163,10 +158,10 @@ function CommitteeCard({ committee, isAdmin }: { committee: Committee; isAdmin: 
   }
 
   return (
-    <div className="bg-white rounded-xl border border-ink/[0.07] p-5">
+    <div className="bg-white rounded-xl border border-line p-5">
       <div className="flex items-center justify-between">
         <p className="font-semibold text-ink text-[14px]">{committee.name}</p>
-        <span className="inline-flex items-center rounded-full bg-ficium/8 text-ficium px-2.5 py-1 text-[11px] font-semibold">
+        <span className="inline-flex items-center rounded-full bg-ficium/8 text-ficium px-2.5 py-1 text-[13px] font-semibold">
           Quorum: {quorumLabel(committee)} · tie-break {committee.tie_break}
         </span>
       </div>
@@ -176,13 +171,13 @@ function CommitteeCard({ committee, isAdmin }: { committee: Committee; isAdmin: 
           <div key={m.id} className="flex items-center justify-between py-2 text-[13px]">
             <span className="text-ink truncate">{displayName(m.member_id)}</span>
             <span className="flex items-center gap-2">
-              <span className="rounded bg-ink/4 px-1.5 py-0.5 text-[11px] text-muted">
+              <span className="rounded bg-ink/4 px-1.5 py-0.5 text-[13px] text-muted">
                 {ROLE_LABEL[m.role]}{!m.is_voting && ' · non-voting'}
               </span>
               {isAdmin && (
                 <button
                   onClick={() => endMembership.mutate(m.id)}
-                  className="text-[11px] text-red-600 hover:underline"
+                  className="text-[13px] text-red-600 hover:underline"
                 >
                   End
                 </button>
@@ -306,9 +301,8 @@ function TemplatesSection({ isAdmin }: { isAdmin: boolean }) {
 
   return (
     <div className="space-y-4">
-      <SectionHeader
-        title="Workflow templates"
-        subtitle="Compose your chain. Activation needs a second admin — dual control on governance changes."
+      <PartHeader
+        subtitle="The steps a facility or an offer goes through, and who decides each. A second administrator switches a new one on."
         actions={isAdmin && <Btn icon={Plus} onClick={() => setEditing(true)}>New template</Btn>}
       />
 
@@ -318,13 +312,13 @@ function TemplatesSection({ isAdmin }: { isAdmin: boolean }) {
       ) : (
         <div className="space-y-3">
           {templates.map((t) => (
-            <div key={t.id} className="bg-white rounded-xl border border-ink/[0.07] p-5">
+            <div key={t.id} className="bg-white rounded-xl border border-line p-5">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="font-semibold text-ink text-[14px]">
-                    {t.name} <span className="text-[11px] text-muted font-normal">v{t.version}</span>
+                    {t.name} <span className="text-[13px] text-muted font-normal">v{t.version}</span>
                   </p>
-                  <p className="text-[11px] text-muted uppercase tracking-wide mt-0.5">
+                  <p className="text-[13px] text-muted mt-0.5">
                     {t.entity_type.replace(/_/g, ' ')}
                   </p>
                 </div>
@@ -341,7 +335,7 @@ function TemplatesSection({ isAdmin }: { isAdmin: boolean }) {
               <div className="mt-3 flex flex-wrap items-center gap-1.5">
                 {t.stages.map((s) => (
                   <span key={s.seq} className="flex items-center gap-1.5">
-                    <span className="rounded-lg bg-ink/4 px-2 py-1 text-[11px] text-ink/70">
+                    <span className="rounded-lg bg-ink/4 px-2 py-1 text-[13px] text-ink/70">
                       {s.seq}. {s.name}{s.sla_hours ? ` · ${s.sla_hours}h` : ''}
                     </span>
                     {s.seq < t.stages.length && <span className="text-ink/25">→</span>}
@@ -423,7 +417,7 @@ function TemplateBuilderModal({
             <div key={i} className="rounded-xl border border-ink/[0.08] p-3.5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-ficium/10 text-[10px] font-bold text-ficium">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-ficium/10 text-[13px] font-bold text-ficium">
                     {s.seq}
                   </span>
                   <input
@@ -437,7 +431,7 @@ function TemplateBuilderModal({
                   <button onClick={() => removeStage(i)} aria-label="Remove" className="text-red-500"><Trash2 className="w-3.5 h-3.5" /></button>
                 </div>
               </div>
-              <div className="mt-2.5 grid grid-cols-2 gap-2.5 text-[12px]">
+              <div className="mt-2.5 grid grid-cols-2 gap-2.5 text-[13px]">
                 <select className={inputCls} value={s.stage_type}
                   onChange={(e) => updateStage(i, {
                     stage_type: e.target.value as StageType, committee_id: null, approver_role: ROLES[0],
@@ -469,7 +463,7 @@ function TemplateBuilderModal({
             </div>
           ))}
           <button onClick={addStage}
-            className="w-full rounded-xl border border-dashed border-ink/15 py-2.5 text-[12px] font-semibold text-muted hover:border-ficium hover:text-ficium">
+            className="w-full rounded-xl border border-dashed border-ink/15 py-2.5 text-[13px] font-semibold text-muted hover:border-ficium hover:text-ficium">
             + Add stage
           </button>
         </div>
@@ -524,7 +518,7 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
       <div className="space-y-4">
-        <SectionHeader title="Routing" subtitle="Rules evaluate top-down; first match wins. The catch-all (priority 9999) is pinned." />
+        <PartHeader subtitle="Rules evaluate top-down; first match wins. The catch-all (priority 9999) is pinned." />
 
         <select className={inputCls + ' max-w-xs'} value={entityType}
           onChange={(e) => setEntityType(e.target.value as EntityType)}>
@@ -537,13 +531,13 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
         <div className="space-y-2">
           {rules.map((r) => (
             <div key={r.id} className={`flex items-center justify-between rounded-xl border p-3 ${
-              r.priority === 9999 ? 'border-dashed border-ink/12 bg-ink/[0.015]' : 'border-ink/[0.07] bg-white'
+              r.priority === 9999 ? 'border-dashed border-ink/12 bg-ink/[0.015]' : 'border-line bg-white'
             }`}>
               <div className="flex items-center gap-3">
-                <span className="w-9 text-[11px] text-muted">#{r.priority}</span>
+                <span className="w-9 text-[13px] text-muted">#{r.priority}</span>
                 <div className="flex flex-wrap gap-1">
                   {conditionPills(r.conditions).map((p, i) => (
-                    <span key={i} className="rounded-full bg-ficium/8 text-ficium px-2 py-0.5 text-[11px]">{p}</span>
+                    <span key={i} className="rounded-full bg-ficium/8 text-ficium px-2 py-0.5 text-[13px]">{p}</span>
                   ))}
                 </div>
               </div>
@@ -554,7 +548,7 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
 
         {isAdmin && (
           <div className="rounded-xl border border-dashed border-ink/12 p-3.5">
-            <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted">Add rule</p>
+            <p className="mb-2 text-[13px] font-bold text-muted">Add rule</p>
             <div className="flex flex-wrap items-end gap-2">
               <FormField label="Priority"><input type="number" min={1} max={9998} className={inputCls + ' w-20'}
                 value={priority} onChange={(e) => setPriority(e.target.value)} /></FormField>
@@ -588,9 +582,9 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
         )}
       </div>
 
-      <aside className="h-fit rounded-xl border border-ink/[0.07] bg-white p-4">
+      <aside className="h-fit rounded-xl border border-line bg-white p-4">
         <p className="font-semibold text-ink text-[13px]">Simulator</p>
-        <p className="text-[11px] text-muted mt-0.5">Runs the exact production evaluator.</p>
+        <p className="text-[13px] text-muted mt-0.5">Runs the exact production evaluator.</p>
         <div className="mt-3 space-y-2.5">
           <FormField label={`Amount (${currency()})`}><input type="number" className={inputCls}
             value={simAmount} onChange={(e) => setSimAmount(e.target.value)} /></FormField>
@@ -614,10 +608,10 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
         </div>
 
         {simulate.data?.template && (
-          <div className="mt-3 rounded-lg bg-emerald-50 p-3 text-[12px]">
-            <p className="text-emerald-700 text-[11px]">Matched rule #{simulate.data.rule_priority}</p>
+          <div className="mt-3 rounded-lg bg-emerald-50 p-3 text-[13px]">
+            <p className="text-emerald-700 text-[13px]">Matched rule #{simulate.data.rule_priority}</p>
             <p className="font-semibold text-ink">{simulate.data.template.name}</p>
-            <ol className="mt-1 space-y-0.5 text-[11px] text-muted">
+            <ol className="mt-1 space-y-0.5 text-[13px] text-muted">
               {simulate.data.template.stages.map((s) => (
                 <li key={s.seq}>{s.seq}. {s.name}{s.sla_hours ? ` (${s.sla_hours}h)` : ''}</li>
               ))}
@@ -652,63 +646,32 @@ function DelegationsSection({ isAdmin }: { isAdmin: boolean }) {
     return new Date(d.valid_from) <= now && now <= new Date(d.valid_to)
   }
 
+  const state = (d: Delegation) => (isActive(d) ? 'Active' : new Date(d.valid_from) > new Date() ? 'Upcoming' : 'Ended')
+
   const fmt = (iso: string) =>
     new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-  if (isLoading) return <p className="text-[13px] text-muted">Loading delegations…</p>
-
   return (
     <div className="space-y-4">
-      <SectionHeader
-        title="Delegations"
-        subtitle="Let someone act on another person's behalf for a scoped, time-bounded window — e.g. covering for annual leave."
+      <PartHeader
+        subtitle="Let someone decide for a colleague who is away, for a fixed time."
         actions={isAdmin && (
           <Btn icon={Plus} onClick={() => setShowCreate(true)}>New delegation</Btn>
         )}
       />
 
-      {delegations.length === 0 ? (
-        <EmptyState
-          icon={Repeat}
-          title="No delegations"
-          description="When someone is away, delegate their approval authority to a colleague for a fixed window instead of sharing logins."
-        />
-      ) : (
-        <div className="space-y-2.5">
-          {delegations.map((d) => (
-            <div key={d.id} className="bg-white rounded-xl border border-ink/[0.07] p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[13px] text-ink">
-                    <span className="font-semibold">{displayName(d.to_member)}</span>
-                    {' '}acting for{' '}
-                    <span className="font-semibold">{displayName(d.from_member)}</span>
-                  </p>
-                  <p className="mt-0.5 text-[12px] text-muted truncate">{d.reason}</p>
-                  <p className="mt-1 text-[11px] text-muted">
-                    {fmt(d.valid_from)} → {fmt(d.valid_to)}
-                    {d.scope !== 'all' && <span className="ml-2 rounded bg-ink/4 px-1.5 py-0.5">{d.scope}</span>}
-                  </p>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <StatusBadge
-                    status={isActive(d) ? 'active' : new Date(d.valid_from) > new Date() ? 'pending' : 'inactive'}
-                    label={isActive(d) ? 'Active' : new Date(d.valid_from) > new Date() ? 'Upcoming' : 'Ended'}
-                  />
-                  {isAdmin && isActive(d) && (
-                    <button
-                      onClick={() => revoke.mutate(d.id)}
-                      className="text-[11px] text-red-600 hover:underline"
-                    >
-                      Revoke
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      <DataList id="delegations" label="Cover for absences" items={delegations} loading={isLoading} rowKey={(d) => d.id} initialSort={{ key: 'to', dir: 'desc' }}
+        search={(d) => `${displayName(d.to_member)} ${displayName(d.from_member)} ${d.reason}`} searchHint="Search people or reason"
+        filters={[{ key: 'state', label: 'Status', options: ['Active', 'Upcoming', 'Ended'].map((v) => ({ value: v, label: v })), test: (d, v) => state(d) === v }]}
+        columns={[
+          { key: 'who', label: 'Decides', sort: (d) => displayName(d.to_member), cell: (d) => <>{displayName(d.to_member)}<Sub>for {displayName(d.from_member)}</Sub></> },
+          { key: 'why', label: 'Reason', cell: (d) => <>{d.reason}{d.scope !== 'all' && <Sub>Only {d.scope}</Sub>}</> },
+          { key: 'from', label: 'From', sort: (d) => d.valid_from, cell: (d) => fmt(d.valid_from) },
+          { key: 'to', label: 'To', sort: (d) => d.valid_to, cell: (d) => fmt(d.valid_to) },
+          { key: 'state', label: 'Status', sort: state, cell: (d) => <StatusBadge status={state(d) === 'Active' ? 'active' : state(d) === 'Upcoming' ? 'pending' : 'inactive'} label={state(d)} /> },
+        ]}
+        rowActions={(d) => isAdmin && isActive(d) ? <Btn size="sm" variant="secondary" onClick={() => revoke.mutate(d.id)}>Revoke</Btn> : null}
+        empty={<EmptyState icon={Repeat} title="Nobody is covering for anyone" description="When someone is away, let a colleague decide for them for a fixed time instead of sharing a sign-in." />} />
 
       {showCreate && <CreateDelegationModal onClose={() => setShowCreate(false)} />}
     </div>

@@ -4,14 +4,15 @@ layer(base);
 @import 'tailwindcss';
 
 @theme {
-  --color-ficium: #2a1fe6;
-  --color-ficium-deep: #1a14a8;
+  --color-ficium: #3536dc;
+  --color-ficium-deep: #2829b4;
   --color-ficium-bright: #3d32ff;
 
-  --color-ink: #0b0b1e;
-  --color-paper: #fafafc;
-  --color-line: #ececf2;
-  --color-muted: #6b6b85;
+  --color-ink: #14162b;
+  --color-paper: #ffffff;
+  --color-rail: #f7f7fa;
+  --color-line: #e6e7ee;
+  --color-muted: #5b6078;
   --color-good: #0fa47a;
   --color-warn: #e8930c;
   --color-bad: #e5484d;
@@ -23,7 +24,7 @@ layer(base);
   --color-gpurple-from: #7c3aed;
   --color-gpurple-to: #c026d3;
 
-  --color-cream: #faf7f0;
+  --color-cream: #f7f7fa;
   --color-accent: #ffd84d;
   --color-mint: #7df9c5;
   --color-peach: #ff9f7a;
@@ -32,13 +33,16 @@ layer(base);
   --font-body: 'Inter Tight', -apple-system, BlinkMacSystemFont, sans-serif;
 
   --radius-pill: 999px;
-  --radius-card: 20px;
+  --radius-card: 12px;
+  /* One set of corners: controls 8px, panels 12px. */
+  --radius-xl: 8px;
+  --radius-2xl: 12px;
   --radius-hero: 28px;
 
-  --shadow-card:
-    0 1px 2px rgba(11, 11, 30, 0.04), 0 8px 24px rgba(11, 11, 30, 0.05);
+  /* Panels are drawn with a line; shadow is only for things that float. */
+  --shadow-card: 0 0 #0000;
   --shadow-lift:
-    0 2px 4px rgba(11, 11, 30, 0.06), 0 16px 40px rgba(42, 31, 230, 0.12);
+    0 2px 4px rgba(20, 22, 43, 0.06), 0 16px 40px rgba(20, 22, 43, 0.14);
   --shadow-ficium: 0 8px 24px rgba(124, 58, 237, 0.35);
 
   --tracking-display: -0.035em;
@@ -116,16 +120,16 @@ layer(base);
 
 body {
   font-family: 'Inter Tight', -apple-system, BlinkMacSystemFont, sans-serif;
-  color: #0B0B1E;
-  background: #FAFAFC;
+  color: #14162b;
+  background: #ffffff;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 .font-display {
   font-family: 'Bricolage Grotesque', sans-serif;
-  letter-spacing: -0.035em;
-  line-height: 0.95;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,17 +1,11 @@
-import { useBadge } from '@/app/registry/useBadges'
 /**
  * Booking — fulfilment's last step: the loan is booked in the bank's core
- * banking system. Adds a Booking tab and a "Booked" step to every deal, and an
- * "Awaiting booking" step to the flow bar.
+ * banking system. Adds a Booking tab and a "Booked" step to every deal.
  */
 import type { ModuleManifest } from '@/app/registry/types'
 import type { PipelineDetail } from '@/institution/pipeline/types/pipeline'
 import { BookingPanel } from './components/BookingPanel'
 import { useBooking } from './hooks/useBooking'
-
-function useAwaitingBooking(enabled: boolean): number {
-  return useBadge('awaiting_booking', enabled)
-}
 
 function useBookedStep(deal: PipelineDetail, enabled: boolean) {
   const { data } = useBooking(deal.id, enabled && deal.status === 'completed')
@@ -23,10 +17,6 @@ function useBookedStep(deal: PipelineDetail, enabled: boolean) {
 export const bookingModule: ModuleManifest = {
   id: 'booking',
   stage: 'fulfilment',
-  flowSteps: [{
-    key: 'booking', label: 'Awaiting booking', path: '/deals',
-    moduleKeys: ['inst:booking'], order: 60, useCount: useAwaitingBooking,
-  }],
   dealSteps: [{
     key: 'booked', label: 'Booked', moduleKey: 'inst:booking', order: 95, tab: 'booking',
     useStep: useBookedStep,

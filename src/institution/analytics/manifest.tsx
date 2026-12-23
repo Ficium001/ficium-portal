@@ -8,5 +8,6 @@ export const analyticsModule: ModuleManifest = {
   id: 'analytics',
   stage: 'reporting',
   routes: [{ path: '/analytics', moduleKey: 'inst:analytics', element: <InstitutionAnalytics /> }],
-  nav: [{ label: 'Analytics', path: '/analytics', iconKey: 'BarChart2', moduleKeys: ['inst:analytics'], order: 10 }],
+  nav: [{ label: 'Analytics', path: '/analytics', iconKey: 'ChartColumn', moduleKeys: ['inst:analytics'], order: 10,
+    about: 'Win rate, prices and deal value, by product and against the market.', words: 'reports performance win rate competitiveness' }],
 }

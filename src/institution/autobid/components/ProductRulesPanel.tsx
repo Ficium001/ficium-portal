@@ -23,13 +23,13 @@ export function ProductRulesPanel({ product }: { product: Product }) {
   const appType = Object.entries(vocabulary?.product_ids ?? {}).find(([, id]) => id === product.id)?.[0];
 
   return (
-    <div className="mt-6 pt-5 border-t border-ink/[0.07]">
+    <div className="mt-6 pt-5 border-t border-line">
       <div className="flex items-center justify-between gap-3 mb-3">
         <div>
           <p className="text-[13px] font-semibold text-ink flex items-center gap-1.5">
             <Bot className="w-4 h-4 text-ficium" aria-hidden /> Autobid rules
           </p>
-          <p className="text-[12px] text-muted">
+          <p className="text-[13px] text-muted">
             Rules that bid on this product automatically. They can only bid inside the limits above.
           </p>
         </div>
@@ -38,11 +38,11 @@ export function ProductRulesPanel({ product }: { product: Product }) {
         )}
       </div>
       {isLoading ? (
-        <p className="text-[12px] text-muted">Loading rules…</p>
+        <p className="text-[13px] text-muted">Loading rules…</p>
       ) : mine.length === 0 ? (
-        <p className="text-[12px] text-muted">No rules bid on this product.</p>
+        <p className="text-[13px] text-muted">No rules bid on this product.</p>
       ) : (
-        <ul className="divide-y divide-ink/[0.06] rounded-lg border border-ink/[0.07] bg-white">
+        <ul className="divide-y divide-ink/[0.06] rounded-lg border border-line bg-white">
           {mine.map(r => (
             <li key={r.id} className="flex items-center justify-between gap-3 px-3 py-2 text-[12.5px]">
               <span className="font-medium text-ink truncate">{r.name}</span>
@@ -54,7 +54,7 @@ export function ProductRulesPanel({ product }: { product: Product }) {
           ))}
         </ul>
       )}
-      <Link to="/autobid" className="inline-block mt-2 text-[12px] text-ficium hover:underline">
+      <Link to="/autobid" className="inline-block mt-2 text-[13px] text-ficium hover:underline">
         Approve, pause or edit rules in Autobid →
       </Link>
       {creating && vocabulary && appType && (

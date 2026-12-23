@@ -47,28 +47,28 @@ function KeyCard({ apiKey, scopes, onRevoke }: { apiKey: ApiKey; scopes: ApiKeyS
   ].filter(Boolean);
 
   return (
-    <article aria-label={apiKey.label} className="bg-white rounded-xl border border-ink/[0.07] p-5 space-y-3">
+    <article aria-label={apiKey.label} className="bg-white rounded-xl border border-line p-5 space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-display font-bold text-[14px] text-ink wrap-break-word">{apiKey.label}</h3>
-          <code className="text-[11px] font-mono text-muted">{apiKey.key_prefix}…</code>
+          <code className="text-[13px] font-mono text-muted">{apiKey.key_prefix}…</code>
         </div>
         <StatusBadge status={badge} label={label} size="xs" />
       </div>
       <ul className="flex flex-wrap gap-1.5" aria-label="What it can do">
         {apiKey.scopes.map((s) => (
-          <li key={s} title={s} className="bg-ficium/8 text-ficium text-[11px] font-semibold px-2.5 py-0.5 rounded-full border border-ficium/15">
+          <li key={s} title={s} className="bg-ficium/8 text-ficium text-[13px] font-semibold px-2.5 py-0.5 rounded-full border border-ficium/15">
             {scopes.find((x) => x.key === s)?.label ?? s}
           </li>
         ))}
       </ul>
-      <p className="text-[12px] text-muted">{facts.join(" · ")}</p>
+      <p className="text-[13px] text-muted">{facts.join(" · ")}</p>
       {apiKey.status === "pending" && (
-        <p className="text-[12px] text-amber-700">Another administrator approves it in Inbox. Until then it does not work.</p>
+        <p className="text-[13px] text-amber-700">Another administrator approves it in Approvals. Until then it does not work.</p>
       )}
-      {apiKey.rejection_note && <p className="text-[12px] text-red-600">Not approved: {apiKey.rejection_note}</p>}
+      {apiKey.rejection_note && <p className="text-[13px] text-red-600">Not approved: {apiKey.rejection_note}</p>}
       {apiKey.status === "active" && left <= 30 && (
-        <p className="text-[12px] text-amber-700">
+        <p className="text-[13px] text-amber-700">
           Stops in {left} {left === 1 ? "day" : "days"}. Create the next key now and switch your system over: both work until this one ends.
         </p>
       )}
@@ -101,15 +101,15 @@ function CreateKeyModal({ scopes, onClose, onCreated }: {
                  placeholder="Loan origination system" maxLength={120} className={inputCls} />
         </FormField>
         <fieldset>
-          <legend className="text-[12px] font-semibold text-ink mb-1.5">What may it do?</legend>
+          <legend className="text-[13px] font-semibold text-ink mb-1.5">What may it do?</legend>
           <div className="space-y-1.5">
             {scopes.map((s) => (
               <label key={s.key} className="flex items-start gap-3 px-3.5 py-2.5 rounded-xl border border-ink/10 cursor-pointer hover:border-ficium/30 has-checked:border-ficium/40 has-checked:bg-ficium/4">
                 <input type="checkbox" className="mt-0.5 accent-ficium" checked={picked.includes(s.key)}
                        onChange={() => setPicked((p) => p.includes(s.key) ? p.filter((x) => x !== s.key) : [...p, s.key])} />
-                <span className="text-[12px]">
+                <span className="text-[13px]">
                   <span className="font-semibold text-ink">{s.label}</span>{" "}
-                  <code className="text-[10px] font-mono text-muted">{s.key}</code>
+                  <code className="text-[13px] font-mono text-muted">{s.key}</code>
                   <span className="block text-muted">{s.description}</span>
                 </span>
               </label>
@@ -121,8 +121,8 @@ function CreateKeyModal({ scopes, onClose, onCreated }: {
             {LIFETIMES.map((l) => <option key={l.days} value={l.days}>{l.label}</option>)}
           </select>
         </FormField>
-        <p className="text-[12px] text-muted">
-          You will see the key once, right after this. It works when another administrator has approved it in Inbox.
+        <p className="text-[13px] text-muted">
+          You will see the key once, right after this. It works when another administrator has approved it in Approvals.
         </p>
         <div className="flex gap-3">
           <Btn type="submit" disabled={!ready} loading={create.isPending}>Create key</Btn>
@@ -153,7 +153,6 @@ export function ApiKeysTab({ isAdmin }: { isAdmin: boolean }) {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <p className="text-[13px] text-muted max-w-[52ch]">
-          Your own systems use a key to read requests, place bids and update deals.{" "}
           <a href={`${API_URL}/v1/docs`} target="_blank" rel="noreferrer"
              className="inline-flex items-center gap-1 font-semibold text-ficium hover:underline">
             API reference <ExternalLink className="w-3 h-3" aria-hidden />
@@ -164,7 +163,7 @@ export function ApiKeysTab({ isAdmin }: { isAdmin: boolean }) {
 
       {rawKey && (
         <SecretOnce title="Copy this key now. It is not shown again." value={rawKey} onStored={() => setRawKey(null)}>
-          Put it in your vault. It works when another administrator has approved it in Inbox.
+          Put it in your vault. It works when another administrator has approved it in Approvals.
         </SecretOnce>
       )}
       {error && <InlineAlert variant="error">{error.message}</InlineAlert>}
@@ -177,7 +176,7 @@ export function ApiKeysTab({ isAdmin }: { isAdmin: boolean }) {
 
       {over.length > 0 && (
         <details>
-          <summary className="text-[12px] text-muted cursor-pointer select-none">
+          <summary className="text-[13px] text-muted cursor-pointer select-none">
             {over.length} {over.length === 1 ? "key" : "keys"} no longer in use
           </summary>
           <div className="mt-3 space-y-3">{over.map((k) => <KeyCard key={k.id} apiKey={k} scopes={scopes} />)}</div>

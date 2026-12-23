@@ -50,7 +50,7 @@ export function DealSignaturesPanel({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[12px] text-muted">
+        <p className="text-[13px] text-muted">
           Documents sent to the borrower and your countersigner for this deal.
         </p>
         <div className="flex items-center gap-2 shrink-0">

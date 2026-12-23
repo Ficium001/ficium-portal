@@ -32,7 +32,7 @@ function ChangeTable({ rows }: { rows: { field: string; before: string; after: s
     <div className="bg-white border border-ink/8 rounded-xl overflow-x-auto">
       <table className="w-full text-[13px]">
         <thead>
-          <tr className="text-left text-[11px] uppercase tracking-wider text-muted">
+          <tr className="text-left text-[13px] text-muted">
             <th className="px-3 py-2 font-semibold">Setting</th>
             <th className="px-3 py-2 font-semibold">Now</th>
             <th className="px-3 py-2 font-semibold">After approval</th>
@@ -86,7 +86,7 @@ export function PendingChange({ o }: { o: AutobidOverview }) {
             <Btn icon={Check} onClick={() => act('approve')} loading={decide.isPending}>Approve</Btn>
           </>
         )}
-        {!p.mine && !p.can_approve && <span className="text-[12px] text-muted">Needs an approver or an admin.</span>}
+        {!p.mine && !p.can_approve && <span className="text-[13px] text-muted">Needs an approver or an admin.</span>}
       </div>
       <ConfirmModal open={rejecting} onClose={() => setRejecting(false)} title="Reject this change" variant="danger"
                     confirmLabel="Reject" noteRequired note={note} onNoteChange={setNote} isPending={decide.isPending}
@@ -104,8 +104,8 @@ function SecretOnce({ secret, onClose }: { secret: string; onClose: () => void }
     <InlineAlert variant="warning" onDismiss={onClose}>
       <div className="space-y-1">
         <div><strong>Signing secret for your decision engine.</strong> Shown once: copy it now.</div>
-        <code className="block break-all bg-white border border-line rounded px-2 py-1 text-[12px]">{secret}</code>
-        <div className="text-[12px]">Your engine checks the <code>Ficium-Signature</code> header with it on every call.</div>
+        <code className="block break-all bg-white border border-line rounded px-2 py-1 text-[13px]">{secret}</code>
+        <div className="text-[13px]">Your engine checks the <code>Ficium-Signature</code> header with it on every call.</div>
       </div>
     </InlineAlert>
   )
@@ -122,8 +122,8 @@ function EngineTools({ o }: { o: AutobidOverview }) {
   return (
     <div className="bg-white border border-line rounded-card p-4 space-y-3">
       <div className="text-[13px] font-semibold text-ink">Your decision engine</div>
-      <div className="text-[12px] text-muted break-all">{c.engine_url}</div>
-      <div className="text-[12px] text-muted">
+      <div className="text-[13px] text-muted break-all">{c.engine_url}</div>
+      <div className="text-[13px] text-muted">
         Signing secret {c.engine_secret_set_at ? `set ${new Date(c.engine_secret_set_at).toLocaleDateString(locale())}` : 'not set'}
         {' · '}contract <code>{o.decision_contract}</code>
       </div>
@@ -167,7 +167,7 @@ function History() {
       <h3 className="text-[13px] font-semibold text-ink mb-2">Recent changes</h3>
       <ul className="divide-y divide-ink/6">
         {decided.slice(0, 10).map((h) => (
-          <li key={h.id} className="py-2 text-[12px] flex flex-wrap items-center gap-2">
+          <li key={h.id} className="py-2 text-[13px] flex flex-wrap items-center gap-2">
             <StatusBadge status={h.status === 'approved' ? 'approved' : h.status === 'rejected' ? 'rejected' : 'cancelled'}
                          label={h.status} size="xs" />
             <span className="text-ink">{changeRows(h.before, h.proposed).map((r) => `${r.field}: ${r.after}`).join(' · ') || '—'}</span>
@@ -225,7 +225,7 @@ export function SetupPanel({ o }: { o: AutobidOverview }) {
         </FormField>
 
         <fieldset>
-          <legend className="text-[12px] font-semibold text-ink mb-2">Who decides</legend>
+          <legend className="text-[13px] font-semibold text-ink mb-2">Who decides</legend>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
             {DECISION_MODES.map((m) => (
               <label key={m.key} className={`border rounded-lg p-3 cursor-pointer ${draft.decision_mode === m.key
@@ -233,7 +233,7 @@ export function SetupPanel({ o }: { o: AutobidOverview }) {
                 <input type="radio" name="decision_mode" className="sr-only" checked={draft.decision_mode === m.key}
                        onChange={() => set('decision_mode', m.key)} />
                 <div className="text-[13px] font-semibold text-ink">{m.label}</div>
-                <div className="text-[12px] text-muted mt-1">{m.hint}</div>
+                <div className="text-[13px] text-muted mt-1">{m.hint}</div>
               </label>
             ))}
           </div>
@@ -265,7 +265,7 @@ export function SetupPanel({ o }: { o: AutobidOverview }) {
         )}
 
         <fieldset>
-          <legend className="text-[12px] font-semibold text-ink mb-2">Approval</legend>
+          <legend className="text-[13px] font-semibold text-ink mb-2">Approval</legend>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
             {APPROVAL_MODES.map((m) => (
               <label key={m.key} className={`border rounded-lg p-3 cursor-pointer ${draft.approval_mode === m.key
@@ -273,7 +273,7 @@ export function SetupPanel({ o }: { o: AutobidOverview }) {
                 <input type="radio" name="approval_mode" className="sr-only" checked={draft.approval_mode === m.key}
                        onChange={() => set('approval_mode', m.key)} />
                 <div className="text-[13px] font-semibold text-ink">{m.label}</div>
-                <div className="text-[12px] text-muted mt-1">{m.hint}</div>
+                <div className="text-[13px] text-muted mt-1">{m.hint}</div>
               </label>
             ))}
           </div>
@@ -303,7 +303,7 @@ export function SetupPanel({ o }: { o: AutobidOverview }) {
                           const next = on ? cur.filter((x) => x !== p) : [...cur, p]
                           set('product_codes', next.length ? next : null)
                         }}
-                        className={`px-2.5 py-1 rounded-full text-[12px] border ${on
+                        className={`px-2.5 py-1 rounded-full text-[13px] border ${on
                           ? 'bg-ficium text-white border-ficium' : 'bg-white text-ink border-line hover:border-ficium/40'}`}>
                   {productLabel(p)}
                 </button>

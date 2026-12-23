@@ -111,7 +111,7 @@ export function DealDocumentsPanel({
   return (
     <div>
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-[11px] font-bold text-muted uppercase tracking-widest">
+        <h2 className="text-[13px] font-bold text-muted">
           Documents
         </h2>
         <Btn variant="ghost" onClick={() => setShowGenerate(true)}>
@@ -120,7 +120,7 @@ export function DealDocumentsPanel({
       </div>
 
       {isLoading ? (
-        <div className="flex items-center gap-2 text-[12px] text-muted px-1 py-3">
+        <div className="flex items-center gap-2 text-[13px] text-muted px-1 py-3">
           <Loader2 size={14} className="animate-spin" /> Loading documents…
         </div>
       ) : rows.length === 0 ? (
@@ -144,7 +144,7 @@ export function DealDocumentsPanel({
                 <FileText size={16} className="text-muted shrink-0" />
                 <div className="min-w-0 flex-1">
                   <div className="text-[13px] font-semibold text-ink truncate">{name}</div>
-                  <div className="text-[11px] text-muted">
+                  <div className="text-[13px] text-muted">
                     {failed
                       ? (g.error ?? 'Generation failed')
                       : g.generated_at

@@ -12,7 +12,8 @@
 import { locale } from '@/shared/lib/market'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { History, Landmark, Pencil, Plus } from 'lucide-react'
+import { Landmark, Plus } from 'lucide-react'
+import { DataList, Sub } from '@/shared/ui/list/DataList'
 import { portalApi, PortalApiError } from '@/shared/lib/portalApi'
 import {
   Btn, DataRow, DataTable, EmptyState, FormField, InlineAlert, Modal, StatusBadge, Td, inputCls,
@@ -84,7 +85,7 @@ function EditModal({ existing, taken, onClose }: { existing: ReferenceRate | nul
             <div className="flex flex-wrap gap-1.5">
               {SUGGESTED.filter((s) => !taken.includes(s.code)).map((s) => (
                 <button key={s.code} type="button" onClick={() => { setCode(s.code); setLabel(s.label) }}
-                        className="px-2.5 py-1 rounded-full text-[12px] border border-line hover:border-ficium/40">
+                        className="px-2.5 py-1 rounded-full text-[13px] border border-line hover:border-ficium/40">
                   {s.label}
                 </button>
               ))}
@@ -160,45 +161,28 @@ export function ReferenceRatesPanel() {
   const [history, setHistory] = useState<string | null>(null)
 
   return (
-    <section aria-label="Reference rates" className="bg-white rounded-xl border border-ink/[0.07] p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
-        <div>
-          <h2 className="text-[15px] font-bold text-ink flex items-center gap-2">
-            <Landmark className="w-4 h-4 text-ficium" /> Reference rates
-          </h2>
-          <p className="text-[12px] text-muted mt-0.5">
-            Autobid rules can price as reference + margin. Change a rate once here and every rule on it moves.
-          </p>
-        </div>
+    <section aria-label="Reference rates">
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+        <p className="text-[14px] text-muted max-w-[62ch]">The rates you price from. Autobid rules can use reference + margin: change a rate once here and every rule on it moves.</p>
         <Btn size="sm" icon={Plus} onClick={() => setEditing('new')}>Add rate</Btn>
       </div>
       {isError ? (
         <InlineAlert variant="error">Reference rates could not be loaded. Please retry shortly.</InlineAlert>
-      ) : isLoading ? <p className="text-[13px] text-muted">Loading…</p> : !data.length ? (
-        <EmptyState icon={Landmark} title="No reference rates yet"
-                    description="Add the rates you price from, for example the Key Rate or your prime lending rate." />
       ) : (
-        <DataTable headers={['Rate', 'Now', 'Since', 'Rules on it', '']}>
-          {data.map((r) => (
-            <DataRow key={r.code}>
-              <Td>
-                <div className="font-semibold text-ink">{r.label}</div>
-                <code className="text-[11px] text-muted">{r.code}</code>
-              </Td>
-              <Td className="font-bold tabular-nums">
-                {pct(r.rate_pct)}{!r.is_active && <span className="ml-2"><StatusBadge status="inactive" label="Off" size="xs" /></span>}
-              </Td>
-              <Td className="text-[12px] text-muted">{when(r.effective_from)}</Td>
-              <Td>{r.rules_using}</Td>
-              <Td className="text-right whitespace-nowrap">
-                <button type="button" aria-label={`History of ${r.code}`} className="p-1.5 text-muted hover:text-ink"
-                        onClick={() => setHistory(r.code)}><History className="w-4 h-4" /></button>
-                <button type="button" aria-label={`Change ${r.code}`} className="p-1.5 text-muted hover:text-ink"
-                        onClick={() => setEditing(r)}><Pencil className="w-4 h-4" /></button>
-              </Td>
-            </DataRow>
-          ))}
-        </DataTable>
+        <DataList id="reference-rates" label="Reference rates" items={data} loading={isLoading} rowKey={(r) => r.code}
+          search={(r) => `${r.label} ${r.code}`} searchHint="Search rates"
+          columns={[
+            { key: 'rate', label: 'Rate', sort: (r) => r.label, cell: (r) => <>{r.label}<Sub>{r.code}</Sub></> },
+            { key: 'now', label: 'Now', num: true, sort: (r) => Number(r.rate_pct), cell: (r) => <span className="font-semibold">{pct(r.rate_pct)}</span> },
+            { key: 'since', label: 'Since', sort: (r) => r.effective_from, cell: (r) => when(r.effective_from) },
+            { key: 'rules', label: 'Rules on it', num: true, sort: (r) => r.rules_using, cell: (r) => r.rules_using },
+            { key: 'state', label: 'Status', sort: (r) => (r.is_active ? 0 : 1), cell: (r) => <StatusBadge status={r.is_active ? 'active' : 'inactive'} label={r.is_active ? 'In use' : 'Off'} /> },
+          ]}
+          rowActions={(r) => <>
+            <Btn size="sm" variant="ghost" onClick={() => setHistory(r.code)}>History</Btn>
+            <Btn size="sm" variant="secondary" onClick={() => setEditing(r)}>Change</Btn>
+          </>}
+          empty={<EmptyState icon={Landmark} title="No reference rates yet" description="Add the rates you price from, for example the Key Rate or your prime lending rate." />} />
       )}
       {editing && (
         <EditModal existing={editing === 'new' ? null : editing} taken={data.map((r) => r.code)}

@@ -287,7 +287,7 @@ function StageModal({
               className="w-4 h-4 rounded-sm accent-ficium" />
             <div>
               <div className="text-[13px] font-medium text-ink">Visible to borrower</div>
-              <div className="text-[11px] text-muted">Show this stage in the borrower's app</div>
+              <div className="text-[13px] text-muted">Show this stage in the borrower's app</div>
             </div>
           </label>
 
@@ -297,7 +297,7 @@ function StageModal({
               className="w-4 h-4 rounded-sm accent-ficium" />
             <div>
               <div className="text-[13px] font-medium text-ink">A second person signs it off</div>
-              <div className="text-[11px] text-muted">Whoever submits the stage can't approve it</div>
+              <div className="text-[13px] text-muted">Whoever submits the stage can't approve it</div>
             </div>
           </label>
 
@@ -307,19 +307,19 @@ function StageModal({
               className="w-4 h-4 rounded-sm accent-ficium" />
             <div>
               <div className="text-[13px] font-medium text-ink">Credit decision</div>
-              <div className="text-[11px] text-muted">This stage decides credit. A decline closes the deal.</div>
+              <div className="text-[13px] text-muted">This stage decides credit. A decline closes the deal.</div>
             </div>
           </label>
 
           {aroute && (
             <fieldset className="ml-7 space-y-2">
-              <legend className="text-[12px] font-medium text-ink mb-1">Who decides</legend>
+              <legend className="text-[13px] font-medium text-ink mb-1">Who decides</legend>
               <label className="flex items-start gap-2 cursor-pointer">
                 <input type="radio" name="decision-source" checked={dsource === "internal"}
                   onChange={() => setDsource("internal")} className="mt-0.5 accent-ficium" />
                 <div>
                   <div className="text-[13px] text-ink">Ficium credit approval</div>
-                  <div className="text-[11px] text-muted">Routed by your approval limits to approvers or a committee.</div>
+                  <div className="text-[13px] text-muted">Routed by your approval limits to approvers or a committee.</div>
                 </div>
               </label>
               <label className="flex items-start gap-2 cursor-pointer">
@@ -327,7 +327,7 @@ function StageModal({
                   onChange={() => setDsource("external")} className="mt-0.5 accent-ficium" />
                 <div>
                   <div className="text-[13px] text-ink">Your own credit system</div>
-                  <div className="text-[11px] text-muted">The decision is posted by your system through the API, or recorded on the deal by a credit officer.</div>
+                  <div className="text-[13px] text-muted">The decision is posted by your system through the API, or recorded on the deal by a credit officer.</div>
                 </div>
               </label>
             </fieldset>
@@ -405,18 +405,18 @@ function TemplateCard({ template }: { template: PipelineTemplate }) {
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-[14px] font-semibold text-ink">{template.name}</span>
             {template.is_default && (
-              <span className="flex items-center gap-1 text-[10px] font-bold text-amber-700
+              <span className="flex items-center gap-1 text-[13px] font-bold text-amber-700
                                bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5">
                 <Star size={9} fill="currentColor" /> Default
               </span>
             )}
             {!template.is_active && (
-              <span className="text-[10px] font-bold text-muted bg-ink/6 rounded-full px-2 py-0.5">
+              <span className="text-[13px] font-bold text-muted bg-ink/6 rounded-full px-2 py-0.5">
                 Off
               </span>
             )}
           </div>
-          <div className="text-[12px] text-muted mt-0.5">
+          <div className="text-[13px] text-muted mt-0.5">
             {scopeLabel !== template.name && `${scopeLabel} · `}{template.stage_count} stage{template.stage_count !== 1 ? "s" : ""}
           </div>
         </div>
@@ -474,7 +474,7 @@ function TemplateCard({ template }: { template: PipelineTemplate }) {
                   {detail.stages.map(stage => (
                     <div key={stage.id} className="flex items-start gap-3 px-4 py-3">
                       <div className="w-6 h-6 rounded-full bg-ficium/10 flex items-center justify-center
-                                      text-[11px] font-bold text-ficium shrink-0 mt-0.5">
+                                      text-[13px] font-bold text-ficium shrink-0 mt-0.5">
                         {stage.position}
                       </div>
 
@@ -485,37 +485,37 @@ function TemplateCard({ template }: { template: PipelineTemplate }) {
 
                         {/* Stage flags */}
                         <div className="flex items-center gap-3 mt-1 flex-wrap">
-                          <span className="flex items-center gap-1 text-[10px] text-muted">
+                          <span className="flex items-center gap-1 text-[13px] text-muted">
                             <Clock size={10} /> {timeAllowed(stage.sla_hours)}
                           </span>
                           {stage.approval_route && (
-                            <span className="flex items-center gap-1 text-[10px] text-amber-700">
+                            <span className="flex items-center gap-1 text-[13px] text-amber-700">
                               <CheckCircle2 size={10} />
                               {stage.decision_source === "external" ? "Decided in your credit system" : "Decided by your approvers here"}
                             </span>
                           )}
                           {stage.requires_maker_checker && !stage.approval_route && (
-                            <span className="flex items-center gap-1 text-[10px] text-purple-700">
+                            <span className="flex items-center gap-1 text-[13px] text-purple-700">
                               <CheckCircle2 size={10} /> Second person signs off
                             </span>
                           )}
 
                           {stage.borrower_visible ? (
-                            <span className="flex items-center gap-1 text-[10px] text-green-700">
+                            <span className="flex items-center gap-1 text-[13px] text-green-700">
                               <Eye size={10} />
                               {stage.borrower_label
                                 ? `Client sees "${stage.borrower_label}"`
                                 : "Client sees this stage"}
                             </span>
                           ) : (
-                            <span className="flex items-center gap-1 text-[10px] text-muted">
+                            <span className="flex items-center gap-1 text-[13px] text-muted">
                               <EyeOff size={10} /> Hidden from the client
                             </span>
                           )}
                         </div>
 
                         {stage.description && (
-                          <p className="text-[11px] text-muted mt-1 line-clamp-2">
+                          <p className="text-[13px] text-muted mt-1 line-clamp-2">
                             {stage.description}
                           </p>
                         )}

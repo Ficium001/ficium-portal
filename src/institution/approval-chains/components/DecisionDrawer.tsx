@@ -50,21 +50,21 @@ export function DecisionDrawer({
     <Modal open onClose={onClose} title={item.stage_name} width="max-w-md">
       <div className="space-y-4">
         <div className="flex items-center gap-2">
-          <span className="rounded-full bg-ink/4 px-2 py-0.5 text-[11px] text-muted uppercase tracking-wide">
+          <span className="rounded-full bg-ink/4 px-2 py-0.5 text-[13px] text-muted">
             {item.entity_type.replace(/_/g, ' ')}
           </span>
           {item.stage_type === 'committee' && item.quorum_value != null && (
-            <span className="rounded-full bg-ficium/8 text-ficium px-2 py-0.5 text-[11px] font-semibold">
+            <span className="rounded-full bg-ficium/8 text-ficium px-2 py-0.5 text-[13px] font-semibold">
               {item.approvals_in} of {item.quorum_value} votes
             </span>
           )}
         </div>
 
         <div>
-          <p className="mb-2 text-[12px] font-semibold text-muted">
+          <p className="mb-2 text-[13px] font-semibold text-muted">
             What you're approving (frozen at routing)
           </p>
-          <dl className="divide-y divide-ink/[0.06] rounded-lg border border-ink/[0.07]">
+          <dl className="divide-y divide-ink/[0.06] rounded-lg border border-line">
             {rows.map(([k, v]) => (
               <div key={k} className="flex justify-between gap-4 px-3 py-2 text-[13px]">
                 <dt className="capitalize text-muted">{k}</dt>
@@ -74,7 +74,7 @@ export function DecisionDrawer({
           </dl>
           {isFacility && typeof snapshot.maker_notes === 'string' && snapshot.maker_notes && (
             <div className="mt-3 rounded-lg bg-ink/[0.03] px-3 py-2 text-[13px] text-ink">
-              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted">Credit memo</p>
+              <p className="mb-1 text-[13px] font-semibold text-muted">Credit memo</p>
               {snapshot.maker_notes}
             </div>
           )}
@@ -93,7 +93,7 @@ export function DecisionDrawer({
         ) : (
           <>
             <div>
-              <label htmlFor="vote-comment" className="block text-[12px] font-semibold text-ink mb-1.5">
+              <label htmlFor="vote-comment" className="block text-[13px] font-semibold text-ink mb-1.5">
                 Comment (required for reject)
               </label>
               <textarea

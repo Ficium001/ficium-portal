@@ -42,18 +42,17 @@ Consequences for design:
   their group — this is the RBAC model surfacing in the UI.
 - Adding a capability means adding a `catalog.module` and granting it to a group,
   **not** editing the shell. The shell is a renderer of permissions.
-- **Lifecycle, not a list of modules.** Institution nav follows a core
-  banking origination flow: Origination (marketplace, bids) · Authorisation
-  (Inbox) · Fulfilment (deals) · Servicing · Reports · Configuration (Setup: Institution, Products with priced benefits, Workflows, Credit approval, Document templates, Team, Audit log).
-  A flow bar under the top bar shows how much work waits at each step; each
-  deal shows its own lifecycle strip (accepted → processing → documents →
-  signature → complete). Admin nav is static (Ficium back-office).
+- **Two menus, neither long.** The main menu is the daily work: Dashboard, then
+  Approvals (one page per queue), Marketplace, Deals, Insights. Setup has its own
+  menu, grouped by what is being set up. Groups fold; Ctrl K finds any page. What
+  waits for the person is on the Dashboard and beside the menu entry. Each deal
+  shows its own lifecycle strip (accepted → processing → documents → signature →
+  booked).
 - **Modules plug in through a manifest** (`src/app/registry`). Routes, nav,
-  flow steps, Inbox queues, Setup sections, deal tabs and deal steps are all
+  approval queues, Setup sections, deal tabs and deal steps are all
   contributions; hubs render whatever is registered and gate each piece by its
-  module key (`useModulesAccess`, same rule as `RequireModule`). Module pages
-  render through `PageFrame`/`SectionHeader`, which drop their own title when
-  embedded. See `docs/ADDING_A_MODULE.md`.
+  module key (`useModulesAccess`, same rule as `RequireModule`). Every page
+  renders through `PageFrame`/`SectionHeader`, and lists through `DataList`. See `docs/ADDING_A_MODULE.md`.
 - **No redirects for old paths.** Pre-launch, routes are renamed outright;
   every in-app link and backend notification link uses the current path.
 

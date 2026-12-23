@@ -9,13 +9,8 @@
  *   submit a bid (which enters maker-checker). All bids require a
  *   second admin to approve in /approvals before final submission.
  *
- *   Layout:
- *     1. Header with live indicator + refresh
- *     2. Market intelligence strip (rates by product)
- *     3. Maker-checker notice
- *     4. Product filter pills
- *     5. Request grid (card per request)
- *     6. Detail drawer + bid modal (overlays)
+ *   Two tabs: the requests as a list (search, filters, sorting), and what the
+ *   market is pricing. A row opens the request; "Price an offer" goes to pricing.
  *
  * @dataSource
  *   useMarketplace    → marketplace_requests / requests (30 s auto-refetch)
@@ -26,272 +21,73 @@
  * @lastReviewed 2025-08
  */
 
-import { currency } from "@/shared/lib/market";
+import { PageFrame } from '@/shared/components/PageFrame'
 import { useLive } from "@/institution/hooks/useLive";
 import { NotLiveNotice } from "@/shared/components/NotLiveBanner";
 import { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { RefreshCw, SlidersHorizontal, BarChart2 } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import {
   useMarketplace, useProducts, useRejectRequest, useMyInstitution,
 } from "@/institution/hooks/useInstitution";
 import { useIntelligence } from "@/shared/lib/intelligence";
 import { RequestDetailDrawer }  from "@/institution/marketplace/components/RequestDetailDrawer";
 import type { MarketplaceRequest } from "@/institution/types/institution";
-import {
-  SectionHeader, LiveBadge, InlineAlert, FilterPills,
-  Btn, SkeletonCard, EmptyState, StatusBadge,
-} from "@/institution/components/primitives";
+import { SectionHeader, InlineAlert, Btn, EmptyState } from "@/institution/components/primitives";
+import { SectionTabs } from "@/shared/components/SectionTabs";
+import { DataList, Sub, optionsFrom, type Column } from "@/shared/ui/list/DataList";
+import { formatAmount, formatProductType } from "@/shared/lib/format";
+import { useUrlTab } from "@/shared/lib/useUrlTab";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
-function fmtMoney(v: number): string {
-  if (v >= 1_000_000) return `${currency()} ${(v / 1_000_000).toFixed(1)}M`;
-  if (v >= 1_000)     return `${currency()} ${Math.round(v / 1_000)}K`;
-  return `${currency()} ${v.toLocaleString()}`;
+
+const nameOf = (r: MarketplaceRequest) => r.product_label ?? r.product_type.replace(/_/g, " ");
+const msLeft = (r: MarketplaceRequest) => (r.status === "closed" ? 0 : new Date(r.bid_window_closes_at).getTime() - Date.now());
+
+function Closes({ r }: { r: MarketplaceRequest }) {
+  const ms = msLeft(r);
+  if (ms <= 0) return <span className="text-muted">Closed</span>;
+  const h = Math.floor(ms / 3_600_000), m = Math.floor((ms % 3_600_000) / 60_000);
+  const text = h >= 48 ? `${Math.floor(h / 24)} days` : h > 0 ? `${h} h ${m} min` : `${m} min`;
+  return <span className={ms < 2 * 3_600_000 ? "font-semibold text-red-700" : ""}>{text}</span>;
 }
 
-function timeUntil(iso: string): string {
-  const ms = new Date(iso).getTime() - Date.now();
-  if (ms <= 0) return "Closed";
-  const h = Math.floor(ms / 3_600_000);
-  const m = Math.floor((ms % 3_600_000) / 60_000);
-  return h > 0 ? `${h}h ${m}m` : `${m}m`;
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// RequestCard — single marketplace opportunity tile
-// ─────────────────────────────────────────────────────────────────────────────
-
-function RequestCard({
-  request,
-  canBid,
-  onOpen,
-  onBid,
-}: {
-  request: MarketplaceRequest;
-  canBid: boolean;
-  onOpen: () => void;
-  onBid:  () => void;
-}) {
-  const windowMs     = new Date(request.bid_window_closes_at).getTime() - Date.now();
-  const windowClosed = windowMs <= 0 || request.status === 'closed';
-  const closing      = windowClosed ? "Closed" : timeUntil(request.bid_window_closes_at);
-  const isUrgent     = !windowClosed && windowMs < 2 * 3_600_000;
-  const bidCount     = request.bid_count ?? 0;
-  const healthScore  = request.client_health_score;
-
-  return (
-    <article
-      className={`bg-white rounded-xl border overflow-hidden transition-all ${
-        windowClosed
-          ? "border-ink/5 opacity-75"
-          : "border-ink/[0.07] hover:border-ficium/30 hover:shadow-md"
-      }`}
-      aria-label={`${request.product_label ?? request.product_type} request — ${fmtMoney(Number(request.amount))}`}
-    >
-      {/* Header */}
-      <div className="px-5 pt-4 pb-3 border-b border-ink/6">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <div className="font-display font-bold text-[15px] text-ink leading-tight">
-              {request.product_label ?? request.product_type.replace(/_/g, " ")}
-            </div>
-            {request.client_name && <div className="text-[13px] font-semibold text-ink mt-0.5">{request.client_name}</div>}
-            <div className="text-[11px] text-muted font-mono mt-0.5">
-              ref {(request.consumer_ref ?? request.client_ref)?.slice(0, 8) ?? "—"}
-            </div>
-          </div>
-          <div className="flex flex-col items-end gap-1.5">
-            {/* Ficium risk tier badge */}
-            {request.ficium_risk_tier && (
-              <div className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
-                request.ficium_risk_tier === "A" ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
-                request.ficium_risk_tier === "B" ? "bg-blue-50   text-blue-700   border-blue-200"    :
-                request.ficium_risk_tier === "C" ? "bg-amber-50  text-amber-700  border-amber-200"   :
-                                                   "bg-red-50    text-red-700    border-red-200"
-              }`}>
-                Tier {request.ficium_risk_tier}
-                {request.ficium_score && (
-                  <span className="opacity-70 font-normal"> · {request.ficium_score}</span>
-                )}
-              </div>
-            )}
-            {windowClosed ? (
-              <span className="text-[10px] font-semibold bg-ink/6 text-muted px-2 py-0.5 rounded-full">
-                Window closed
-              </span>
-            ) : (
-              <StatusBadge status={request.status} size="xs" />
-            )}
-            {bidCount > 0 && (
-              <span className="text-[10px] text-muted">
-                {bidCount} bid{bidCount !== 1 ? "s" : ""}
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Body */}
-      <div className="px-5 py-4">
-        {/* Primary metrics */}
-        <div className="grid grid-cols-2 gap-3 mb-4">
-          <div>
-            <div className="text-[10px] font-semibold text-muted uppercase tracking-wide mb-0.5">
-              Amount
-            </div>
-            <div className="text-[20px] font-bold text-ink tracking-tight leading-none">
-              {fmtMoney(Number(request.amount))}
-            </div>
-          </div>
-          {request.term_months && (
-            <div>
-              <div className="text-[10px] font-semibold text-muted uppercase tracking-wide mb-0.5">
-                Term
-              </div>
-              <div className="text-[20px] font-bold text-ink tracking-tight leading-none">
-                {request.term_months}
-                <span className="text-[13px] font-normal text-muted ml-1">months</span>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Anonymous client signals */}
-        {(healthScore || request.client_monthly_income || request.client_employment_status) && (
-          <div className="bg-ink/2.5 rounded-lg px-3 py-2.5 mb-4">
-            <div className="text-[10px] font-bold text-muted uppercase tracking-wider mb-2">
-              Client signals{request.client_details_shared ? "" : " (anonymised)"}
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              {healthScore && (
-                <div>
-                  <div className="text-[10px] text-muted">Health score</div>
-                  <div className={`text-[14px] font-bold ${
-                    healthScore >= 70 ? "text-emerald-600" :
-                    healthScore >= 40 ? "text-amber-600"  : "text-red-500"
-                  }`}>
-                    {healthScore}
-                  </div>
-                </div>
-              )}
-              {request.client_monthly_income && (
-                <div>
-                  <div className="text-[10px] text-muted">Mo. income</div>
-                  <div className="text-[14px] font-bold text-ink">
-                    {fmtMoney(request.client_monthly_income)}
-                  </div>
-                </div>
-              )}
-              {request.client_employment_status && (
-                <div>
-                  <div className="text-[10px] text-muted">Employment</div>
-                  <div className="text-[12px] font-semibold text-ink capitalize">
-                    {request.client_employment_status.replace(/_/g, " ")}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Bid window */}
-        <div className={`flex items-center justify-between text-[12px] mb-4 ${
-          windowClosed ? "text-muted" : isUrgent ? "text-red-500 font-semibold" : "text-muted"
-        }`}>
-          <span>{windowClosed ? "Bidding closed" : "Bid window closes"}</span>
-          <span>{closing}</span>
-        </div>
-
-        {/* Actions */}
-        <div className="flex gap-2">
-          <button
-            onClick={onOpen}
-            className="flex-1 text-[12px] font-semibold border border-ink/12 text-ink rounded-lg py-2 hover:border-ficium/40 hover:text-ficium transition-colors"
-            aria-label="View request details"
-          >
-            View details
-          </button>
-          {canBid && !windowClosed && (
-            <button
-              onClick={onBid}
-              className="flex-1 text-[12px] font-bold bg-ficium text-white rounded-lg py-2 hover:bg-ficium-deep transition-colors"
-              aria-label="Price an offer for this request"
-            >
-              Price an offer
-            </button>
-          )}
-        </div>
-      </div>
-    </article>
-  );
-}
+const COLUMNS: Column<MarketplaceRequest>[] = [
+  { key: "product", label: "Request", sort: nameOf, cell: (r) => <>{nameOf(r)}<Sub>{r.client_name ?? `Client ${(r.consumer_ref ?? r.client_ref)?.slice(0, 8) ?? ""}`}</Sub></> },
+  { key: "amount", label: "Amount", num: true, sort: (r) => Number(r.amount), cell: (r) => <span className="font-semibold">{formatAmount(Number(r.amount), r.currency)}</span> },
+  { key: "term", label: "Term", num: true, sort: (r) => r.term_months, cell: (r) => (r.term_months ? `${r.term_months} months` : "—") },
+  { key: "tier", label: "Risk tier", sort: (r) => r.ficium_risk_tier, cell: (r) => (r.ficium_risk_tier ? <>{r.ficium_risk_tier}{r.ficium_score ? <span className="text-muted">, {r.ficium_score}</span> : null}</> : "—") },
+  { key: "bids", label: "Bids so far", num: true, sort: (r) => r.bid_count ?? 0, cell: (r) => r.bid_count ?? 0 },
+  { key: "closes", label: "Closes in", sort: (r) => (msLeft(r) > 0 ? msLeft(r) : null), cell: (r) => <Closes r={r} /> },
+];
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Market intelligence strip
 // ─────────────────────────────────────────────────────────────────────────────
 
-function IntelStrip() {
-  const { intel } = useIntelligence();
-  if (!intel?.marketRates?.length) return null;
+type Rate = NonNullable<ReturnType<typeof useIntelligence>["intel"]>["marketRates"][number];
 
+function MarketRates() {
+  const { intel, loading } = useIntelligence();
+  const won = (r: Rate) => intel?.acceptanceIntel.find((a) => a.product_type === r.product_type)?.avg_winning_rate_pct;
+  const busy = (r: Rate) => intel?.competitiveness.find((c) => c.product_type === r.product_type)?.avg_bids_per_request;
   return (
-    <div className="bg-white rounded-xl border border-ink/[0.07] p-4 mb-5">
-      <div className="flex items-center gap-2 mb-3">
-        <BarChart2 className="w-4 h-4 text-ficium" aria-hidden />
-        <span className="text-[11px] font-bold text-ficium uppercase tracking-widest">
-          Live market intelligence
-        </span>
-        <div className="ml-auto flex items-center gap-1.5">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden />
-          <span className="text-[10px] text-muted">Updated every 5 min</span>
-        </div>
-      </div>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {intel.marketRates.slice(0, 4).map((r) => {
-          const win  = intel.acceptanceIntel.find((a) => a.product_type === r.product_type);
-          const comp = intel.competitiveness.find((c) => c.product_type === r.product_type);
-          return (
-            <div key={r.product_type} className="bg-cream rounded-lg p-3">
-              <div className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1.5 capitalize">
-                {r.product_type.replace(/_/g, " ")}
-              </div>
-              <div className="text-[22px] font-extrabold text-ficium leading-none mb-0.5">
-                {r.avg_rate_pct}%
-              </div>
-              <div className="text-[10px] text-muted mb-1.5">market average rate</div>
-              <div className="space-y-0.5 border-t border-ink/6 pt-1.5">
-                <div className="text-[10px] text-muted">
-                  Range{" "}
-                  <span className="font-semibold text-ink">
-                    {r.min_rate_pct}–{r.max_rate_pct}%
-                  </span>
-                </div>
-                {win && (
-                  <div className="text-[10px] text-muted">
-                    Win avg{" "}
-                    <span className="font-semibold text-emerald-600">
-                      {win.avg_winning_rate_pct}%
-                    </span>
-                  </div>
-                )}
-                {comp && (
-                  <div className="text-[10px] text-muted">
-                    Avg bids/req{" "}
-                    <span className="font-semibold text-ink">
-                      {comp.avg_bids_per_request}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+    <>
+      <p className="text-[14px] text-muted mb-4 max-w-[72ch]">What banks on Ficium are offering, all together and never by name. Updated every five minutes.</p>
+      <DataList id="market-rates" label="Market rates" loading={loading} items={intel?.marketRates ?? []} rowKey={(r) => r.product_type}
+        search={(r) => formatProductType(r.product_type)} searchHint="Search products"
+        columns={[
+          { key: "product", label: "Product", sort: (r) => formatProductType(r.product_type), cell: (r) => formatProductType(r.product_type) },
+          { key: "avg", label: "Average rate", num: true, sort: (r) => Number(r.avg_rate_pct), cell: (r) => <span className="font-semibold">{r.avg_rate_pct}%</span> },
+          { key: "range", label: "Range", num: true, cell: (r) => `${r.min_rate_pct}% to ${r.max_rate_pct}%` },
+          { key: "won", label: "Winning average", num: true, sort: won, cell: (r) => (won(r) == null ? "—" : `${won(r)}%`) },
+          { key: "bids", label: "Bids per request", num: true, sort: busy, cell: (r) => busy(r) ?? "—" },
+        ]}
+        empty={<EmptyState title="No market rates yet" description="They appear once enough banks have bid on a product to show an average without naming anyone." />} />
+    </>
   );
 }
 
@@ -306,7 +102,7 @@ export default function InstitutionMarketplace() {
   const { data: products  = [] }                    = useProducts();
   const rejectRequest                                = useRejectRequest();
 
-  const [productFilter,  setProductFilter]  = useState("all");
+  const [tab, setTab] = useUrlTab(["open", "rates"] as const);
   const [detailRequest,  setDetailRequest]  = useState<MarketplaceRequest | null>(null);
   const navigate = useNavigate();
   const [declineSuccessId, setDeclineSuccessId] = useState<string | null>(null);
@@ -314,18 +110,7 @@ export default function InstitutionMarketplace() {
   const modules  = institution?.modules ?? [];
   const canBid   = modules.includes("marketplace");
 
-  const productTypes = Array.from(new Set(requests.map((r) => r.product_type)));
-  const filterOptions = [
-    { key: "all" as const, label: "All products" },
-    ...productTypes.map((pt) => ({
-      key: pt as string,
-      label: products.find((p) => p.code === pt)?.label ?? pt,
-    })),
-  ];
-
-  const filtered = requests.filter(
-    (r) => productFilter === "all" || r.product_type === productFilter
-  );
+  const open = requests.filter((r) => msLeft(r) > 0).length;
 
   const handleReject = useCallback(async (reason: string) => {
     if (!detailRequest) return;
@@ -338,59 +123,29 @@ export default function InstitutionMarketplace() {
     }
   }, [detailRequest, rejectRequest]);
 
-  if (live === false) return <NotLiveNotice />;
+  if (live === false) return <PageFrame><SectionHeader title="Requests" /><NotLiveNotice /></PageFrame>;
 
   return (
-    <main className="p-6 lg:p-8 max-w-[1440px] mx-auto">
-      <SectionHeader
-        title="Marketplace"
-        subtitle={`${filtered.length} open request${filtered.length !== 1 ? "s" : ""} · auto-refreshes every 30 s`}
-        badge={<LiveBadge />}
-        actions={
-          <Btn
-            variant="secondary"
-            size="sm"
-            icon={RefreshCw}
-            onClick={() => refetch()}
-          >
-            Refresh
-          </Btn>
-        }
-      />
-
-      <IntelStrip />
-
-      <div className="flex items-center gap-3 mt-5 mb-5">
-        <SlidersHorizontal className="w-4 h-4 text-muted shrink-0" aria-hidden />
-        <FilterPills
-          options={filterOptions}
-          value={productFilter}
-          onChange={setProductFilter}
-        />
+    <PageFrame>
+      <SectionHeader title="Requests" subtitle="What clients are asking for now. New ones appear by themselves."
+        actions={<Btn variant="secondary" size="sm" icon={RefreshCw} onClick={() => refetch()}>Refresh</Btn>} />
+      <SectionTabs idPrefix="requests" label="Requests" active={tab} onChange={setTab}
+        tabs={[{ key: "open", label: "Requests", badge: open || undefined }, { key: "rates", label: "Market rates" }]} />
+      <div role="tabpanel" id={`requests-panel-${tab}`} aria-labelledby={`requests-tab-${tab}`} className="mt-5">
+        {tab === "rates" ? <MarketRates /> : (
+          <DataList id="requests" label="Requests" loading={isLoading} items={requests} rowKey={(r) => r.id} columns={COLUMNS}
+            search={(r) => `${nameOf(r)} ${r.client_name ?? ""} ${r.consumer_ref ?? r.client_ref ?? ""}`} searchHint="Search product or client"
+            initialSort={{ key: "closes", dir: "asc" }} quiet={(r) => msLeft(r) <= 0} onOpen={setDetailRequest}
+            filters={[
+              { key: "product", label: "Product", options: optionsFrom(requests, (r) => r.product_type, (v) => products.find((p) => p.code === v)?.label ?? formatProductType(v)), test: (r, v) => r.product_type === v },
+              { key: "tier", label: "Tier", options: optionsFrom(requests, (r) => r.ficium_risk_tier), test: (r, v) => r.ficium_risk_tier === v },
+              { key: "state", label: "Bidding", options: [{ value: "open", label: "Open" }, { value: "soon", label: "Closes today" }, { value: "closed", label: "Closed" }],
+                test: (r, v) => (v === "closed" ? msLeft(r) <= 0 : msLeft(r) > 0 && (v === "open" || msLeft(r) < 86_400_000)) },
+            ]}
+            rowActions={(r) => canBid && msLeft(r) > 0 ? <Btn size="sm" variant="secondary" onClick={() => navigate(`/bids/new/${r.id}`)}>Price an offer</Btn> : null}
+            empty={<EmptyState title="No open requests right now" description="New requests in your products appear here as clients post them." />} />
+        )}
       </div>
-
-      {isLoading ? (
-        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-          {Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)}
-        </div>
-      ) : filtered.length === 0 ? (
-        <EmptyState
-          title="No open requests right now"
-          description="New requests appear automatically every 30 seconds"
-        />
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filtered.map((req) => (
-            <RequestCard
-              key={req.id}
-              request={req}
-              canBid={canBid}
-              onOpen={() => setDetailRequest(req)}
-              onBid={() => navigate(`/bids/new/${req.id}`)}
-            />
-          ))}
-        </div>
-      )}
 
       {declineSuccessId && (
         <div className="mt-4">
@@ -410,6 +165,6 @@ export default function InstitutionMarketplace() {
           rejectError={rejectRequest.error?.message}
         />
       )}
-    </main>
+    </PageFrame>
   );
 }

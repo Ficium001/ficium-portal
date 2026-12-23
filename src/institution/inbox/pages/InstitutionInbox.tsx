@@ -1,29 +1,30 @@
 /**
- * @page InstitutionInbox
- * @route /inbox
- * @description
- *   Pending authorisation: every maker-checker queue in one place. Queues are
- *   contributed by modules (manifest.inboxQueues); this page only lays them
- *   out. A queue shows if the user holds its module key.
+ * /inbox?section=<queue> — one approval queue per page. Queues are contributed by modules
+ * (manifest.inboxQueues) and listed in the menu under Approvals. Without a section, or with one
+ * this person can't open, the first queue they have is shown.
  */
-import { HubPage, type HubSection } from '@/shared/components/HubPage'
+import { useSearchParams } from 'react-router-dom'
+import { CircleSlash } from 'lucide-react'
 import { INBOX_QUEUES } from '@/app/registry/select'
-import { useInboxCounts } from '@/app/registry/hooks'
+import { useModulesAccess } from '@/shared/hooks/useModuleAccess'
+import { PageFrame } from '@/shared/components/PageFrame'
+import { EmptyState, SkeletonCard } from '@/institution/components/primitives'
+
+const KEYS = INBOX_QUEUES.map((q) => q.moduleKey)
 
 export default function InstitutionInbox() {
-  const counts = useInboxCounts()
-  const sections: HubSection<string>[] = INBOX_QUEUES.map((q) => ({
-    key: q.key, label: q.label, moduleKey: q.moduleKey, element: q.element,
-    badge: counts[q.key] ? String(counts[q.key]) : undefined,
-  }))
-
-  return (
-    <HubPage
-      title="Inbox"
-      subtitle="Requests waiting for a second approver. You can't approve your own."
-      idPrefix="inbox"
-      sections={sections}
-      emptyText="Your role has no approval queues. Ask your institution admin if you should be reviewing requests."
-    />
-  )
+  const [params] = useSearchParams()
+  const access = useModulesAccess(KEYS)
+  if (access.isLoading) return <PageFrame><SkeletonCard /></PageFrame>
+  const mine = INBOX_QUEUES.filter((q) => access.allowed[q.moduleKey])
+  const queue = mine.find((q) => q.key === params.get('section')) ?? mine[0]
+  if (!queue) {
+    return (
+      <PageFrame>
+        <EmptyState icon={CircleSlash} title="You have no approval queues"
+          description="Ask your bank’s administrator if you should be reviewing requests." />
+      </PageFrame>
+    )
+  }
+  return <div key={queue.key}>{queue.element}</div>
 }

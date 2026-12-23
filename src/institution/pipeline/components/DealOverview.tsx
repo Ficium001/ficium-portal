@@ -40,7 +40,7 @@ export function DealOverview({ deal }: { deal: PipelineDetail }) {
           <CheckCircle2 size={18} className="text-green-600 shrink-0" />
           <div>
             <div className="font-semibold">Processing complete</div>
-            <div className="text-[12px] text-green-700 mt-0.5">
+            <div className="text-[13px] text-green-700 mt-0.5">
               Processing completed {fmtDate(deal.completed_at)}.
             </div>
           </div>

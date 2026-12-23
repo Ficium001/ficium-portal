@@ -13,7 +13,8 @@ export const bidApprovalModule: ModuleManifest = {
   id: 'bid-approval',
   stage: 'authorisation',
   inboxQueues: [{
-    key: 'bids', label: 'Bids', moduleKey: 'inst:bid_approval', order: 10,
+    key: 'bids', label: 'Offers to clients', moduleKey: 'inst:bid_approval', order: 10, iconKey: 'FileCheck',
+    about: 'New offers, better terms and withdrawals waiting for a second person.', words: 'bids authorise checker maker approve',
     element: <InstitutionApprovals />, useCount: usePendingBidActions,
   }],
 }

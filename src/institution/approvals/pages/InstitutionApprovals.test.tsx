@@ -2,6 +2,7 @@
  * Approvals queue: four lifecycle tabs; expired is never pending; your own
  * submissions wait on others and offer no Approve/Reject; counts are the server's.
  */
+import { MemoryRouter } from 'react-router-dom'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -45,13 +46,18 @@ async function render(byState: Partial<Record<ApprovalQueueState, PendingAction[
   document.body.appendChild(host)
   root = createRoot(host)
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  act(() => { root.render(<QueryClientProvider client={qc}><InstitutionApprovals /></QueryClientProvider>) })
+  act(() => { root.render(<QueryClientProvider client={qc}><MemoryRouter><InstitutionApprovals /></MemoryRouter></QueryClientProvider>) })
   for (let i = 0; i < 10; i++) await flush()
 }
 const tab = (name: string) =>
   [...host.querySelectorAll('[role="tab"]')].find((t) => t.textContent?.startsWith(name)) as HTMLButtonElement
 const button = (text: string) =>
   [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)
+/** Open the nth request in the list. */
+async function row(n = 0) {
+  act(() => { ([...host.querySelectorAll('tbody button[aria-expanded]')][n] as HTMLButtonElement).click() })
+  await flush()
+}
 async function open(name: string) {
   act(() => { tab(name).click() })
   for (let i = 0; i < 10; i++) await flush()
@@ -65,7 +71,6 @@ describe('Approvals queue', () => {
     // label and count render as adjacent spans, so textContent has no separator
     expect([...host.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim()))
       .toEqual(['Pending2', 'Expired4', 'Authorised9', 'Rejected1'])
-    expect(host.textContent).toContain('2 need your decision')
   })
 
   it('pending: Approve and Reject only on items you did not initiate', async () => {
@@ -75,6 +80,9 @@ describe('Approvals queue', () => {
     ] })
     expect(host.textContent).toContain('Needs your decision')
     expect(host.textContent).toContain('Waiting on others')
+    // Nothing can be decided from the list itself: the change has to be on screen.
+    expect(button('Approve')).toBeUndefined()
+    await row(0); await row(1)
     expect(host.textContent).toContain("You can't approve your own action")
     expect([...host.querySelectorAll('button')].filter((b) => b.textContent?.trim() === 'Approve')).toHaveLength(1)
   })
@@ -83,17 +91,18 @@ describe('Approvals queue', () => {
     await render({ expired: [action({
       action_status: 'expired', expires_at: new Date(Date.now() - 100 * 24 * HOUR).toISOString(),
     })] })
-    await open('Expired')
+    await open('Expired'); await row()
+    expect(host.textContent).toContain('can no longer be approved')
     expect(host.textContent).toMatch(/Expired .* ago/)
     expect(button('Approve')).toBeUndefined()
     expect(button('Reject')).toBeUndefined()
   })
 
-  it('does not raise the "expiring within 4 hours" banner for an expired item', async () => {
+  it('does not raise the "within 4 hours" warning for an expired item', async () => {
     await render({ pending: [], expired: [action({
       action_status: 'expired', expires_at: new Date(Date.now() - HOUR).toISOString(),
     })] })
-    expect(host.textContent).not.toContain('expiring within 4 hours')
+    expect(host.textContent).not.toContain('within 4 hours')
   })
 
   it('authorised and rejected show the decision and are read-only', async () => {
@@ -101,11 +110,11 @@ describe('Approvals queue', () => {
       approved: [action({ action_status: 'approved', checker_role: 'checker', checked_at: new Date().toISOString() })],
       rejected: [action({ action_status: 'rejected', checker_note: 'Rate too low' })],
     })
-    await open('Authorised')
+    await open('Authorised'); await row()
     expect(host.textContent).toContain('Authorised')
     expect(button('Approve')).toBeUndefined()
-    await open('Rejected')
-    expect(host.textContent).toContain('Rejected')
+    await open('Rejected'); await row()
+    expect(host.textContent).toContain('Rejected by a checker: Rate too low')
     expect(button('Reject')).toBeUndefined()
   })
 

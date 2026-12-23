@@ -33,9 +33,9 @@ export function OfferSetupChecklist() {
   if (isLoading || isError || !data || data.complete) return null
 
   return (
-    <div className="bg-white border border-line rounded-card shadow-card px-5 py-4 mb-6">
+    <div className="bg-rail rounded-2xl px-5 py-4 mb-7">
       <p className="text-[14px] font-bold text-ink">Get ready to send offers</p>
-      <p className="text-[12px] text-muted mt-0.5 mb-3">
+      <p className="text-[13px] text-muted mt-0.5 mb-3">
         Four things are needed before your first offer can go out.
       </p>
 
@@ -47,10 +47,10 @@ export function OfferSetupChecklist() {
               <Icon className={`w-4 h-4 shrink-0 mt-0.5 ${cls}`} aria-label={label} />
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] text-ink font-semibold">{item.label}</p>
-                <p className="text-[12px] text-muted">{item.detail}</p>
+                <p className="text-[13px] text-muted">{item.detail}</p>
               </div>
               {item.action && item.action !== 'install' && item.path && (
-                <Link to={item.path} className="text-[12px] font-semibold text-ficium hover:underline shrink-0">
+                <Link to={item.path} className="text-[13px] font-semibold text-ficium hover:underline shrink-0">
                   {item.action}
                 </Link>
               )}
@@ -69,7 +69,7 @@ export function OfferSetupChecklist() {
 
       {data.can_install && (
         <div className="mt-4 pt-3 border-t border-line flex items-center justify-between gap-3 flex-wrap">
-          <p className="text-[12px] text-muted max-w-md">
+          <p className="text-[13px] text-muted max-w-md">
             Installs a one-step credit approval chain and a starter facility letter. A second
             admin must approve each before use, and the letter's terms need your legal team's wording.
           </p>
@@ -78,7 +78,7 @@ export function OfferSetupChecklist() {
               Install standard setup
             </Btn>
           ) : (
-            <span className="text-[12px] text-muted">An institution admin can install this.</span>
+            <span className="text-[13px] text-muted">An institution admin can install this.</span>
           )}
         </div>
       )}

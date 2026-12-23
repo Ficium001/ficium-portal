@@ -17,7 +17,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { portalApi } from "@/shared/lib/portalApi";
 import {
-  Package, Check, ChevronDown, ChevronUp, Lock,
+  Package, Check,
   Gift, Plus, Shield, Star, Zap, Tag, Percent,
   Users, ToggleRight, ToggleLeft,
 } from "lucide-react";
@@ -28,10 +28,13 @@ import {
 } from "@/institution/hooks/useInstitution";
 import type { Product, Benefit, BenefitUnit } from "@/institution/types/institution";
 import {
-  SectionHeader, FilterPills, EmptyState, InlineAlert,
+  SectionHeader, StatusBadge, EmptyState, InlineAlert,
   FormField, inputCls, Btn, Modal,
 } from "@/institution/components/primitives";
 import { PageFrame } from "@/shared/components/PageFrame"
+import { SectionTabs } from "@/shared/components/SectionTabs";
+import { DataList, Sub, optionsFrom } from "@/shared/ui/list/DataList";
+import { useUrlTab } from "@/shared/lib/useUrlTab";
 import { useModulesAccess } from "@/shared/hooks/useModuleAccess";
 import { PRODUCT_PANELS } from "@/app/registry/select";
 import { ReferenceRatesPanel } from "../components/ReferenceRatesPanel";
@@ -47,6 +50,11 @@ function fmtAmt(a: number | null | undefined) {
   return a != null ? `${currency()} ${Number(a).toLocaleString()}` : "—";
 }
 
+/** The outer limits Ficium sets for a product. */
+interface Caps {
+  min_rate?: number | null; max_rate?: number | null; min_amount?: number | null; max_amount?: number | null;
+  min_term_months?: number | null; max_term_months?: number | null;
+}
 interface Limits { minRate: string; maxRate: string; minAmount: string; maxAmount: string; minTerm: string; maxTerm: string }
 type LimitMap = Record<string, Limits>;
 const emptyLimit = (): Limits => ({ minRate: "", maxRate: "", minAmount: "", maxAmount: "", minTerm: "", maxTerm: "" });
@@ -105,25 +113,25 @@ function BenefitChip({
   const Icon = CAT_ICONS[benefit.cat_code] ?? Star;
   return (
     <div className={`flex items-start gap-2.5 p-3 rounded-xl border bg-white transition-opacity ${
-      benefit.is_active ? "border-ink/[0.07]" : "border-ink/4 opacity-50"
+      benefit.is_active ? "border-line" : "border-ink/4 opacity-50"
     }`}>
       <div className="w-7 h-7 rounded-lg bg-ficium/10 flex items-center justify-center shrink-0 mt-0.5">
         <Icon size={13} className="text-ficium" />
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[12px] font-semibold text-ink truncate">{benefit.title}</span>
+          <span className="text-[13px] font-semibold text-ink truncate">{benefit.title}</span>
           {benefit.is_guaranteed && (
-            <span className="text-[9px] font-bold px-1 py-0.5 rounded-sm bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+            <span className="text-[13px] font-bold px-1 py-0.5 rounded-sm bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
               GUARANTEED
             </span>
           )}
         </div>
         {benefit.value_display && (
-          <p className="text-[11px] text-muted mt-0.5">{benefit.value_display}</p>
+          <p className="text-[13px] text-muted mt-0.5">{benefit.value_display}</p>
         )}
         {benefit.conditions && (
-          <p className="text-[10px] text-muted/70 italic mt-0.5">{benefit.conditions}</p>
+          <p className="text-[13px] text-muted/70 italic mt-0.5">{benefit.conditions}</p>
         )}
       </div>
       <button
@@ -206,7 +214,7 @@ function BenefitForm({
   return (
     <div className="space-y-4">
       {error && <InlineAlert variant="error">{error}</InlineAlert>}
-      <div className="text-[12px] text-muted bg-ficium/5 rounded-xl px-3 py-2">
+      <div className="text-[13px] text-muted bg-ficium/5 rounded-xl px-3 py-2">
         Shown on every bid for <strong className="text-ink">{productLabel}</strong> while active.
       </div>
 
@@ -236,11 +244,11 @@ function BenefitForm({
                 {rule.units.map(u => <option key={u} value={u}>{UNIT_LABEL[u]}</option>)}
               </select>
             ) : (
-              <span className="self-center text-[12px] text-muted whitespace-nowrap">{unit && UNIT_LABEL[unit]}</span>
+              <span className="self-center text-[13px] text-muted whitespace-nowrap">{unit && UNIT_LABEL[unit]}</span>
             )}
           </div>
           {!amountOk && unit && (
-            <p className="mt-1 text-[11px] text-red-700">Enter more than 0 and at most {UNIT_MAX[unit].toLocaleString()}.</p>
+            <p className="mt-1 text-[13px] text-red-700">Enter more than 0 and at most {UNIT_MAX[unit].toLocaleString()}.</p>
           )}
         </FormField>
       )}
@@ -255,12 +263,12 @@ function BenefitForm({
       </FormField>
 
       <label className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-          form.is_guaranteed ? "border-emerald-200 bg-emerald-50" : "border-ink/[0.07] hover:bg-ink/2"}`}>
+          form.is_guaranteed ? "border-emerald-200 bg-emerald-50" : "border-line hover:bg-ink/2"}`}>
         <input type="checkbox" className="mt-0.5" checked={form.is_guaranteed}
                onChange={() => set("is_guaranteed", !form.is_guaranteed)} />
         <span>
           <span className="block text-[13px] font-semibold text-ink">Guaranteed benefit</span>
-          <span className="block text-[11px] text-muted">Contractual, shown with a guarantee badge. A checker approves it before it appears on bids.</span>
+          <span className="block text-[13px] text-muted">Contractual, shown with a guarantee badge. A checker approves it before it appears on bids.</span>
         </span>
       </label>
 
@@ -347,7 +355,7 @@ function ProductBenefits({
       <div className="flex items-center justify-between mb-3">
         <div>
           <p className="text-[13px] font-semibold text-ink">Benefits</p>
-          <p className="text-[12px] text-muted">
+          <p className="text-[13px] text-muted">
             Perks shown to clients on your <strong>{product.label}</strong> bids
           </p>
         </div>
@@ -370,7 +378,7 @@ function ProductBenefits({
           ))}
         </div>
       ) : (
-        <p className="text-[12px] text-muted/60 italic mb-3">
+        <p className="text-[13px] text-muted/60 italic mb-3">
           No benefits added for this product yet.
         </p>
       )}
@@ -378,14 +386,14 @@ function ProductBenefits({
       {/* Global benefits hint */}
       {globalBenefits.length > 0 && (
         <div className="bg-ink/2 rounded-xl px-4 py-3 border border-ink/4">
-          <p className="text-[11px] font-semibold text-muted uppercase tracking-wide mb-1.5">
+          <p className="text-[13px] font-semibold text-muted mb-1.5">
             Also applies — all products
           </p>
           <div className="flex flex-wrap gap-2">
             {globalBenefits.map(b => {
               const Icon = CAT_ICONS[b.cat_code] ?? Star;
               return (
-                <div key={b.id} className="flex items-center gap-1.5 text-[11px] text-muted bg-white border border-ink/6 px-2 py-1 rounded-lg">
+                <div key={b.id} className="flex items-center gap-1.5 text-[13px] text-muted bg-white border border-ink/6 px-2 py-1 rounded-lg">
                   <Icon size={11} className="text-ficium" />
                   {b.title}
                 </div>
@@ -413,9 +421,9 @@ function ProductBenefits({
   );
 }
 
-// ─── ProductRow ───────────────────────────────────────────────
+// ─── One product, opened ───────────────────────────────────────────────
 
-function ProductRow({
+function ProductDetail({
   product, licensed, limits, saved, onLimitChange, onSave, allBenefits, panelAccess,
 }: {
   product:       Product;
@@ -429,14 +437,9 @@ function ProductRow({
   /** Module keys of the product panels this user may see (registry: productPanels). */
   panelAccess:   Record<string, boolean>;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const [saving,   setSaving]   = useState(false);
 
-  const rc = product.rate_config as {
-    min_rate?: number | null; max_rate?: number | null;
-    min_amount?: number | null; max_amount?: number | null;
-    min_term_months?: number | null; max_term_months?: number | null;
-  } | undefined;
+  const rc = product.rate_config as Caps | undefined;
 
   const [saveError, setSaveError] = useState<string | null>(null);
   const handleSave = async () => {
@@ -452,78 +455,15 @@ function ProductRow({
   };
 
   return (
-    <div className={[
-      "bg-white rounded-xl border overflow-hidden transition-all",
-      licensed ? "border-ink/[0.07] hover:border-ink/15" : "border-ink/5 opacity-70",
-    ].join(" ")}>
-
-      {/* Header row */}
-      <div
-        className="flex items-center px-5 py-4 gap-4 cursor-pointer select-none"
-        onClick={() => setExpanded(v => !v)}
-        role="button" aria-expanded={expanded} tabIndex={0}
-        onKeyDown={e => e.key === "Enter" && setExpanded(v => !v)}
-      >
-        <div className="w-10 h-10 rounded-xl bg-ficium/8 flex items-center justify-center shrink-0">
-          <Package className="w-5 h-5 text-ficium" aria-hidden />
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-display font-bold text-[14px] text-ink">{product.label}</span>
-            {licensed
-              ? <span className="text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">Licensed</span>
-              : <span className="text-[10px] font-bold bg-ink/5 text-muted border border-ink/8 px-2 py-0.5 rounded-full flex items-center gap-1"><Lock className="w-2.5 h-2.5" />Not licensed</span>
-            }
-            {product.family_label && (
-              <span className="text-[10px] text-muted bg-ink/4 px-2 py-0.5 rounded-full">{product.family_label}</span>
-            )}
-          </div>
-          <code className="text-[11px] text-muted font-mono mt-0.5 block">{product.code}</code>
-        </div>
-
-        {rc && (
-          <div className="hidden lg:flex items-center gap-8 text-[12px] shrink-0">
-            <div>
-              <div className="text-[10px] font-semibold text-muted uppercase tracking-wide mb-0.5">Platform rate</div>
-              <div className="font-semibold text-ink">{fmtRate(rc.min_rate)} – {fmtRate(rc.max_rate)}</div>
-            </div>
-            <div>
-              <div className="text-[10px] font-semibold text-muted uppercase tracking-wide mb-0.5">Amount range</div>
-              <div className="font-semibold text-ink">{fmtAmt(rc.min_amount)} – {fmtAmt(rc.max_amount)}</div>
-            </div>
-            {rc.min_term_months != null && (
-              <div>
-                <div className="text-[10px] font-semibold text-muted uppercase tracking-wide mb-0.5">Term</div>
-                <div className="font-semibold text-ink">{rc.min_term_months}–{rc.max_term_months}m</div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Benefit count badge */}
-        {(() => {
-          const count = allBenefits.filter(b => b.product_id === product.id && b.is_active).length;
-          return count > 0 ? (
-            <div className="hidden sm:flex items-center gap-1 text-[11px] text-ficium bg-ficium/8 px-2 py-1 rounded-full shrink-0">
-              <Gift size={11} /> {count} benefit{count !== 1 ? "s" : ""}
-            </div>
-          ) : null;
-        })()}
-
-        {expanded ? <ChevronUp className="w-4 h-4 text-muted shrink-0" /> : <ChevronDown className="w-4 h-4 text-muted shrink-0" />}
-      </div>
-
-      {/* Expanded panel */}
-      {expanded && (
-        <div className="border-t border-ink/[0.07] px-5 py-5 bg-ink/1">
+    <div className="max-w-[900px]">
           {licensed ? (
             <>
               {/* Limits section */}
               <p className="text-[13px] font-semibold text-ink mb-1">Your product policy</p>
-              <p className="text-[12px] text-muted mb-4">
+              <p className="text-[13px] text-muted mb-4">
                 Every bid on this product, by hand or by autobid, must fall inside these limits. They must sit
-                within Ficium&apos;s caps shown above. Leave a box empty for no limit. A change needs a second
-                person to approve it, unless your bank has switched that off in Setup › Controls.
+                within Ficium&apos;s limits shown in the list. Leave a box empty for no limit. A change needs a second
+                person to approve it, unless your bank has switched that off in Setup › Four-eyes controls.
               </p>
               <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
                 {[
@@ -549,11 +489,11 @@ function ProductRow({
                 {saved === "executed" ? "Saved" : saved === "pending_approval" ? "Sent for approval" : "Save limits"}
               </Btn>
               {saved === "pending_approval" && (
-                <p role="status" className="mt-2 text-[12px] text-muted">
+                <p role="status" className="mt-2 text-[13px] text-muted">
                   A second person must approve the new limits in Approvals. Until then the current limits apply.
                 </p>
               )}
-              {saveError && <p role="alert" className="mt-2 text-[12px] text-red-700">{saveError}</p>}
+              {saveError && <p role="alert" className="mt-2 text-[13px] text-red-700">{saveError}</p>}
 
               {PRODUCT_PANELS.filter(pp => panelAccess[pp.moduleKey]).map(pp => (
                 <div key={pp.key}>{pp.render(product)}</div>
@@ -568,8 +508,6 @@ function ProductRow({
               Ask your Ficium account manager to enable it.
             </p>
           )}
-        </div>
-      )}
     </div>
   );
 }
@@ -580,21 +518,10 @@ export default function InstitutionProducts() {
   const { data: products = [],   isLoading } = useProducts();
   const { data: benefits = [],   isLoading: benefitsLoading } = useBenefits();
 
-  const [familyFilter, setFamilyFilter] = useState("all");
+  const [tab, setTab] = useUrlTab(["products", "rates"] as const);
   const [limits,       setLimits]       = useState<LimitMap>({});
   const [saved,        setSaved]        = useState<Record<string, LimitsSubmitted["status"] | null>>({});
   const panelAccess = useModulesAccess(PANEL_KEYS).allowed;
-
-  const families = Array.from(new Set(products.map(p => p.family_label ?? "Other")));
-
-  const filtered = products.filter(
-    p => familyFilter === "all" || (p.family_label ?? "Other") === familyFilter
-  );
-
-  const familyOptions = [
-    { key: "all", label: "All products" },
-    ...families.map(f => ({ key: f, label: f })),
-  ];
 
   const qc = useQueryClient();
   const { data: savedLimits = [] } = useQuery<ProductLimitRow[]>({
@@ -629,60 +556,38 @@ export default function InstitutionProducts() {
   };
   const isLicensed = (id: string) => !!savedLimits.find(x => x.product_id === id)?.enabled;
 
+  const caps = (p: Product) => p.rate_config as Caps | undefined;
+  const live = (p: Product) => benefits.filter(b => b.product_id === p.id && b.is_active).length;
+  const range = (a: string, b: string) => (a === "—" && b === "—" ? "—" : `${a} to ${b}`);
+
   return (
-    <PageFrame className="p-6 lg:p-8 max-w-[1100px] mx-auto">
-      <SectionHeader
-        title="Products"
-        subtitle={`${filtered.length} product${filtered.length !== 1 ? "s" : ""} · configure limits and benefits`}
-      />
-
-      <InlineAlert variant="info">
-        Ficium licenses the products you can bid on and sets the platform caps. For each licensed product you set
-        your policy: the limits every bid must respect, the benefits shown to clients, and the autobid rules that
-        bid on it.
-      </InlineAlert>
-
-      <div className="mt-5">
-        <ReferenceRatesPanel />
+    <PageFrame>
+      <SectionHeader title="Products and pricing"
+        subtitle="Ficium licenses the products you can bid on and sets the outer limits. Within them you set your own: limits, benefits and the rates you price from." />
+      <SectionTabs idPrefix="products" label="Products and pricing" active={tab} onChange={setTab}
+        tabs={[{ key: "products", label: "Products" }, { key: "rates", label: "Reference rates" }]} />
+      <div role="tabpanel" id={`products-panel-${tab}`} aria-labelledby={`products-tab-${tab}`} className="mt-5">
+        {tab === "rates" ? <ReferenceRatesPanel /> : (
+          <DataList id="products" label="Products" items={products} loading={isLoading || benefitsLoading} rowKey={(p) => p.id}
+            search={(p) => `${p.label} ${p.code} ${p.family_label ?? ""}`} searchHint="Search products" quiet={(p) => !isLicensed(p.id)}
+            filters={[
+              { key: "licensed", label: "Licence", options: [{ value: "yes", label: "Licensed" }, { value: "no", label: "Not licensed" }], test: (p, v) => isLicensed(p.id) === (v === "yes") },
+              { key: "family", label: "Type", options: optionsFrom(products, (p) => p.family_label ?? "Other"), test: (p, v) => (p.family_label ?? "Other") === v },
+            ]}
+            columns={[
+              { key: "product", label: "Product", sort: (p) => p.label, cell: (p) => <>{p.label}{p.family_label && <Sub>{p.family_label}</Sub>}</> },
+              { key: "licence", label: "Licence", sort: (p) => (isLicensed(p.id) ? 0 : 1), cell: (p) => <StatusBadge status={isLicensed(p.id) ? "active" : "inactive"} label={isLicensed(p.id) ? "Licensed" : "Not licensed"} /> },
+              { key: "rate", label: "Ficium's rate limits", num: true, sort: (p) => caps(p)?.min_rate, cell: (p) => range(fmtRate(caps(p)?.min_rate), fmtRate(caps(p)?.max_rate)) },
+              { key: "amount", label: "Amount limits", num: true, sort: (p) => caps(p)?.max_amount, cell: (p) => range(fmtAmt(caps(p)?.min_amount), fmtAmt(caps(p)?.max_amount)) },
+              { key: "benefits", label: "Benefits", num: true, sort: live, cell: (p) => live(p) || "—" },
+            ]}
+            expand={(p) => (
+              <ProductDetail product={p} licensed={isLicensed(p.id)} limits={getLimits(p.id)} saved={saved[p.id] ?? null}
+                onLimitChange={(field, val) => setLimit(p.id, field, val)} onSave={() => saveLimits(p)} allBenefits={benefits} panelAccess={panelAccess} />
+            )}
+            empty={<EmptyState icon={Package} title="No products yet" description="Products appear here once Ficium sets them up." />} />
+        )}
       </div>
-
-      <div className="my-5">
-        <FilterPills options={familyOptions} value={familyFilter} onChange={setFamilyFilter} />
-      </div>
-
-      {isLoading || benefitsLoading ? (
-        <div className="space-y-3">
-          {[1,2,3,4].map(i => (
-            <div key={i} className="bg-white rounded-xl border border-ink/[0.07] p-5 animate-pulse">
-              <div className="flex items-center gap-4">
-                <div className="w-10 h-10 bg-ink/6 rounded-xl" />
-                <div className="flex-1 space-y-2">
-                  <div className="h-4 w-32 bg-ink/6 rounded-sm" />
-                  <div className="h-3 w-20 bg-ink/4 rounded-sm" />
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : filtered.length === 0 ? (
-        <EmptyState icon={Package} title="No products found" description="Products appear here once configured by Ficium" />
-      ) : (
-        <div className="space-y-3">
-          {filtered.map(p => (
-            <ProductRow
-              key={p.id}
-              product={p}
-              licensed={isLicensed(p.id)}
-              limits={getLimits(p.id)}
-              saved={saved[p.id] ?? null}
-              onLimitChange={(field, val) => setLimit(p.id, field, val)}
-              onSave={() => saveLimits(p)}
-              allBenefits={benefits}
-              panelAccess={panelAccess}
-            />
-          ))}
-        </div>
-      )}
     </PageFrame>
   );
 }

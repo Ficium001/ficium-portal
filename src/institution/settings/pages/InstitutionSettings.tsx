@@ -1,6 +1,7 @@
 /**
  * @page InstitutionSettings
- * @route /setup?section=institution, and &tab=<key> for one tab (alerts link to webhooks)
+ * @route /setup?section=institution, and &tab=<key> for its other pages (alerts link to webhooks)
+ *   Each part is a page of its own in the Setup menu (settings/manifest.tsx).
  * @access protected — inst:settings; API keys and webhooks for administrators only
  * @description
  *   The bank itself: profile (read-only), API keys, webhooks, compliance documents, plan.
@@ -19,10 +20,8 @@ import { openSignedDocument } from '@/shared/lib/openDocument'
 import { useState, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
-  Building2, Key, Clock, FolderCheck, Package,
-  Upload, CheckCircle2, XCircle, AlertCircle, ExternalLink, ShieldCheck, ShieldAlert,
-  Webhook,
-} from "lucide-react";
+  Clock, Upload, CheckCircle2, XCircle, AlertCircle, ExternalLink, ShieldCheck, ShieldAlert,
+  } from "lucide-react";
 import {
   useMyInstitution, useMyRole,
   useDocuments, useDocTypes, useCompliance, useRegisterDocument,
@@ -44,15 +43,14 @@ import { PageFrame } from "@/shared/components/PageFrame"
 // Tab types
 // ─────────────────────────────────────────────────────────────────────────────
 
-type Tab = "profile" | "api-keys" | "webhooks" | "documents" | "plan";
-
-const TABS: { key: Tab; label: string; icon: React.ElementType }[] = [
-  { key: "profile",   label: "Profile",    icon: Building2    },
-  { key: "api-keys",  label: "API keys",   icon: Key          },
-  { key: "webhooks",  label: "Webhooks",   icon: Webhook      },
-  { key: "documents", label: "Compliance documents", icon: FolderCheck },
-  { key: "plan",      label: "Plan & usage", icon: Package     },
-];
+type Part = "profile" | "documents" | "plan" | "api-keys" | "webhooks";
+const PARTS: Record<Part, { title: string; subtitle: string }> = {
+  "profile":   { title: "Bank profile", subtitle: "Your bank as Ficium has it. To change a detail, contact your Ficium account manager." },
+  "documents": { title: "Compliance documents", subtitle: "Ficium must approve every required document before your bank can bid." },
+  "plan":      { title: "Plan and usage", subtitle: "The modules in your plan and how much you used them in the last 30 days." },
+  "api-keys":  { title: "API keys", subtitle: "Let your own systems read requests, place bids and update deals." },
+  "webhooks":  { title: "Webhooks", subtitle: "Be told in your own system when something happens here." },
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ProfileTab
@@ -76,29 +74,25 @@ function ProfileTab({ institution }: { institution: Institution }) {
   return (
     <div className="space-y-5">
       <ClientContactTime />
-      <div className="bg-white rounded-xl border border-ink/[0.07] overflow-hidden">
-        <div className="px-5 py-4 border-b border-ink/[0.07] flex items-center justify-between">
-          <h2 className="font-display font-bold text-[15px] text-ink">Institution profile</h2>
-          <p className="text-[11px] text-muted">To update, contact your Ficium account manager</p>
-        </div>
+      <div className="border-y border-line">
         <div className="divide-y divide-ink/5">
           {fields.map(([label, value]) => (
-            <div key={label} className="flex items-center px-5 py-3.5">
-              <div className="w-44 text-[12px] text-muted shrink-0">{label}</div>
-              <div className="text-[13px] font-medium text-ink capitalize">{value}</div>
+            <div key={label} className="flex items-center py-3.5">
+              <div className="w-44 text-[13.5px] text-muted shrink-0">{label}</div>
+              <div className="text-[13px] font-medium text-ink">{label === "Contact email" ? value : value.charAt(0).toUpperCase() + value.slice(1)}</div>
             </div>
           ))}
           {/* Compliance status */}
-          <div className="flex items-center px-5 py-3.5">
-            <div className="w-44 text-[12px] text-muted shrink-0">Compliance status</div>
+          <div className="flex items-center py-3.5">
+            <div className="w-44 text-[13.5px] text-muted shrink-0">Compliance status</div>
             <StatusBadge status={institution.compliance_status} size="xs" />
           </div>
           {/* How this bank bids: set by Ficium, never by the bank */}
-          <div className="flex items-start px-5 py-3.5">
-            <div className="w-44 text-[12px] text-muted shrink-0">Your bids</div>
+          <div className="flex items-start py-3.5">
+            <div className="w-44 text-[13.5px] text-muted shrink-0">Your bids</div>
             <div className="text-[13px] text-ink">
               <div className="font-medium">{institution.bid_disclosure === "anonymous" ? "Anonymous" : "With your name"}</div>
-              <div className="text-[12px] text-muted mt-0.5">
+              <div className="text-[13px] text-muted mt-0.5">
                 {institution.bid_disclosure === "anonymous"
                   ? "Borrowers see \"Anonymous institution\" until they accept your offer, and you see anonymous borrowers."
                   : "Borrowers see your name. Ficium decides whether banks can bid anonymously."}
@@ -106,26 +100,26 @@ function ProfileTab({ institution }: { institution: Institution }) {
             </div>
           </div>
           {/* Onboarding stage */}
-          <div className="flex items-center px-5 py-3.5">
-            <div className="w-44 text-[12px] text-muted shrink-0">Onboarding stage</div>
+          <div className="flex items-center py-3.5">
+            <div className="w-44 text-[13.5px] text-muted shrink-0">Onboarding stage</div>
             <StatusBadge status={institution.onboarding_stage} size="xs"
               label={institution.onboarding_stage.replace(/_/g, " ")} />
           </div>
         </div>
         {/* Licensed modules */}
-        <div className="px-5 py-4 border-t border-ink/[0.07]">
-          <div className="text-[12px] text-muted mb-2.5">Licensed modules</div>
+        <div className="py-4 border-t border-line">
+          <div className="text-[13.5px] text-muted mb-2.5">Licensed modules</div>
           <div className="flex gap-2 flex-wrap">
             {institution.modules.map((m) => (
               <span
                 key={m}
-                className="bg-ficium/8 text-ficium border border-ficium/20 text-[11px] font-semibold px-3 py-1 rounded-full"
+                className="bg-ficium/8 text-ficium border border-ficium/20 text-[13px] font-semibold px-3 py-1 rounded-full"
               >
                 {m}
               </span>
             ))}
             {institution.modules.length === 0 && (
-              <span className="text-[12px] text-muted italic">No modules assigned yet</span>
+              <span className="text-[13px] text-muted italic">No modules assigned yet</span>
             )}
           </div>
         </div>
@@ -134,10 +128,6 @@ function ProfileTab({ institution }: { institution: Institution }) {
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// SlaTab
-// ─────────────────────────────────────────────────────────────────────────────
-// Page — thin orchestrator
 // ─────────────────────────────────────────────────────────────────────────────
 // DocumentsTab — compliance document upload and status
 // ─────────────────────────────────────────────────────────────────────────────
@@ -159,7 +149,7 @@ function ComplianceBanner() {
         <ShieldCheck size={18} className="text-emerald-600 shrink-0" />
         <div>
           <p className="text-[13px] font-bold text-emerald-800">Compliance verified</p>
-          <p className="text-[12px] text-emerald-700">All required documents approved. Your institution can submit bids.</p>
+          <p className="text-[13px] text-emerald-700">All required documents approved. Your institution can submit bids.</p>
         </div>
       </div>
     );
@@ -169,7 +159,7 @@ function ComplianceBanner() {
       <ShieldAlert size={18} className="text-amber-600 shrink-0 mt-0.5" />
       <div>
         <p className="text-[13px] font-bold text-amber-800">Compliance incomplete</p>
-        <p className="text-[12px] text-amber-700 mt-0.5">
+        <p className="text-[13px] text-amber-700 mt-0.5">
           {data.missing_docs.length > 0
             ? `Missing: ${data.missing_docs.join(", ")}.`
             : "Some documents are pending review or require re-upload."}{" "}
@@ -196,23 +186,23 @@ function DocRow({
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-[13px] font-semibold text-ink">{docType.label}</span>
           {docType.is_mandatory
-            ? <span className="text-[10px] font-bold text-red-500">REQUIRED</span>
-            : <span className="text-[10px] text-muted">Optional</span>}
+            ? <span className="text-[13px] font-bold text-red-500">REQUIRED</span>
+            : <span className="text-[13px] text-muted">Optional</span>}
         </div>
-        {docType.description && <p className="text-[11px] text-muted mt-0.5">{docType.description}</p>}
+        {docType.description && <p className="text-[13px] text-muted mt-0.5">{docType.description}</p>}
         <div className="flex items-center gap-1.5 mt-1.5">
           <Icon size={12} className={cls} />
-          <span className="text-[11px] text-muted">{label}</span>
+          <span className="text-[13px] text-muted">{label}</span>
           {doc?.uploaded_at && (
-            <span className="text-[11px] text-muted">· {new Date(doc.uploaded_at).toLocaleDateString()}</span>
+            <span className="text-[13px] text-muted">· {new Date(doc.uploaded_at).toLocaleDateString()}</span>
           )}
         </div>
         {doc?.rejection_reason && (
-          <p className="text-[11px] text-red-600 bg-red-50 px-2 py-1 rounded-lg mt-1">{doc.rejection_reason}</p>
+          <p className="text-[13px] text-red-600 bg-red-50 px-2 py-1 rounded-lg mt-1">{doc.rejection_reason}</p>
         )}
         {doc && (
           <div className="flex items-center gap-1.5 mt-1">
-            <span className="text-[11px] text-muted truncate max-w-[200px]">{doc.file_name}</span>
+            <span className="text-[13px] text-muted truncate max-w-[200px]">{doc.file_name}</span>
             <a
               href="#"
               onClick={(e) => { e.preventDefault(); void openSignedDocument(`/documents/${doc.id}/download`); }}
@@ -291,20 +281,20 @@ function DocumentsTab() {
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="bg-white rounded-xl border border-ink/[0.07] overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-ink/[0.07] bg-ink/1">
+          <div className="bg-white rounded-xl border border-line overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-line bg-ink/1">
               <h3 className="text-[13px] font-bold text-ink">Required documents</h3>
-              <p className="text-[11px] text-muted mt-0.5">All must be approved by Ficium before your institution can bid.</p>
+              <p className="text-[13px] text-muted mt-0.5">All must be approved by Ficium before your institution can bid.</p>
             </div>
             {mandatory.map(dt => (
               <DocRow key={dt.id} docType={dt} doc={docMap[dt.id]} onUpload={handleUpload} uploading={uploading} />
             ))}
           </div>
           {optional.length > 0 && (
-            <div className="bg-white rounded-xl border border-ink/[0.07] overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-ink/[0.07] bg-ink/1">
+            <div className="bg-white rounded-xl border border-line overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-line bg-ink/1">
                 <h3 className="text-[13px] font-bold text-ink">Optional documents</h3>
-                <p className="text-[11px] text-muted mt-0.5">Not required for bidding but may be requested during onboarding.</p>
+                <p className="text-[13px] text-muted mt-0.5">Not required for bidding but may be requested during onboarding.</p>
               </div>
               {optional.map(dt => (
                 <DocRow key={dt.id} docType={dt} doc={docMap[dt.id]} onUpload={handleUpload} uploading={uploading} />
@@ -320,13 +310,9 @@ function DocumentsTab() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function InstitutionSettings() {
-  const [params, setParams]      = useSearchParams();
-  const tab: Tab = TABS.find((t) => t.key === params.get("tab"))?.key ?? "profile";
-  const setTab = (key: Tab) => setParams((now) => {
-    const next = new URLSearchParams(now);
-    if (key === "profile") next.delete("tab"); else next.set("tab", key);
-    return next;
-  }, { replace: true });
+  const [params] = useSearchParams();
+  const asked = params.get("tab");
+  const tab: Part = asked && asked in PARTS ? asked as Part : "profile";
   const { data: institution }    = useMyInstitution();
   const { data: role }           = useMyRole();
   const { data: myGroup }        = useMyGroup();
@@ -337,44 +323,14 @@ export default function InstitutionSettings() {
     role?.role === "admin" || !!role?.is_primary_admin ||
     !!(myGroup?.label?.toLowerCase().includes("admin"));
 
-  const visibleTabs = TABS;
-
   return (
-    <PageFrame className="p-6 lg:p-8 max-w-[900px] mx-auto">
-      <SectionHeader
-        title="Settings"
-        subtitle={institution?.name}
-      />
-
-      {/* Tab bar */}
-      <div
-        role="tablist"
-        aria-label="Settings sections"
-        className="flex gap-1 bg-ink/4 p-1 rounded-xl mb-6 w-fit max-w-full overflow-x-auto"
-      >
-        {visibleTabs.map((t) => (
-          <button
-            key={t.key}
-            role="tab"
-            aria-selected={tab === t.key}
-            onClick={() => setTab(t.key)}
-            className={[
-              "flex items-center gap-2 shrink-0 px-4 py-2 rounded-lg text-[13px] font-medium transition-all",
-              tab === t.key ? "bg-white shadow-xs text-ink" : "text-muted hover:text-ink",
-            ].join(" ")}
-          >
-            <t.icon className="w-3.5 h-3.5" aria-hidden />
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Tab content */}
+    <PageFrame>
+      <SectionHeader {...PARTS[tab]} />
       {tab === "profile"   && institution && <ProfileTab institution={institution} />}
-      {tab === "api-keys"  && <ApiKeysTab  isAdmin={isAdmin} />}
-      {tab === "webhooks"  && <WebhooksTab isAdmin={isAdmin} />}
       {tab === "documents" && <DocumentsTab />}
       {tab === "plan"      && <PlanUsageTab />}
+      {tab === "api-keys"  && <ApiKeysTab  isAdmin={isAdmin} />}
+      {tab === "webhooks"  && <WebhooksTab isAdmin={isAdmin} />}
     </PageFrame>
   );
 }

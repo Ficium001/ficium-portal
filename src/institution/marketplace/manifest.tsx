@@ -31,13 +31,11 @@ export const marketplaceModule: ModuleManifest = {
     { path: '/messages/:requestId', moduleKey: 'inst:marketplace', element: <InstitutionMessages /> },
   ],
   nav: [
-    { label: 'Marketplace', path: '/marketplace', iconKey: 'Store', moduleKeys: ['inst:marketplace'], order: 10 },
-    { label: 'Messages', path: '/messages', iconKey: 'MessageSquare', moduleKeys: ['inst:marketplace'], order: 30, useBadge: useClientsWaiting },
+    { label: 'Requests', path: '/marketplace', iconKey: 'Store', moduleKeys: ['inst:marketplace'], order: 10, useBadge: useOpenRequests,
+      about: 'What clients are asking for now, and what the market is pricing.', words: 'marketplace open requests borrowers market rates' },
+    { label: 'Messages', path: '/messages', iconKey: 'MessageSquare', moduleKeys: ['inst:marketplace'], order: 40, useBadge: useClientsWaiting,
+      about: 'Every conversation with a client, the ones waiting for an answer first.', words: 'chat questions clients' },
   ],
-  flowSteps: [{
-    key: 'requests', label: 'Open requests', path: '/marketplace',
-    moduleKeys: ['inst:marketplace'], order: 10, useCount: useOpenRequests,
-  }],
   dealTabs: [{
     key: 'messages', label: 'Messages', moduleKey: 'inst:marketplace', order: 40,
     render: (deal) => (

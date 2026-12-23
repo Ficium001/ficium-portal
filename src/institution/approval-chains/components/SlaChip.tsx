@@ -27,7 +27,7 @@ export function SlaChip({ startedAt, dueAt }: { startedAt: string; dueAt: string
           : `${Math.round(left / 86_400_000)}d left`
 
   return (
-    <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold ${tone}`}>
+    <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[13px] font-semibold ${tone}`}>
       {label}
     </span>
   )

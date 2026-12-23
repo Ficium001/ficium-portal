@@ -330,14 +330,14 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
            onClick={e => e.stopPropagation()}>
 
         {/* Header */}
-        <div className="flex items-start justify-between px-8 py-5 border-b border-ink/[0.07] shrink-0">
+        <div className="flex items-start justify-between px-8 py-5 border-b border-line shrink-0">
           <div>
-            <div className="text-[11px] font-bold text-ficium uppercase tracking-widest mb-1">{f.familyLabel ?? "Financial product"}</div>
+            <div className="text-[13px] font-bold text-ficium mb-1">{f.familyLabel ?? "Financial product"}</div>
             <h2 className="font-display font-bold text-[24px] text-ink leading-tight">{f.productLabel}</h2>
             {f.clientName && <div className="text-[14px] font-semibold text-ink mt-0.5">{f.clientName}</div>}
           </div>
           <div className="flex items-center gap-2 mt-1">
-            <button onClick={downloadPDF} className="flex items-center gap-1.5 text-[12px] font-semibold text-muted hover:text-ficium border border-ink/10 hover:border-ficium/30 px-3.5 py-2 rounded-xl transition-colors">
+            <button onClick={downloadPDF} className="flex items-center gap-1.5 text-[13px] font-semibold text-muted hover:text-ficium border border-ink/10 hover:border-ficium/30 px-3.5 py-2 rounded-xl transition-colors">
               <Download className="w-3.5 h-3.5" /> PDF
             </button>
             <button onClick={onClose} className="w-9 h-9 rounded-xl bg-ink/5 hover:bg-ink/10 grid place-items-center text-muted hover:text-ink transition-colors">
@@ -347,7 +347,7 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-ink/[0.07] shrink-0 px-8">
+        <div className="flex border-b border-line shrink-0 px-8">
           {(["details", "chat"] as const).map(t => (
             <button key={t} onClick={() => setTab(t)}
               className={`flex items-center gap-2 py-3.5 mr-6 text-[13px] font-semibold transition-colors border-b-2 ${tab === t ? "border-ficium text-ficium" : "border-transparent text-muted hover:text-ink"}`}>
@@ -363,7 +363,7 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
 
               {/* Meta */}
               <div className="grid grid-cols-3 gap-3">
-                <DetailStat label="Status"><span className="bg-green-50 text-green-700 border border-green-200 text-[11px] font-semibold px-2.5 py-1 rounded-full">Open</span></DetailStat>
+                <DetailStat label="Status"><span className="bg-green-50 text-green-700 border border-green-200 text-[13px] font-semibold px-2.5 py-1 rounded-full">Open</span></DetailStat>
                 <DetailStat label="Submitted" value={fmtDate(request.created_at)} />
                 <DetailStat label="Ref" value={`#${f.ref}`} />
                 <DetailStat label="Amount" value={fmt(Number(request.amount))} bold />
@@ -383,10 +383,10 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
                     {identity.date_of_birth && <div><span className="text-muted">Born </span>{fmtDate(identity.date_of_birth)}</div>}
                     {identity.address && <div className="col-span-2 text-ink/80">{identity.address}</div>}
                   </div>
-                  <p className="text-[11px] text-emerald-700 mt-3">Use only to assess this request (for example an MCIB check). Every disclosure is recorded.</p>
+                  <p className="text-[13px] text-emerald-700 mt-3">Use only to assess this request (for example an MCIB check). Every disclosure is recorded.</p>
                 </div>
               ) : request.named_bidder_consent ? (
-                <p className="text-[12px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5">
+                <p className="text-[13px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5">
                   This client agreed to share details with banks that bid with their name.
                 </p>
               ) : null}
@@ -404,7 +404,7 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <SectionLabel icon={<Layers className="w-3.5 h-3.5" />} text="Requested portfolio breakdown" />
-                    <span className={`text-[10px] font-semibold px-2 py-1 rounded-full ${
+                    <span className={`text-[13px] font-semibold px-2 py-1 rounded-full ${
                       request.allocation_mode === "institution_decides" ? "bg-amber-50 text-amber-700" : "bg-ficium/10 text-ficium"
                     }`}>
                       {request.allocation_mode === "institution_decides" ? "Client left split to you" : "Client specified this split"}
@@ -429,7 +429,7 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <SectionLabel icon={<User className="w-3.5 h-3.5" />} text="Risk Profile" />
-                    {!f.shared && <span className="text-[10px] text-muted bg-ink/5 px-2 py-1 rounded-full">Anonymised</span>}
+                    {!f.shared && <span className="text-[13px] text-muted bg-ink/5 px-2 py-1 rounded-full">Anonymised</span>}
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <ProfileStat label="KYC" value={f.kycVerified != null ? (f.kycVerified ? "Verified" : "Pending") : "—"} accent={f.kycVerified ? "green" : f.kycVerified === false ? "red" : undefined} />
@@ -451,7 +451,7 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
                       <ProfileStat label="LTV" value={f.ltvPct != null ? `${f.ltvPct}%` : "—"} accent={accentLTV(f.ltvPct)} />
                     </div>
                   )}
-                  <p className="text-[10px] text-muted">{f.shared ? "The rest of the client's details follow if the client accepts your offer." : "Client identity not disclosed at this stage."}</p>
+                  <p className="text-[13px] text-muted">{f.shared ? "The rest of the client's details follow if the client accepts your offer." : "Client identity not disclosed at this stage."}</p>
                 </div>
 
                 {/* Employment (credit) or Investment Profile (deposit/investment) */}
@@ -509,11 +509,11 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
                   </div>
                   {f.loans.length > 0 && (
                     <div className="rounded-xl overflow-hidden border border-ink/8">
-                      <table className="w-full text-[12px]">
+                      <table className="w-full text-[13px]">
                         <thead>
                           <tr className="bg-ink/3 border-b border-ink/6">
                             {["Type","Outstanding","Monthly","Bank","Months left"].map((h, i) => (
-                              <th key={h} className={`py-2.5 px-4 font-bold text-muted uppercase tracking-wide text-[10px] ${i > 0 ? "text-right" : "text-left"} last:text-right`}>{h}</th>
+                              <th key={h} className={`py-2.5 px-4 font-bold text-muted text-[13px] ${i > 0 ? "text-right" : "text-left"} last:text-right`}>{h}</th>
                             ))}
                           </tr>
                         </thead>
@@ -545,7 +545,7 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
                       <div className={`w-5 h-5 rounded-md bg-${color === "ficium" ? "ficium/10" : "amber-100"} grid place-items-center`}>
                         <MessageSquare className={`w-3 h-3 text-${color === "ficium" ? "ficium" : "amber-600"}`} />
                       </div>
-                      <span className={`text-[11px] font-bold text-${color === "ficium" ? "ficium" : "amber-600"} uppercase tracking-wider`}>{label}</span>
+                      <span className={`text-[13px] font-bold text-${color === "ficium" ? "ficium" : "amber-600"}`}>{label}</span>
                     </div>
                     <textarea value={value} onChange={e => set(e.target.value)} rows={3} placeholder={placeholder}
                       className={`w-full bg-white border border-ink/10 focus:border-${color === "ficium" ? "ficium" : "amber-400"} focus:ring-2 focus:ring-${color === "ficium" ? "ficium" : "amber-400"}/15 rounded-2xl px-4 py-3 text-[13px] text-ink placeholder:text-muted/60 outline-hidden resize-none transition-all`} />
@@ -562,10 +562,10 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
 
         {/* Footer */}
         {tab === "details" && (
-          <div className="shrink-0 bg-white border-t border-ink/[0.07] px-8 py-5">
+          <div className="shrink-0 bg-white border-t border-line px-8 py-5">
             {showDecline ? (
               <div>
-                <label className="block text-[11px] font-bold text-muted uppercase tracking-wider mb-2">
+                <label className="block text-[13px] font-bold text-muted mb-2">
                   Reason for declining (shown to Ficium, not the borrower)
                 </label>
                 <textarea

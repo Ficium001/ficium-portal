@@ -1,4 +1,5 @@
 /** One offer (/bids/:bidId): where it stands, what the client sees, and everything that happened. */
+import { PageFrame } from '@/shared/components/PageFrame'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
@@ -33,7 +34,7 @@ function Timeline({ items }: { items: TimelineItem[] }) {
         <li key={n} className="pl-5 relative">
           <span className={`absolute -left-[5px] top-1.5 w-2.5 h-2.5 rounded-full ring-2 ring-white ${DOT[i.kind] ?? 'bg-ficium'}`} aria-hidden />
           <div className="text-[13.5px] font-semibold text-ink">{i.text}</div>
-          {i.at && <div className="text-[12px] text-muted">{dateTime(i.at)}</div>}
+          {i.at && <div className="text-[13px] text-muted">{dateTime(i.at)}</div>}
           {i.note && <div className="text-[12.5px] text-ink/75 mt-0.5">{i.note}</div>}
           {i.kind === 'bid.improve' && i.changes && (
             <ul className="mt-1 text-[12.5px] text-ink/75">
@@ -56,7 +57,7 @@ export default function BidDetail() {
   const [reason, setReason] = useState('')
 
   return (
-    <main className="p-4 sm:p-6 lg:p-8 max-w-[1200px] mx-auto">
+    <PageFrame>
       <Link to="/bids" className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted hover:text-ink mb-3"><ArrowLeft className="w-4 h-4" aria-hidden /> Bids</Link>
       {isLoading && <SkeletonCard />}
       {error && <InlineAlert variant="error">{error.message}</InlineAlert>}
@@ -82,7 +83,7 @@ export default function BidDetail() {
           </div>
           <div className="grid lg:grid-cols-2 gap-5 items-start">
             <div className="space-y-5">
-              <section className="bg-white rounded-xl border border-ink/[0.07] p-5">
+              <section className="bg-white rounded-xl border border-line p-5">
                 <h2 className="text-[13px] font-bold text-ink mb-3">What the client sees</h2>
                 <ClientView terms={b.fee_structure} rate={b.rate} rateType={b.rate_type} amount={b.amount_offered} term={b.term_months}
                             pricing={b.pricing} currency={b.currency} acceptBy={b.accept_by} conditions={b.conditions_text}
@@ -100,7 +101,7 @@ export default function BidDetail() {
               </section>
               <ClientIdentity bid={b} />
             </div>
-            <section className="bg-white rounded-xl border border-ink/[0.07] p-5">
+            <section className="bg-white rounded-xl border border-line p-5">
               <h2 className="text-[13px] font-bold text-ink mb-4">History</h2>
               <Timeline items={b.timeline} />
             </section>
@@ -112,6 +113,6 @@ export default function BidDetail() {
             note={reason} onNoteChange={setReason} isPending={withdraw.isPending} />
         </>
       )}
-    </main>
+    </PageFrame>
   )
 }
