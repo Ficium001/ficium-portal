@@ -76,7 +76,7 @@ describe('module registry', () => {
     }
   })
 
-  it('approvals come first, then the order a deal moves in; Setup is a menu of its own', () => {
+  it('approvals come first, then the order a deal moves in; Setup follows, people and integrations first', () => {
     expect(MAIN_NAV.map((g) => `${g.label}: ${g.items.map((i) => i.label).join(', ')}`)).toEqual([
       ': Dashboard',
       'Approvals: Offers to clients, Credit decisions, Team and setup, Autobid changes',
@@ -85,11 +85,11 @@ describe('module registry', () => {
       'Insights: Analytics',
     ])
     expect(SETUP_NAV.map((g) => `${g.label}: ${g.items.map((i) => i.label).join(', ')}`)).toEqual([
+      'People and access: Team and groups, Sign-in security',
+      'Integrations: API keys, Webhooks',
       'What you offer: Products and pricing, Document templates',
       'Rules and approvals: Deal workflows, Credit approval, Four-eyes controls',
-      'People and access: Team and groups, Sign-in security',
       'Your bank: Bank profile, Compliance documents, Plan and usage',
-      'Integrations: API keys, Webhooks',
       'Records: Audit log',
     ])
   })

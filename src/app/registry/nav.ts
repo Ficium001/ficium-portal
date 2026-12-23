@@ -1,6 +1,6 @@
 /**
- * The portal's menu, built from the modules: the main menu (what the bank does every day) and
- * the Setup menu (how it is configured). The shell, the page finder, the Setup overview and the
+ * The portal's menu, built from the modules: the daily work, then
+ * Setup (how the bank is configured). The shell, the page finder, the Setup overview and the
  * dashboard all read these, so a page is described once, in its module's manifest.
  */
 import { FEATURE_MODULES } from './features'
@@ -29,11 +29,11 @@ export const MAIN_NAV: readonly NavGroup[] = STAGES.map(({ id, label }) => ({
 })).filter((g) => g.items.length > 0)
 
 const SETUP_GROUPS: { id: SetupGroup; label: string }[] = [
+  { id: 'people',       label: 'People and access' },
+  { id: 'integrations', label: 'Integrations' },
   { id: 'offers',       label: 'What you offer' },
   { id: 'rules',        label: 'Rules and approvals' },
-  { id: 'people',       label: 'People and access' },
   { id: 'bank',         label: 'Your bank' },
-  { id: 'integrations', label: 'Integrations' },
   { id: 'records',      label: 'Records' },
 ]
 

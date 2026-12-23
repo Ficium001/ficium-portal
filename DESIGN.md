@@ -42,9 +42,9 @@ Consequences for design:
   their group — this is the RBAC model surfacing in the UI.
 - Adding a capability means adding a `catalog.module` and granting it to a group,
   **not** editing the shell. The shell is a renderer of permissions.
-- **Two menus, neither long.** The main menu is the daily work: Dashboard, then
-  Approvals (one page per queue), Marketplace, Deals, Insights. Setup has its own
-  menu, grouped by what is being set up. Groups fold; Ctrl K finds any page. What
+- **One menu in two parts.** First the daily work: Dashboard, then
+  Approvals (one page per queue), Marketplace, Deals, Insights. Then Setup,
+  grouped by what is being set up, with the less used groups folded; Ctrl K finds any page. What
   waits for the person is on the Dashboard and beside the menu entry. Each deal
   shows its own lifecycle strip (accepted → processing → documents → signature →
   booked).

@@ -36,12 +36,20 @@ describe('PortalShell', () => {
     expect(host.querySelector('[aria-label="Where you are"]')?.textContent).toContain('Details')
     expect(host.textContent).not.toContain('Setup')
   })
-  it('Setup has its own menu, with a way back', async () => {
+  it('team, access and integrations are in the main menu, on every page', async () => {
     s.perms = ['inst:dashboard', 'inst:settings', 'inst:team']
-    await at('/setup?section=institution&tab=webhooks')
-    expect(links()[0]).toBe('Back to the main menu')
-    expect(menu().querySelector('[aria-current=page]')?.textContent).toBe('Webhooks')
-    expect(links()).toContain('Team and groups'); expect(links()).not.toContain('Audit log')
+    await at('/dashboard')
+    const shown = [...menu().querySelectorAll('ul:not([hidden]) a')].map((a) => a.textContent)
+    expect(shown).toEqual(['Dashboard', 'Setup', 'Team and groups', 'Sign-in security', 'API keys', 'Webhooks'])
+    const heads = [...menu().querySelectorAll('button')].map((b) => `${b.textContent} ${b.getAttribute('aria-expanded')}`)
+    expect(heads).toEqual(['People and access true', 'Integrations true', 'Rules and approvals false', 'Your bank false'])
+    expect(links()).not.toContain('Audit log')
+  })
+  it('a folded group opens when the page is in it', async () => {
+    s.perms = ['inst:dashboard', 'inst:settings']
+    await at('/setup?section=institution&tab=plan')
+    expect(menu().querySelector('[aria-current=page]')?.textContent).toBe('Plan and usage')
+    expect(menu().querySelector('[aria-current=page]')?.closest('ul')?.hidden).toBe(false)
   })
   it('groups fold, and the one holding the current page stays open', async () => {
     s.perms = ['inst:dashboard', 'inst:marketplace', 'inst:pipeline']

@@ -2,13 +2,13 @@
  * The frame around every page: the menu, the path at the top, page search and the account.
  *
  * The menu comes from the modules (app/registry/nav.ts) and shows only what this person's group and
- * the bank's plan include. Setup has a menu of its own that takes the place of the main one, so
- * neither gets long. On a phone the menu is a drawer.
+ * the bank's plan include: the daily work first, then Setup. Groups fold so it stays short; the less
+ * used Setup groups start folded. On a phone the menu is a drawer.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Bell, ChevronDown, ChevronRight, LogOut, Menu, PanelLeft, Search, WifiOff, X } from 'lucide-react'
+import { Bell, ChevronDown, ChevronRight, LogOut, Menu, PanelLeft, Search, WifiOff, X } from 'lucide-react'
 import { getTokenPayload, signOut as ficiumSignOut } from '@/shared/lib/ficiumAuth'
 import { useMyGroup } from '@/shared/hooks/useMyGroup'
 import { useModulesAccess } from '@/shared/hooks/useModuleAccess'
@@ -23,6 +23,8 @@ import FiciumLogo from '@/shared/ui/FiciumLogo'
 import NotLiveBanner from './NotLiveBanner'
 
 const ALL_KEYS = [...new Set([...MAIN_NAV, ...SETUP_NAV].flatMap((g) => g.items.flatMap((i) => i.moduleKeys)))]
+/** Folded until the person opens them: set once, rarely changed. */
+const FOLDED_AT_FIRST = ['What you offer', 'Rules and approvals', 'Your bank', 'Records'].join('|')
 const read = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const write = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* private window: not remembered */ } }
 const iconBtn = 'w-9 h-9 grid place-items-center rounded-lg text-muted hover:text-ink hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-ficium'
@@ -46,16 +48,16 @@ function IdleWarning({ onStay, onSignOut }: { onStay: () => void; onSignOut: () 
 function MenuGroups({ groups, current, badges, slim = false }: {
   groups: readonly NavGroup[]; current?: string; badges: Record<string, number>; slim?: boolean
 }) {
-  const [shut, setShut] = useState<ReadonlySet<string>>(() => new Set((read('ficium_menu_shut') ?? '').split('|').filter(Boolean)))
+  const [shut, setShut] = useState<ReadonlySet<string>>(() => new Set((read('ficium_menu_folded') ?? FOLDED_AT_FIRST).split('|').filter(Boolean)))
   const toggle = (g: string) => setShut((s) => {
     const n = new Set(s); if (!n.delete(g)) n.add(g)
-    write('ficium_menu_shut', [...n].join('|')); return n
+    write('ficium_menu_folded', [...n].join('|')); return n
   })
   return groups.map((g) => {
     const id = `menu-${g.label.toLowerCase().replace(/\W+/g, '-') || 'start'}`
     const open = slim || !g.label || !shut.has(g.label) || g.items.some((i) => i.path === current)
     return (
-      <div key={g.label} className={g.label ? (slim ? 'mt-2 pt-2 border-t border-line' : 'mt-4') : ''}>
+      <div key={g.label} className={g.label ? (slim ? 'mt-2 pt-2 border-t border-line' : 'mt-3') : ''}>
         {g.label && !slim && (
           <button type="button" aria-expanded={open} aria-controls={id} onClick={() => toggle(g.label)}
             className="w-full flex items-center justify-between px-2.5 py-1 rounded-md text-[12.5px] font-semibold text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-ficium">
@@ -172,6 +174,9 @@ export default function PortalShell() {
   // A new page starts at the top. The query matters too: Setup and Approvals keep their page there.
   const page = `${pathname}${here?.page.path ?? ''}`
   useEffect(() => { setDrawer(false); main.current?.scrollTo?.(0, 0) }, [page])
+  // The menu scrolls on short screens: keep the current entry in view.
+  const menu = useRef<HTMLElement>(null)
+  useEffect(() => { menu.current?.querySelector('[aria-current=page]')?.scrollIntoView?.({ block: 'nearest' }) }, [page, loading])
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setFinding(true) }
@@ -203,7 +208,7 @@ export default function PortalShell() {
           <button type="button" aria-label="Close menu" onClick={() => setDrawer(false)} className={`${iconBtn} ml-auto lg:hidden`}><X className="w-5 h-5" aria-hidden /></button>
         </div>
 
-        <nav aria-label={inSetup ? 'Setup menu' : 'Main menu'} className={`flex-1 overflow-y-auto pb-4 pt-1 ${slim ? 'px-2.5' : 'px-2.5'}`}>
+        <nav ref={menu} aria-label="Main menu" className={`flex-1 overflow-y-auto pb-4 pt-1 ${slim ? 'px-2.5' : 'px-2.5'}`}>
           {loading ? (
             <div className="space-y-2 px-2.5 pt-2" role="status" aria-label="Loading your menu">
               {[70, 55, 62, 48, 66].map((w) => <div key={w} className="h-5 rounded bg-ink/6 animate-pulse" style={{ width: `${w}%` }} />)}
@@ -214,26 +219,17 @@ export default function PortalShell() {
               <p className="text-muted mt-1">{groupError ? 'Check your connection and try again.' : 'Ask your bank’s administrator to add you to a group.'}</p>
               {groupError && <button type="button" onClick={() => refetch()} className="mt-3 font-semibold text-ficium hover:underline">Try again</button>}
             </div>
-          ) : inSetup ? (
+          ) : (
             <>
-              <Link to="/dashboard" title={slim ? 'Back to the main menu' : undefined}
-                className={`flex items-center gap-3 rounded-lg text-[14px] text-muted hover:text-ink hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-ficium ${slim ? 'justify-center h-10' : 'px-2.5 py-[7px]'}`}>
-                <ArrowLeft className="w-[17px] h-[17px] shrink-0" aria-hidden /><span className={slim ? 'sr-only' : ''}>Back to the main menu</span>
-              </Link>
-              <MenuGroups groups={[{ label: '', items: [SETUP_HOME] }, ...setupNav]} current={here?.page.path ?? '/setup'} badges={{}} slim={slim} />
+              <MenuGroups groups={mainNav} current={here?.page.path} badges={badges} slim={slim} />
+              {setupNav.length > 0 && (
+                <div className="mt-3 pt-2 border-t border-line">
+                  <MenuGroups groups={[{ label: '', items: [SETUP_HOME] }, ...setupNav]} current={here?.page.path ?? (inSetup ? '/setup' : undefined)} badges={{}} slim={slim} />
+                </div>
+              )}
             </>
-          ) : <MenuGroups groups={mainNav} current={here?.page.path} badges={badges} slim={slim} />}
+          )}
         </nav>
-
-        {!inSetup && setupNav.length > 0 && (
-          <div className="border-t border-line p-2.5">
-            <Link to="/setup" title={slim ? 'Setup' : undefined}
-              className={`flex items-center gap-3 rounded-lg text-[14px] text-ink hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-ficium ${slim ? 'justify-center h-10' : 'px-2.5 py-[7px]'}`}>
-              <NavIcon name="Settings" className="w-[17px] h-[17px] text-muted shrink-0" /><span className={slim ? 'sr-only' : 'flex-1'}>Setup</span>
-              {!slim && <ChevronRight className="w-4 h-4 text-muted" aria-hidden />}
-            </Link>
-          </div>
-        )}
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col">
