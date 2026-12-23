@@ -138,13 +138,14 @@ export const router = createBrowserRouter([
   { path: '/request-access',  element: <Navigate to='/login' replace /> },
   // The old waiting page: banks now use the portal before go-live (portal-api db/086).
   { path: '/pending',    element: <Navigate to="/dashboard" replace /> },
-  { path: '/onboarding', element: <S><InstitutionOnboarding /></S> },
   { path: '/sign/:token', element: <S><SignCeremony /></S> },
 
   // ── Protected — one shell for all user types ───────────────
   {
     element: <S><PortalRoute /></S>,
     children: [
+      // Signed-in, but outside the shell: one job, start to finish.
+      { path: '/onboarding', element: <S><InstitutionOnboarding /></S> },
       {
         element: <S><PortalShell /></S>,
         children: [

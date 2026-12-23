@@ -316,24 +316,6 @@ export function useCompliance() {
   })
 }
 
-// ─── useRegisterDocument ─────────────────────────────────────
-export function useRegisterDocument() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (payload: {
-      doc_type_id: string
-      storage_path: string
-      file_name: string
-      mime_type?: string
-      expiry_date?: string
-    }) => portalApi.post<InstitutionDoc>('/documents', payload),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: QK.documents })
-      qc.invalidateQueries({ queryKey: QK.compliance })
-    },
-  })
-}
-
 // ─── API keys ─── portal-api /api-keys (administrators only) ─
 // Creating asks a second administrator in the Inbox; revoking is immediate.
 export function useApiKeys(enabled: boolean) {

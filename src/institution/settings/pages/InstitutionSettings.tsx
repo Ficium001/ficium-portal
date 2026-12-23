@@ -24,11 +24,12 @@ import {
   } from "lucide-react";
 import {
   useMyInstitution, useMyRole,
-  useDocuments, useDocTypes, useCompliance, useRegisterDocument,
+  useDocuments, useDocTypes, useCompliance,
 } from "@/institution/hooks/useInstitution";
 import { useMyGroup } from '@/shared/hooks/useMyGroup';
 import type { Institution, DocType, InstitutionDoc } from "@/institution/types/institution";
-import { portalApi } from "@/shared/lib/portalApi";
+import { DOC_ACCEPT, uploadDocument } from "@/institution/lib/uploadDocument";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   SectionHeader, StatusBadge, InlineAlert,
   Btn,
@@ -214,7 +215,7 @@ function DocRow({
         )}
       </div>
       <div className="shrink-0">
-        <input ref={ref} type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png"
+        <input ref={ref} type="file" className="hidden" accept={DOC_ACCEPT}
           onChange={async e => {
             const file = e.target.files?.[0];
             if (file) await onUpload(docType.id, file);
@@ -238,7 +239,7 @@ function DocRow({
 function DocumentsTab() {
   const { data: docTypes = [], isLoading: typesLoading } = useDocTypes();
   const { data: docs = [],     isLoading: docsLoading  } = useDocuments();
-  const registerDoc = useRegisterDocument();
+  const qc = useQueryClient();
   const [uploading, setUploading] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
@@ -251,15 +252,8 @@ function DocumentsTab() {
     setUploadError(null);
     setUploading(docTypeId);
     try {
-      const { upload_url, storage_path } = await portalApi.post<{
-        upload_url: string; storage_path: string;
-      }>("/documents/upload-url", { doc_type_id: docTypeId, file_name: file.name, mime_type: file.type });
-
-      await fetch(upload_url, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
-
-      await registerDoc.mutateAsync({
-        doc_type_id: docTypeId, storage_path, file_name: file.name, mime_type: file.type,
-      });
+      await uploadDocument(docTypeId, file);
+      await Promise.all([["documents"], ["compliance"]].map((queryKey) => qc.invalidateQueries({ queryKey })));
     } catch (e: unknown) {
       setUploadError(e instanceof Error ? e.message : "Upload failed.");
     } finally {
