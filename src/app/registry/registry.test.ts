@@ -81,7 +81,7 @@ describe('module registry', () => {
       ': Dashboard',
       'Marketplace: Requests, Bids, Autobid, Messages',
       'Approvals: Offers to clients, Credit decisions, Team and setup, Autobid changes',
-      'Deals: All deals',
+      'Deals: All deals, My tasks',
       'Insights: Analytics',
     ])
     expect(SETUP_NAV.map((g) => `${g.label}: ${g.items.map((i) => i.label).join(', ')}`)).toEqual([
@@ -97,7 +97,7 @@ describe('module registry', () => {
   it('keeps the addresses portal-api puts in emails and offer setup', () => {
     const setup = SETUP_NAV.flatMap((g) => g.items.map((i) => i.path)), main = MAIN_NAV.flatMap((g) => g.items.map((i) => i.path))
     for (const p of ['/setup?section=team', '/setup?section=credit-approval', '/setup?section=documents', '/setup?section=institution&tab=webhooks']) expect(setup).toContain(p)
-    for (const p of ['/inbox?section=credit', '/inbox?section=bids', '/inbox?section=internal']) expect(main).toContain(p)
+    for (const p of ['/inbox?section=credit', '/inbox?section=bids', '/inbox?section=internal', '/tasks']) expect(main).toContain(p)
   })
 })
 
@@ -115,7 +115,7 @@ describe('the menu', () => {
   })
   it('shows only what the person may open, and no empty groups', () => {
     const mine = visibleNav(MAIN_NAV, { 'inst:pipeline': true, 'inst:approvals': true })
-    expect(mine.map((g) => [g.label, g.items.map((i) => i.label)])).toEqual([['Approvals', ['Credit decisions']], ['Deals', ['All deals']]])
+    expect(mine.map((g) => [g.label, g.items.map((i) => i.label)])).toEqual([['Approvals', ['Credit decisions']], ['Deals', ['All deals', 'My tasks']]])
     expect(visibleNav(SETUP_NAV, {})).toEqual([])
   })
   it('finds a page by its name first, then by what it is about', () => {

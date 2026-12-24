@@ -83,6 +83,9 @@ export interface PipelineSummary {
   started_at:                string;
   /** Booked in the bank's core banking system (booking module). */
   booked?:                   boolean;
+  /** The people with an open task on it, and whether the reader is one of them. */
+  tasked?:                   string[];
+  tasked_me?:                boolean;
 }
 
 export interface PipelineDetail {

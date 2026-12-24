@@ -1,4 +1,7 @@
 import { currency } from '@/shared/lib/market'
+import { formatRate } from '@/shared/lib/format'
+import { useModuleAccess } from '@/shared/hooks/useModuleAccess'
+import { ReportButton } from '@/institution/pipeline/components/ReportButton'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCastApprovalVote } from '@/institution/hooks/useApprovalEngine'
@@ -19,6 +22,7 @@ export function DecisionDrawer({
   const cast = useCastApprovalVote(item.instance_id)
   const [comment, setComment] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const deals = useModuleAccess('inst:pipeline')
 
   const snapshot = item.entity_snapshot ?? {}
   const isFacility = item.entity_type === 'facility'
@@ -79,10 +83,16 @@ export function DecisionDrawer({
             </div>
           )}
           {isFacility && typeof snapshot.pipeline_id === 'string' && (
-            <Link to={`/deals/${snapshot.pipeline_id}`} onClick={onClose}
-                  className="mt-2 inline-block text-[13px] font-semibold text-ficium underline underline-offset-2">
-              Open the deal: documents, borrower, messages
-            </Link>
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <ReportButton pipelineId={snapshot.pipeline_id} reference={String(snapshot.consumer_ref ?? '')} />
+              {/* An approver may have no access to Deals: the report is theirs to read all the same. */}
+              {deals.allowed && (
+                <Link to={`/deals/${snapshot.pipeline_id}`} onClick={onClose}
+                      className="text-[13px] font-semibold text-ficium underline underline-offset-2">
+                  Open the deal: documents, borrower, messages
+                </Link>
+              )}
+            </div>
           )}
         </div>
 
@@ -126,7 +136,7 @@ function facilityRows(s: Record<string, unknown>): [string, string][] {
   if (s.consumer_ref) out.push(['Reference', String(s.consumer_ref)])
   if (s.product_label) out.push(['Product', String(s.product_label)])
   if (s.amount != null) out.push(['Amount', `${ccy} ${Number(s.amount).toLocaleString()}`])
-  if (s.rate != null) out.push(['Rate', `${s.rate}%`])
+  if (s.rate != null) out.push(['Rate', formatRate(Number(s.rate))])
   if (s.term_months != null) out.push(['Term', `${s.term_months} months`])
   return out
 }

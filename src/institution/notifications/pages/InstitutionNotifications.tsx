@@ -14,9 +14,11 @@ import { DataList, Sub, optionsFrom } from '@/shared/ui/list/DataList'
 const ABOUT: Record<PortalNotificationKind, string> = {
   bid_accepted: 'Offers', bid_rejected: 'Offers', bid_expired: 'Offers', request_closed: 'Requests', client_message: 'Messages',
   pipeline_advanced: 'Deals', pipeline_approved: 'Deals', approval_needed: 'Approvals', compliance_expiring: 'Compliance', system: 'Ficium',
+  task_assigned: 'Tasks', task_done: 'Tasks', task_late: 'Tasks',
 }
 const about = (n: PortalNotification) => ABOUT[n.kind] ?? 'Ficium'
-const needsAction = (n: PortalNotification) => (n.kind === 'approval_needed' || n.kind === 'compliance_expiring') && !n.read_at
+const NEEDS_ACTION: PortalNotificationKind[] = ['approval_needed', 'compliance_expiring', 'task_assigned', 'task_late']
+const needsAction = (n: PortalNotification) => NEEDS_ACTION.includes(n.kind) && !n.read_at
 
 export default function InstitutionNotifications() {
   const navigate = useNavigate()

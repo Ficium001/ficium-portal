@@ -47,6 +47,8 @@ export interface DealDocument {
   stage_def_id: string | null
   document_type: DocumentType | null
   max_age_days: number | null
+  /** False: taken out of the workflow since the deal began. It still holds its stage until it is waived. */
+  still_asked?: boolean
   stage_label: string | null
   stage_position: number | null
   stage_status: string | null

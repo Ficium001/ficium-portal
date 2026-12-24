@@ -13,7 +13,7 @@ import { poll60s } from '@/shared/lib/polling'
 
 export type BadgeKey =
   | 'open_requests' | 'client_messages' | 'live_bids' | 'active_deals' | 'awaiting_booking'
-  | 'awaiting_signature' | 'pending_bid_actions' | 'pending_internal' | 'awaiting_my_vote'
+  | 'awaiting_signature' | 'pending_bid_actions' | 'pending_internal' | 'awaiting_my_vote' | 'my_tasks'
 
 export const BADGES_QK = ['portal', 'badges'] as const
 
