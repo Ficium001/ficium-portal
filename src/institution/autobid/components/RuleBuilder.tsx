@@ -3,7 +3,7 @@
  *   which requests (products + conditions, all must be true),
  *   the bid it makes: one rate, a rate per risk tier, or a full rate grid (tier × amount
  *   band × term band), each either a fixed rate or a margin over one of the bank's
- *   reference rates; plus amount, term and validity,
+ *   reference rates; plus amount, term, validity, fees and late charges,
  *   its own daily limits.
  * "Start from a starter grid" fills the grid from the bank's own product limits.
  * "Preview" runs it against the requests this bank saw in the last 30 days.
@@ -13,9 +13,12 @@
 import { currency } from '@/shared/lib/market'
 import { useMemo, useState } from 'react'
 import { Plus, Trash2, Eye, Save, Wand2 } from 'lucide-react'
+import { FeeEditor } from '@/institution/components/FeeEditor'
+import { toFees, toRows, type FeeRow } from '@/institution/lib/fees'
+import { formatRate } from '@/shared/lib/format'
 import { Btn, FormField, InlineAlert, Modal, inputCls } from '@/institution/components/primitives'
 import { PortalApiError } from '@/shared/lib/portalApi'
-import { useCreateRule, useNewVersion, usePreview, useReferenceRateCodes, useRuleTemplate } from '../hooks/useAutobid'
+import { useAutobidOverview, useCreateRule, useNewVersion, usePreview, useReferenceRateCodes, useRuleTemplate } from '../hooks/useAutobid'
 import { FIELD_LABELS, OP_LABELS, TIER_OP_LABELS, mur, pricingWhy, productLabel } from '../lib/labels'
 import { RateGridEditor, emptyGrid, fromGrid, toGrid, type GridDraft } from './RateGridEditor'
 
@@ -98,6 +101,8 @@ export function RuleBuilder({
   const [termVal, setTermVal]   = useState(String(v?.action.term.value ?? ''))
   const [validDays, setValidDays] = useState(String(v?.action.rate_valid_days ?? 14))
   const [conditionsText, setConditionsText] = useState(v?.action.conditions ?? '')
+  const [fees, setFees]         = useState<FeeRow[]>(() => toRows(v?.action.fees))
+  const [late, setLate]         = useState(v?.action.late_charges ?? '')
   const [maxBids, setMaxBids]   = useState(String(v?.guardrails.max_bids_per_day ?? 20))
   const [maxAmount, setMaxAmount] = useState(String(v?.guardrails.max_amount_per_day ?? 10_000_000))
   const [expires, setExpires]   = useState(v?.guardrails.expires_at?.slice(0, 10) ?? '')
@@ -109,6 +114,8 @@ export function RuleBuilder({
   const previewM = usePreview()
   const template = useRuleTemplate()
   const { data: refRates } = useReferenceRateCodes()
+  const { data: overview } = useAutobidOverview()
+  const market = overview?.licensed ? overview.data.market : undefined
   const activeRefs = (refRates ?? []).filter((r) => r.is_active || r.code === refCode)
   const margin = refCode !== ''
   const rateOk = (n: number) => (margin ? n >= -50 && n <= 50 : n > 0 && n <= 100)
@@ -165,12 +172,16 @@ export function RuleBuilder({
         if (Object.keys(byTier).length) pricing.rate_by_tier = byTier
       }
     }
+    const charged = toFees(fees)
+    if (!charged) return 'Give every fee a name and a value, or remove it.'
     const action: RuleAction = {
       ...pricing, rate_type: rateType,
       amount: amountMode === 'requested' || amountMode === 'qualified' ? { mode: amountMode } : { mode: amountMode, value: Number(amountVal) },
       term: termMode === 'requested' ? { mode: 'requested' } : { mode: 'fixed', value: Number(termVal) },
       rate_valid_days: Number(validDays),
       ...(conditionsText.trim() ? { conditions: conditionsText.trim() } : {}),
+      fees: charged,
+      ...(late.trim() ? { late_charges: late.trim() } : {}),
     }
     const guardrails: RuleGuardrails = {
       max_bids_per_day: Number(maxBids), max_amount_per_day: Number(maxAmount),
@@ -428,8 +439,19 @@ export function RuleBuilder({
               </div>
             </FormField>
           </div>
+          <fieldset className="mt-4">
+            <legend className="text-[13px] font-semibold text-ink mb-1">Fees</legend>
+            <p className="text-[13px] text-muted mb-2">State every fee. The client sees them, and they count in the yearly cost.</p>
+            <FeeEditor fees={fees} onChange={setFees} currency={currency()} />
+          </fieldset>
           <div className="mt-3">
-            <FormField label="Conditions shown to the borrower (optional)">
+            <FormField label={market?.late_charges_required ? 'What late payment costs (loans need this in your country)' : 'What late payment costs (optional)'}>
+              <input className={inputCls} maxLength={500} aria-label="What late payment costs" placeholder="2% a year on the late amount"
+                     value={late} onChange={(e) => setLate(e.target.value)} />
+            </FormField>
+          </div>
+          <div className="mt-3">
+            <FormField label="Conditions shown to the client (optional)">
               <textarea rows={2} maxLength={1000} className={inputCls} aria-label="Conditions"
                         value={conditionsText} onChange={(e) => setConditionsText(e.target.value)} />
             </FormField>
@@ -465,6 +487,7 @@ export function RuleBuilder({
                   <li key={s.request_id}>
                     {productLabel(s.product)} · {mur(s.amount)} · {s.term_months} mo · tier {s.risk_tier ?? '—'}
                     {s.bid ? ` → ${s.bid.rate_pct}% on ${mur(s.bid.amount)} for ${s.bid.term_months} mo` : ` → no bid${s.reason ? `: ${s.reason}` : ''}`}
+                    {s.quote?.apr != null && <>, {s.quote.apr_label ?? 'APR'} {formatRate(s.quote.apr)}, {mur(s.quote.monthly_total ?? 0)} a month</>}
                     {s.bid && pricingWhy(s.pricing) && <span className="text-muted"> ({pricingWhy(s.pricing)})</span>}
                   </li>
                 ))}
