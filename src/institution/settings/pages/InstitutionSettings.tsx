@@ -39,6 +39,7 @@ import { ApiKeysTab }           from "@/institution/settings/components/ApiKeysT
 import { WebhooksTab }          from "@/institution/settings/components/WebhooksTab";
 import { PlanUsageTab }         from "@/institution/settings/components/PlanUsageTab";
 import { Overview }             from "@/institution/settings/developers/Overview";
+import { TestRequests } from "@/institution/settings/developers/TestRequests";
 import { ApiCalls }             from "@/institution/settings/developers/ApiCalls";
 import { Events }               from "@/institution/settings/developers/Events";
 import { PageFrame } from "@/shared/components/PageFrame"
@@ -50,6 +51,7 @@ import { PageFrame } from "@/shared/components/PageFrame"
 type Part = "profile" | "documents" | "plan" | keyof typeof DEVELOPERS;
 const DEVELOPERS = {
   "developers": Overview, "api-calls": ApiCalls, "events": Events, "api-keys": ApiKeysTab, "webhooks": WebhooksTab,
+  "test-requests": TestRequests,
 };
 const PARTS: Record<Part, { title: string; subtitle: string }> = {
   "profile":   { title: "Bank profile", subtitle: "Your bank as Ficium has it. To change a detail, contact your Ficium account manager." },
@@ -60,6 +62,7 @@ const PARTS: Record<Part, { title: string; subtitle: string }> = {
   "events":    { title: "Events", subtitle: "Everything we told your systems and what they answered, kept for 90 days." },
   "api-keys":  { title: "API keys", subtitle: "Let your own systems read requests, place bids and update deals." },
   "webhooks":  { title: "Webhooks", subtitle: "Be told in your own system when something happens here." },
+  "test-requests": { title: "Test requests", subtitle: "Try your set-up from the request to the booking, without a client." },
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -341,7 +344,7 @@ export default function InstitutionSettings() {
       {tab === "documents" && <DocumentsTab />}
       {tab === "plan"      && <PlanUsageTab />}
       {Developers && (isAdmin ? <Developers />
-        : <EmptyState icon={KeyRound} title="For administrators" description="Only your bank's administrators can see and manage API keys, calls and webhooks." />)}
+        : <EmptyState icon={KeyRound} title="For administrators" description="Only your bank's administrators can see and manage what connects your systems to Ficium." />)}
     </PageFrame>
   );
 }
