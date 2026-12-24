@@ -97,7 +97,7 @@ export default function AutobidPage() {
                             ]} />
           <div role="tabpanel" id={`autobid-panel-${tab}`} aria-labelledby={`autobid-tab-${tab}`} className="mt-5">
             {tab === 'overview' && <Overview o={data.data} go={setTab} />}
-            {tab === 'rules' && <RulesPanel vocabulary={data.data.vocabulary} mayApprove={data.data.me.may_approve} />}
+            {tab === 'rules' && <RulesPanel vocabulary={data.data.vocabulary} />}
             {tab === 'setup' && <SetupPanel o={data.data} />}
             {tab === 'activity' && <ActivityPanel />}
           </div>
