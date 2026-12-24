@@ -4,7 +4,8 @@
  *   Each part is a page of its own in the Setup menu (settings/manifest.tsx).
  * @access protected — inst:settings; API keys and webhooks for administrators only
  * @description
- *   The bank itself: profile (read-only), API keys, API calls, webhooks, compliance documents, plan.
+ *   The bank itself: profile (read-only), compliance documents, plan. And Developers, for its
+ *   administrators: how the API is doing, every call and event, keys and webhooks.
  *   New keys, new endpoints and changes to one are approved by a second administrator (Inbox).
  *
  * @dataSource
@@ -20,7 +21,7 @@ import { openSignedDocument } from '@/shared/lib/openDocument'
 import { useState, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
-  Clock, Upload, CheckCircle2, XCircle, AlertCircle, ExternalLink, ShieldCheck, ShieldAlert,
+  Clock, Upload, CheckCircle2, XCircle, AlertCircle, ExternalLink, KeyRound, ShieldCheck, ShieldAlert,
   } from "lucide-react";
 import {
   useMyInstitution, useMyRole,
@@ -30,27 +31,34 @@ import { useMyGroup } from '@/shared/hooks/useMyGroup';
 import type { Institution, DocType, InstitutionDoc } from "@/institution/types/institution";
 import { portalApi } from "@/shared/lib/portalApi";
 import {
-  SectionHeader, StatusBadge, InlineAlert,
+  SectionHeader, StatusBadge, InlineAlert, EmptyState,
   Btn,
 } from "@/institution/components/primitives";
 import { ClientContactTime }    from "@/institution/settings/components/ClientContactTime";
 import { ApiKeysTab }           from "@/institution/settings/components/ApiKeysTab";
-import { ApiCallsTab }          from "@/institution/settings/components/ApiCallsTab";
 import { WebhooksTab }          from "@/institution/settings/components/WebhooksTab";
 import { PlanUsageTab }         from "@/institution/settings/components/PlanUsageTab";
+import { Overview }             from "@/institution/settings/developers/Overview";
+import { ApiCalls }             from "@/institution/settings/developers/ApiCalls";
+import { Events }               from "@/institution/settings/developers/Events";
 import { PageFrame } from "@/shared/components/PageFrame"
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Tab types
 // ─────────────────────────────────────────────────────────────────────────────
 
-type Part = "profile" | "documents" | "plan" | "api-keys" | "api-calls" | "webhooks";
+type Part = "profile" | "documents" | "plan" | keyof typeof DEVELOPERS;
+const DEVELOPERS = {
+  "developers": Overview, "api-calls": ApiCalls, "events": Events, "api-keys": ApiKeysTab, "webhooks": WebhooksTab,
+};
 const PARTS: Record<Part, { title: string; subtitle: string }> = {
   "profile":   { title: "Bank profile", subtitle: "Your bank as Ficium has it. To change a detail, contact your Ficium account manager." },
   "documents": { title: "Compliance documents", subtitle: "Ficium must approve every required document before your bank can bid." },
   "plan":      { title: "Plan and usage", subtitle: "The modules in your plan and how much you used them in the last 30 days." },
-  "api-keys":  { title: "API keys", subtitle: "Let your own systems read requests, place bids and update deals." },
+  "developers": { title: "API overview", subtitle: "How your systems' calls to Ficium are doing, and what to do about those that fail." },
   "api-calls": { title: "API calls", subtitle: "Every call your systems made with an API key, kept for 90 days." },
+  "events":    { title: "Events", subtitle: "Everything we told your systems and what they answered, kept for 90 days." },
+  "api-keys":  { title: "API keys", subtitle: "Let your own systems read requests, place bids and update deals." },
   "webhooks":  { title: "Webhooks", subtitle: "Be told in your own system when something happens here." },
 };
 
@@ -325,15 +333,15 @@ export default function InstitutionSettings() {
     role?.role === "admin" || !!role?.is_primary_admin ||
     !!(myGroup?.label?.toLowerCase().includes("admin"));
 
+  const Developers = tab in DEVELOPERS ? DEVELOPERS[tab as keyof typeof DEVELOPERS] : null;
   return (
     <PageFrame>
       <SectionHeader {...PARTS[tab]} />
       {tab === "profile"   && institution && <ProfileTab institution={institution} />}
       {tab === "documents" && <DocumentsTab />}
       {tab === "plan"      && <PlanUsageTab />}
-      {tab === "api-keys"  && <ApiKeysTab  isAdmin={isAdmin} />}
-      {tab === "api-calls" && <ApiCallsTab isAdmin={isAdmin} />}
-      {tab === "webhooks"  && <WebhooksTab isAdmin={isAdmin} />}
+      {Developers && (isAdmin ? <Developers />
+        : <EmptyState icon={KeyRound} title="For administrators" description="Only your bank's administrators can see and manage API keys, calls and webhooks." />)}
     </PageFrame>
   );
 }

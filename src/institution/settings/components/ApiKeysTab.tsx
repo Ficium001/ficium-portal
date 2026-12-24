@@ -1,5 +1,5 @@
 /**
- * API keys (Setup › Institution): how the bank's own systems sign in to Ficium.
+ * API keys (Setup › Developers): how the bank's own systems sign in to Ficium.
  *
  * One administrator creates a key and sees it once; a second one approves it in the Inbox.
  * Any administrator can revoke one, at once. Keys are never deleted: bookings and credit
@@ -190,19 +190,15 @@ function ReplaceKeyModal({ apiKey, onClose, onCreated }: {
   );
 }
 
-export function ApiKeysTab({ isAdmin }: { isAdmin: boolean }) {
-  const { data: keys = [], isLoading, error } = useApiKeys(isAdmin);
-  const { data: scopes = [] } = useApiKeyScopes(isAdmin);
+export function ApiKeysTab() {
+  const { data: keys = [], isLoading, error } = useApiKeys();
+  const { data: scopes = [] } = useApiKeyScopes();
   const revoke = useRevokeApiKey();
   const [creating, setCreating] = useState(false);
   const [rawKey, setRawKey] = useState<string | null>(null);
   const [replacing, setReplacing] = useState<ApiKey | null>(null);
   const [ending, setEnding] = useState<ApiKey | null>(null);
 
-  if (!isAdmin) {
-    return <EmptyState icon={Key} title="For administrators"
-                       description="Only your bank's administrators can see and manage API keys." />;
-  }
   const inUse = keys.filter((k) => k.status === "pending" || k.status === "active");
   const over = keys.filter((k) => !inUse.includes(k));
   const createButton = <Btn size="sm" icon={Plus} onClick={() => setCreating(true)}>Create key</Btn>;

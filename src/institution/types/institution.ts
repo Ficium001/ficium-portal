@@ -305,25 +305,6 @@ export interface WebhookTestResult {
   ms: number
 }
 
-export interface WebhookDelivery {
-  id: string
-  event_type: string
-  event_id: string
-  status: 'pending' | 'retrying' | 'delivered' | 'failed' | 'abandoned'
-  attempts: number
-  created_at: string
-  next_retry_at: string | null
-  resent_at: string | null
-  response_status: number | null
-  response_body: string | null
-}
-
-export interface WebhookDeliveryPage {
-  total: number
-  max_attempts: number
-  deliveries: WebhookDelivery[]
-}
-
 /** Something an API key can be allowed to do (portal-api GET /api-keys/scopes). */
 export interface ApiKeyScope {
   key: string
@@ -357,29 +338,6 @@ export interface ApiKey {
 /** The answer to creating one: the only time the key itself is shown. */
 export interface CreatedApiKey extends ApiKey {
   raw_key: string
-}
-
-/** One call a bank's system made (portal-api GET /api-keys/calls). */
-export interface ApiCall {
-  id: number
-  at: string
-  request_id: string
-  method: string
-  path: string
-  status: number
-  duration_ms: number
-  client_ip: string | null
-  /** The error code and sentence the caller got; null when the call worked. */
-  error: string | null
-  message: string | null
-  api_key_id: string
-  key_label: string
-  key_prefix: string
-}
-
-export interface ApiCallPage {
-  calls: ApiCall[]
-  next: { until: string; before: number } | null
 }
 
 export interface Product {

@@ -13,14 +13,14 @@
 //   useProducts                                        → /products
 //   useAuditEvents                                     → /audit
 // =============================================================
-import { useInfiniteQuery, useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { portalApi } from '@/shared/lib/portalApi'
 import type {
   Institution, InstitutionUser, InstitutionMember, InstitutionBid,
   MarketplaceRequest, InstitutionWebhook, CreatedWebhook, WebhookEventInfo,
   Product, AuditEvent,
   BenefitCategory, Benefit, DocType, InstitutionDoc, ComplianceGate,
-  ApiKey, ApiKeyScope, ApiCallPage, CreatedApiKey, WebhookDeliveryPage, WebhookTestResult,
+  ApiKey, ApiKeyScope, CreatedApiKey, WebhookTestResult,
   ApprovalQueueState, ApprovalQueuePage, ApprovalQueueCounts,
 } from '@/institution/types/institution'
 import { poll30s, poll60s } from '@/shared/lib/polling'
@@ -336,21 +336,19 @@ export function useRegisterDocument() {
 
 // ─── API keys ─── portal-api /api-keys (administrators only) ─
 // Creating asks a second administrator in the Inbox; revoking is immediate.
-export function useApiKeys(enabled: boolean) {
+export function useApiKeys() {
   return useQuery<ApiKey[]>({
     queryKey: QK.apiKeys,
     queryFn:  () => portalApi.get<ApiKey[]>('/api-keys'),
     refetchInterval: poll30s,        // somebody else approves it
-    enabled,
   })
 }
 
-export function useApiKeyScopes(enabled: boolean) {
+export function useApiKeyScopes() {
   return useQuery<ApiKeyScope[]>({
     queryKey: QK.apiKeyScopes,
     queryFn:  () => portalApi.get<ApiKeyScope[]>('/api-keys/scopes'),
     staleTime: 60 * 60 * 1000,
-    enabled,
   })
 }
 
@@ -379,26 +377,6 @@ export function useReplaceApiKey() {
   })
 }
 
-export interface ApiCallFilter { keyId: string; failed: boolean; q: string; until: string }
-
-export function useApiCalls({ keyId, failed, q, until }: ApiCallFilter, enabled: boolean) {
-  return useInfiniteQuery({
-    queryKey: ['api-calls', keyId, failed, q, until],
-    queryFn: ({ pageParam }) => {
-      const p = new URLSearchParams({ result: failed ? 'failed' : 'all' })
-      if (keyId) p.set('key_id', keyId)
-      if (q) p.set('q', q)
-      if (until) p.set('until', until)
-      if (pageParam) { p.set('until', pageParam.until); p.set('before', String(pageParam.before)) }
-      return portalApi.get<ApiCallPage>(`/api-keys/calls?${p}`)
-    },
-    initialPageParam: null as ApiCallPage['next'],
-    getNextPageParam: (last) => last.next,
-    staleTime: 0,
-    enabled,
-  })
-}
-
 export function useRevokeApiKey() {
   const qc = useQueryClient()
   return useMutation({
@@ -412,12 +390,11 @@ export function useRevokeApiKey() {
 
 // ─── Webhooks ─── portal-api /webhooks (administrators only) ──
 // New endpoints and changes ask a second administrator; pause, resume and delete are immediate.
-export function useWebhooks(enabled: boolean) {
+export function useWebhooks() {
   return useQuery<InstitutionWebhook[]>({
     queryKey: QK.webhooks,
     queryFn:  () => portalApi.get<InstitutionWebhook[]>('/webhooks'),
     refetchInterval: poll30s,
-    enabled,
   })
 }
 
@@ -430,16 +407,7 @@ export function useWebhookEvents() {
   })
 }
 
-export function useWebhookDeliveries(webhookId: string, limit: number) {
-  return useQuery<WebhookDeliveryPage>({
-    queryKey: [...QK.webhooks, webhookId, 'deliveries', limit],
-    queryFn:  () => portalApi.get<WebhookDeliveryPage>(`/webhooks/${webhookId}/deliveries?limit=${limit}`),
-    refetchInterval: poll30s,
-    placeholderData: (previous) => previous,
-  })
-}
-
-/** After any change the endpoint and its log are read again (the log's key starts with QK.webhooks). */
+/** After any change the endpoint and its events are read again (their key starts with QK.webhooks). */
 function useWebhookMutation<Input, Output>(mutationFn: (input: Input) => Promise<Output>) {
   const qc = useQueryClient()
   return useMutation({

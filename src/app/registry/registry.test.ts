@@ -76,7 +76,7 @@ describe('module registry', () => {
     }
   })
 
-  it('the menu follows the order a deal moves in; Setup follows, people and integrations first', () => {
+  it('the menu follows the order a deal moves in; Setup follows, people and developers first', () => {
     expect(MAIN_NAV.map((g) => `${g.label}: ${g.items.map((i) => i.label).join(', ')}`)).toEqual([
       ': Dashboard',
       'Marketplace: Requests, Bids, Autobid, Messages',
@@ -86,7 +86,7 @@ describe('module registry', () => {
     ])
     expect(SETUP_NAV.map((g) => `${g.label}: ${g.items.map((i) => i.label).join(', ')}`)).toEqual([
       'People and access: Team and groups, Sign-in security',
-      'Integrations: API keys, API calls, Webhooks',
+      'Developers: API overview, API calls, Events, API keys, Webhooks',
       'What you offer: Products and pricing, Document templates',
       'Rules and approvals: Deal workflows, Credit approval, Four-eyes controls',
       'Your bank: Bank profile, Compliance documents, Plan and usage',
@@ -96,7 +96,7 @@ describe('module registry', () => {
 
   it('keeps the addresses portal-api puts in emails and offer setup', () => {
     const setup = SETUP_NAV.flatMap((g) => g.items.map((i) => i.path)), main = MAIN_NAV.flatMap((g) => g.items.map((i) => i.path))
-    for (const p of ['/setup?section=team', '/setup?section=credit-approval', '/setup?section=documents', '/setup?section=institution&tab=webhooks']) expect(setup).toContain(p)
+    for (const p of ['/setup?section=team', '/setup?section=credit-approval', '/setup?section=documents', '/setup?section=institution&tab=webhooks', '/setup?section=institution&tab=api-keys', '/setup?section=institution&tab=api-calls']) expect(setup).toContain(p)
     for (const p of ['/inbox?section=credit', '/inbox?section=bids', '/inbox?section=internal', '/tasks']) expect(main).toContain(p)
   })
 })

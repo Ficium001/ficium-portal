@@ -30,7 +30,7 @@ export const MAIN_NAV: readonly NavGroup[] = STAGES.map(({ id, label }) => ({
 
 const SETUP_GROUPS: { id: SetupGroup; label: string }[] = [
   { id: 'people',       label: 'People and access' },
-  { id: 'integrations', label: 'Integrations' },
+  { id: 'developers',   label: 'Developers' },
   { id: 'offers',       label: 'What you offer' },
   { id: 'rules',        label: 'Rules and approvals' },
   { id: 'bank',         label: 'Your bank' },
@@ -50,7 +50,7 @@ export const SETUP_NAV: readonly NavGroup[] = SETUP_GROUPS
 
 export const SETUP_HOME: NavPage = {
   path: '/setup', label: 'Setup', iconKey: 'Settings', moduleKeys: [...new Set(SETUP_PAGES.flatMap((p) => p.moduleKeys))],
-  about: 'Products, rules, people and integrations.', words: 'settings configuration',
+  about: 'Products, rules, people and your own systems.', words: 'settings configuration',
 }
 
 /** Menu items that carry a count, keyed by path. */
