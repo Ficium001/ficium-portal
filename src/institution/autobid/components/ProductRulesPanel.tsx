@@ -9,7 +9,7 @@ import { Bot, Plus } from "lucide-react";
 import { Btn, StatusBadge } from "@/institution/components/primitives";
 import type { Product } from "@/institution/types/institution";
 import { useAutobidOverview, useRules } from "../hooks/useAutobid";
-import { RULE_TONE, STATUS_LABELS, pricingSummary } from "../lib/labels";
+import { RULE_TONE, STATUS_LABELS, ruleState, pricingSummary } from "../lib/labels";
 import { RuleBuilder } from "./RuleBuilder";
 
 export function ProductRulesPanel({ product }: { product: Product }) {
@@ -48,7 +48,7 @@ export function ProductRulesPanel({ product }: { product: Product }) {
               <span className="font-medium text-ink truncate">{r.name}</span>
               <span className="flex items-center gap-3 shrink-0">
                 <span className="text-muted">{pricingSummary(r.action)}</span>
-                <StatusBadge status={RULE_TONE[r.status] ?? "inactive"} label={STATUS_LABELS[r.status]} />
+                <StatusBadge status={RULE_TONE[ruleState(r).status] ?? "inactive"} label={STATUS_LABELS[ruleState(r).status]} />
               </span>
             </li>
           ))}

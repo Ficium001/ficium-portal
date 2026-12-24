@@ -109,7 +109,7 @@ export function useNewVersion(ruleId: string) {
   })
 }
 
-export type RuleStep = 'submit' | 'pause' | 'resume' | 'retire'
+export type RuleStep = 'submit' | 'pause' | 'resume' | 'retire' | 'discard'
 
 export function useRuleStep() {
   const inv = useInvalidate()
