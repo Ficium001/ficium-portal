@@ -1,4 +1,4 @@
-/** The rule builder saves "the most the client qualifies for" as its own amount, with no number to fill in. */
+/** The rule builder: the most the client qualifies for, and the fees and late charges of an offer. */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -15,16 +15,42 @@ beforeEach(() => { el = document.createElement('div'); document.body.appendChild
 afterEach(() => { act(() => root.unmount()); el.remove(); vi.resetAllMocks() })
 
 const field = (label: string) => document.querySelector(`[aria-label="${label}"]`) as HTMLInputElement | HTMLSelectElement | null
-it('offers the most the client qualifies for', async () => {
+const type = (el: HTMLInputElement, value: string) => act(async () => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, value)
+  el.dispatchEvent(new Event('input', { bubbles: true }))
+})
+const press = (label: string) => act(async () => { [...document.querySelectorAll('button')].find((b) => b.textContent?.includes(label))!.click() })
+const open = async (action: Record<string, unknown> = {}) => {
   const vocabulary = { fields: [], products: ['personal_loan'], risk_tiers: ['A'], grid: { max_bands: 8, max_term_months: 480 }, margin_pct: { min: -50, max: 50 } } as unknown as Vocabulary
   const existing = { rule: { id: 'r1', name: 'Loans', priority: 100 }, mine: true, can_approve: false, current_version: {
     predicate: { field: 'product', op: 'eq', value: 'personal_loan' }, guardrails: { max_bids_per_day: 5, max_amount_per_day: 1000000 },
-    action: { rate_pct: 9, rate_type: 'fixed', amount: { mode: 'pct_of_requested', value: 80 }, term: { mode: 'requested' }, rate_valid_days: 14 } } } as unknown as RuleDetail
+    action: { rate_pct: 9, rate_type: 'fixed', amount: { mode: 'pct_of_requested', value: 80 }, term: { mode: 'requested' }, rate_valid_days: 14, ...action } } } as unknown as RuleDetail
   await act(async () => { root.render(<QueryClientProvider client={new QueryClient()}><RuleBuilder vocabulary={vocabulary} existing={existing} onClose={() => {}} /></QueryClientProvider>) })
+}
+const saved = () => api.post.mock.calls[0]![1].action
+
+it('offers the most the client qualifies for', async () => {
+  await open()
   expect(field('Amount value')).toBeTruthy()
   await act(async () => { const s = field('Amount mode')!; s.value = 'qualified'; s.dispatchEvent(new Event('change', { bubbles: true })) })
   expect(field('Amount value')).toBeNull()
   expect(document.body.textContent).toContain('If the income isn’t known, there is no bid')
-  await act(async () => { [...document.querySelectorAll('button')].find((b) => b.textContent?.includes('Save as draft'))!.click() })
-  expect(api.post.mock.calls[0]![1].action.amount).toEqual({ mode: 'qualified' })
+  await press('Save as draft')
+  expect(saved().amount).toEqual({ mode: 'qualified' })
+})
+
+it('keeps the fees and late charges of a rule, and says when a fee is unfinished', async () => {
+  await open({ fees: [{ label: 'Account fee', type: 'fixed', value: 100, when: 'monthly' }], late_charges: '2% a year' })
+  expect(field('Account fee value')!.value).toBe('100')
+  await press('Processing fee')
+  await press('Save as draft')
+  expect(api.post).not.toHaveBeenCalled()
+  expect(document.body.textContent).toContain('Give every fee a name and a value, or remove it.')
+  await type(field('Processing fee value') as HTMLInputElement, '1.5')
+  await press('Save as draft')
+  expect(saved().fees).toEqual([
+    { label: 'Account fee', type: 'fixed', value: 100, when: 'monthly' },
+    { label: 'Processing fee', type: 'percent', value: 1.5, when: 'upfront' },
+  ])
+  expect(saved().late_charges).toBe('2% a year')
 })

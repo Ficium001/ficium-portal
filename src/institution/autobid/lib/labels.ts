@@ -44,6 +44,12 @@ export function pricingSummary(a: RuleAction | null | undefined): string {
   return a.amount?.mode === 'qualified' ? `${rateSummary(a)} · up to what the client qualifies for` : rateSummary(a)
 }
 
+/** "Processing fee 1%, Account fee MUR 100 a month" */
+export function feeSummary(a: RuleAction | null | undefined): string {
+  if (!a?.fees?.length) return 'No fees'
+  return a.fees.map((f) => `${f.label} ${f.type === 'percent' ? `${f.value}%` : mur(f.value)}${f.when === 'monthly' ? ' a month' : ''}`).join(', ')
+}
+
 function rateSummary(a: RuleAction): string {
   const ref = a.reference ? ` · ${a.reference.code} + margin` : ''
   if (a.grid) {

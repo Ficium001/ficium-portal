@@ -1,4 +1,5 @@
 /** Autobid — shapes returned by ficium-portal-api /v1/autobid. */
+import type { Fee } from '@/institution/lib/fees'
 
 export type DecisionMode = 'rules' | 'external' | 'rules_then_external'
 export type ApprovalMode = 'queue_for_approval' | 'pre_approved'
@@ -51,6 +52,8 @@ export interface AutobidOverview {
   config:            AutobidConfig
   pending_change:    PendingChange | null
   active_rules:      number
+  /** What an offer must state in the bank's country. */
+  market?:           { late_charges_required: boolean; reference_required: boolean }
   me:                { member_id: string; may_approve: boolean; is_admin: boolean }
   vocabulary:        Vocabulary
   decision_contract: string
@@ -83,6 +86,10 @@ export interface RuleAction {
   term:            { mode: 'requested' | 'fixed'; value?: number }
   rate_valid_days: number
   conditions?:     string
+  /** What the bank charges besides the rate. The client sees them and they count in the APR. */
+  fees?:           Fee[]
+  /** What late payment costs. Some countries require it. */
+  late_charges?:   string
 }
 
 export interface RuleGuardrails {
@@ -158,7 +165,9 @@ export interface PreviewResult {
   total_amount:     number
   sample: { request_id: string; product: string; amount: number; term_months: number
             risk_tier: string | null; bid: PricedBid | null
-            pricing?: PricingTrace | null; reason?: string | null }[]
+            pricing?: PricingTrace | null; reason?: string | null
+            /** The client's own figures for this offer. */
+            quote?: { apr?: number; apr_label?: string; monthly_total?: number } | null }[]
 }
 
 export interface RuleTemplate {

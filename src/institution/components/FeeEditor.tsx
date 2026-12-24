@@ -1,7 +1,7 @@
 /** Fees as rows: name, amount or percent, paid once or monthly. They feed the APR. */
 import { Plus, Trash2 } from 'lucide-react'
 import { inputCls } from '@/institution/components/primitives'
-import type { FeeRow } from '../lib/form'
+import type { FeeRow } from '@/institution/lib/fees'
 
 const COMMON: Omit<FeeRow, 'id' | 'value'>[] = [
   { label: 'Processing fee', type: 'percent', when: 'upfront' },

@@ -1,7 +1,7 @@
 /** The offer form's state (what the person typed) and its translation to terms (what is sent). */
-import type { Bid, Fee, Pricing, Terms, ToPrice } from './bids'
+import { toFees, toRows, type FeeRow } from '@/institution/lib/fees'
+import type { Bid, Pricing, Terms, ToPrice } from './bids'
 
-export interface FeeRow { id: number; label: string; type: Fee['type']; value: string; when: Fee['when'] }
 export interface OfferForm {
   mode: 'rate' | 'reference'
   rate: string; reference: string; margin: string
@@ -29,7 +29,7 @@ export function formFromBid(b: Bid): OfferForm {
     rate: trim(Number(b.rate) * 100),
     reference: fs.reference?.code ?? '', margin: fs.reference ? String(fs.reference.margin_pct) : '',
     rateType: b.rate_type, amount: trim(Number(b.amount_offered)), term: String(b.term_months), validity: '',
-    fees: (fs.fees ?? []).map((f, i) => ({ id: i, label: f.label, type: f.type, value: String(f.value), when: f.when })),
+    fees: toRows(fs.fees),
     late: fs.late_charges ?? '', conditions: b.conditions_text ?? '',
   }
 }
@@ -58,12 +58,8 @@ export function toTerms(f: OfferForm, refs: Record<string, number>, pricing: Pri
   const term = num(f.term); if (!term || !Number.isInteger(term) || term <= 0) return { missing: 'Enter the term in whole months.' }
   const validity = num(f.validity)
   if (f.validity.trim() && (!validity || !Number.isInteger(validity) || validity < 1)) return { missing: 'Enter how many days the offer stays valid.' }
-  const fees: Fee[] = []
-  for (const r of f.fees) {
-    const v = num(r.value)
-    if (!r.label.trim() || !v || v <= 0) return { missing: 'Give every fee a name and a value, or remove it.' }
-    fees.push({ label: r.label.trim(), type: r.type, value: v, when: r.type === 'percent' ? 'upfront' : r.when })
-  }
+  const fees = toFees(f.fees)
+  if (!fees) return { missing: 'Give every fee a name and a value, or remove it.' }
   const split = Object.entries(f.split)
   const allocations = split.map(([product_type, l]) => ({ product_type, amount_offered: num(l.amount) ?? 0, rate: toFraction(num(l.rate) ?? pct), term_months: term }))
   if (allocations.some((a) => a.amount_offered <= 0)) return { missing: 'Enter an amount for every product in the split.' }

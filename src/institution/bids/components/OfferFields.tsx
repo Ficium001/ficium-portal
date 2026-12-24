@@ -1,9 +1,9 @@
 /** The fields of an offer. Improving one locks what the client already saw and may not get worse. */
+import { FeeEditor } from '@/institution/components/FeeEditor'
 import { FormField, inputCls } from '@/institution/components/primitives'
 import { formatRate } from '@/shared/lib/format'
 import { money, type LimitRow, type Pricing, type ReferenceRate } from '../lib/bids'
 import { ratePct, typedAmount, type OfferForm } from '../lib/form'
-import { FeeEditor } from './FeeEditor'
 
 const range = (lo: string | null, hi: string | null) => (lo && hi ? `${lo} to ${hi}` : lo ? `from ${lo}` : hi ? `up to ${hi}` : null)
 

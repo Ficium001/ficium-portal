@@ -10,7 +10,7 @@ import {
 import { DataList, Sub, optionsFrom } from '@/shared/ui/list/DataList'
 import { PortalApiError } from '@/shared/lib/portalApi'
 import { useRejectRule, useRule, useRules, useRuleStep, type RuleStep } from '../hooks/useAutobid'
-import { RULE_TONE, STATUS_LABELS, mur, pricingSummary } from '../lib/labels'
+import { RULE_TONE, STATUS_LABELS, feeSummary, mur, pricingSummary } from '../lib/labels'
 import type { RuleSummary, Vocabulary } from '../types'
 import { RuleBuilder } from './RuleBuilder'
 
@@ -94,7 +94,7 @@ export function RulesPanel({ vocabulary, mayApprove }: { vocabulary: Vocabulary;
           { key: 'rule', label: 'Rule', sort: (r) => r.name, cell: (r) => <>{r.name}<Sub>Version {r.current_version_no ?? '—'}</Sub></> },
           { key: 'order', label: 'Priority', num: true, sort: (r) => r.priority, cell: (r) => r.priority },
           { key: 'status', label: 'Status', sort: (r) => r.status, cell: (r) => <StatusBadge status={RULE_TONE[r.status] ?? 'inactive'} label={STATUS_LABELS[r.status]} /> },
-          { key: 'offer', label: 'Offer', cell: (r) => pricingSummary(r.action) },
+          { key: 'offer', label: 'Offer', cell: (r) => <>{pricingSummary(r.action)}<Sub>{feeSummary(r.action)}</Sub></> },
           { key: 'limits', label: 'Daily limits', sort: (r) => r.guardrails?.max_bids_per_day, cell: (r) => (r.guardrails ? <>{r.guardrails.max_bids_per_day} bids<Sub>{mur(r.guardrails.max_amount_per_day)}</Sub></> : '—') },
           { key: 'by', label: 'Approved by', sort: (r) => r.approved_by_name, cell: (r) => r.approved_by_name ?? '—' },
         ]}

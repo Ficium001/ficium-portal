@@ -3,6 +3,7 @@
  * Everything a client would pay (repayment, fees, APR) is worked out by portal-api
  * (POST /marketplace/quote); nothing here calculates it a second time.
  */
+import type { Fee } from '@/institution/lib/fees'
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { portalApi } from '@/shared/lib/portalApi'
 import { formatRate } from '@/shared/lib/format'
@@ -11,7 +12,6 @@ import { poll30s } from '@/shared/lib/polling'
 
 // ── Shapes ──────────────────────────────────────────────────────────────────
 
-export interface Fee { label: string; type: 'fixed' | 'percent'; value: number; when: 'upfront' | 'monthly' }
 export type Pricing = 'instalment_loan' | 'revolving' | 'pays_customer'
 interface Quote {
   pricing: Pricing

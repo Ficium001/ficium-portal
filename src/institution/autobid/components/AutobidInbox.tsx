@@ -4,7 +4,7 @@ import { EmptyState, InlineAlert, SectionHeader, SkeletonCard } from '@/institut
 import { PageFrame } from '@/shared/components/PageFrame'
 import { DataList, Sub } from '@/shared/ui/list/DataList'
 import { useAutobidOverview, useRules } from '../hooks/useAutobid'
-import { mur, pricingSummary } from '../lib/labels'
+import { feeSummary, mur, pricingSummary } from '../lib/labels'
 import { Steps } from './RulesPanel'
 import { PendingChange } from './SetupPanel'
 
@@ -30,7 +30,7 @@ export function AutobidInbox() {
           columns={[
             { key: 'rule', label: 'Rule', sort: (r) => r.name, cell: (r) => <>{r.name}<Sub>Version {r.current_version_no}, priority {r.priority}</Sub></> },
             { key: 'by', label: 'Asked by', sort: (r) => r.submitted_by_name, cell: (r) => r.submitted_by_name ?? '—' },
-            { key: 'offer', label: 'Offer', cell: (r) => pricingSummary(r.action) },
+            { key: 'offer', label: 'Offer', cell: (r) => <>{pricingSummary(r.action)}<Sub>{feeSummary(r.action)}</Sub></> },
             { key: 'limits', label: 'Daily limits', cell: (r) => (r.guardrails ? <>{r.guardrails.max_bids_per_day} bids<Sub>{mur(r.guardrails.max_amount_per_day)}</Sub></> : '—') },
           ]}
           rowActions={(r) => <Steps r={r} mayApprove={o.me.may_approve} onEdit={() => undefined} onError={setError} />}
