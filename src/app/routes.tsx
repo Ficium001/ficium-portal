@@ -14,6 +14,7 @@ import { lazy, Suspense, Component } from 'react'
 import type { ReactNode, ErrorInfo } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { ROUTES } from './registry'
+import { PageFailed, PageNotFound } from '../shared/pages/Problem'
 
 // ─── Auth / shared ────────────────────────────────────────────
 const UnifiedLogin          = lazy(() => import('../shared/pages/UnifiedLogin'))
@@ -127,39 +128,43 @@ function RequireModule({ moduleKey, children }: { moduleKey: string; children: R
 // Router
 // ─────────────────────────────────────────────────────────────
 
-export const router = createBrowserRouter([
+export const router = createBrowserRouter([{
+  errorElement: <PageFailed />,
+  children: [
+    // ── Public ────────────────────────────────────────────────
+    { path: '/',        element: <S><UnifiedLogin /></S> },
+    { path: '/login',   element: <S><UnifiedLogin /></S> },
+    // The portal is restrictive: sign-in for provisioned institutions only. Applying is a
+    // public form on the borrower site; after a contract the administrator is invited by email.
+    { path: '/register',        element: <Navigate to='/login' replace /> },
+    { path: '/request-access',  element: <Navigate to='/login' replace /> },
+    // The old waiting page: banks now use the portal before go-live (portal-api db/086).
+    { path: '/pending',    element: <Navigate to="/dashboard" replace /> },
+    { path: '/onboarding', element: <S><InstitutionOnboarding /></S> },
+    { path: '/sign/:token', element: <S><SignCeremony /></S> },
 
-  // ── Public ────────────────────────────────────────────────
-  { path: '/',        element: <S><UnifiedLogin /></S> },
-  { path: '/login',   element: <S><UnifiedLogin /></S> },
-  // The portal is restrictive: sign-in for provisioned institutions only. Applying is a
-  // public form on the borrower site; after a contract the administrator is invited by email.
-  { path: '/register',        element: <Navigate to='/login' replace /> },
-  { path: '/request-access',  element: <Navigate to='/login' replace /> },
-  // The old waiting page: banks now use the portal before go-live (portal-api db/086).
-  { path: '/pending',    element: <Navigate to="/dashboard" replace /> },
-  { path: '/onboarding', element: <S><InstitutionOnboarding /></S> },
-  { path: '/sign/:token', element: <S><SignCeremony /></S> },
+    // ── Protected — one shell for all user types ───────────────
+    {
+      element: <S><PortalRoute /></S>,
+      children: [
+        {
+          element: <S><PortalShell /></S>,
+          children: [
+            // Shared entry point — resolves to correct dashboard
+            { path: '/dashboard',    element: <DashboardRouter />               },
 
-  // ── Protected — one shell for all user types ───────────────
-  {
-    element: <S><PortalRoute /></S>,
-    children: [
-      {
-        element: <S><PortalShell /></S>,
-        children: [
-          // Shared entry point — resolves to correct dashboard
-          { path: '/dashboard',    element: <DashboardRouter />               },
+            // Institution pages — contributed by modules (app/registry)
+            ...ROUTES.map(({ path, moduleKey, element }) => ({
+              path,
+              element: moduleKey
+                ? <RequireModule moduleKey={moduleKey}><S>{element}</S></RequireModule>
+                : <S>{element}</S>,
+            })),
+          ],
+        },
+      ],
+    },
 
-          // Institution pages — contributed by modules (app/registry)
-          ...ROUTES.map(({ path, moduleKey, element }) => ({
-            path,
-            element: moduleKey
-              ? <RequireModule moduleKey={moduleKey}><S>{element}</S></RequireModule>
-              : <S>{element}</S>,
-          })),
-        ],
-      },
-    ],
-  },
-])
+    { path: '*', element: <PageNotFound /> },
+  ],
+}])
