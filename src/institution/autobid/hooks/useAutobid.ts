@@ -109,7 +109,7 @@ export function useNewVersion(ruleId: string) {
   })
 }
 
-export type RuleStep = 'submit' | 'approve' | 'pause' | 'resume' | 'retire'
+export type RuleStep = 'submit' | 'pause' | 'resume' | 'retire'
 
 export function useRuleStep() {
   const inv = useInvalidate()
@@ -119,10 +119,13 @@ export function useRuleStep() {
   })
 }
 
-export function useRejectRule() {
+/** Approve, or reject with a note. Names the version that was read: another one is refused. */
+export function useDecideRule() {
   const inv = useInvalidate()
   return useMutation({
-    mutationFn: ({ id, note }: { id: string; note: string }) => portalApi.post(`${BASE}/rules/${id}/reject`, { note }),
+    mutationFn: ({ id, versionId, reject }: { id: string; versionId: string; reject?: string }) =>
+      portalApi.post(`${BASE}/rules/${id}/${reject === undefined ? 'approve' : 'reject'}`,
+        { version_id: versionId, ...(reject === undefined ? {} : { note: reject }) }),
     onSuccess: inv,
   })
 }

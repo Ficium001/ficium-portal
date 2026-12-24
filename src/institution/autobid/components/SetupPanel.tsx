@@ -7,6 +7,7 @@
 import { currency, locale } from '@/shared/lib/market'
 import { useEffect, useState } from 'react'
 import { Send, Check, X, KeyRound, PlugZap } from 'lucide-react'
+import { ChangeRows } from '@/institution/components/ChangeTable'
 import { Btn, ConfirmModal, FormField, InlineAlert, StatusBadge, inputCls } from '@/institution/components/primitives'
 import { PortalApiError } from '@/shared/lib/portalApi'
 import { useConfigHistory, useDecideConfig, useProposeConfig, useRotateSecret, useTestEngine } from '../hooks/useAutobid'
@@ -26,31 +27,6 @@ const FIELDS: { key: keyof ConfigFields; label: string; show: (v: ConfigFields[k
   { key: 'product_codes', label: 'Products sent to your engine',
     show: (v) => (Array.isArray(v) && v.length ? v.map(productLabel).join(', ') : 'Every product you are licensed for') },
 ]
-
-function ChangeTable({ rows }: { rows: { field: string; before: string; after: string }[] }) {
-  return (
-    <div className="bg-white border border-ink/8 rounded-xl overflow-x-auto">
-      <table className="w-full text-[13px]">
-        <thead>
-          <tr className="text-left text-[13px] text-muted">
-            <th className="px-3 py-2 font-semibold">Setting</th>
-            <th className="px-3 py-2 font-semibold">Now</th>
-            <th className="px-3 py-2 font-semibold">After approval</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.field} className="border-t border-ink/6">
-              <td className="px-3 py-2 text-muted">{r.field}</td>
-              <td className="px-3 py-2 break-all">{r.before}</td>
-              <td className="px-3 py-2 font-semibold text-ink break-all">{r.after}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
-}
 
 export function changeRows(before: ConfigFields, after: ConfigFields) {
   return FIELDS.filter((f) => JSON.stringify(before[f.key]) !== JSON.stringify(after[f.key]))
@@ -76,7 +52,7 @@ export function PendingChange({ o }: { o: AutobidOverview }) {
       <div className="text-[13px] text-ink">
         <strong>{p.proposed_by_name ?? 'A colleague'}</strong> asked for this change: “{p.reason}”
       </div>
-      <ChangeTable rows={changeRows(p.before, p.proposed)} />
+      <ChangeRows rows={changeRows(p.before, p.proposed)} />
       {error && <InlineAlert variant="error">{error}</InlineAlert>}
       <div className="flex gap-2 justify-end">
         {p.mine && <Btn variant="ghost" onClick={() => act('cancel')} loading={decide.isPending}>Cancel my request</Btn>}
@@ -315,7 +291,7 @@ export function SetupPanel({ o }: { o: AutobidOverview }) {
 
         {rows.length > 0 && (
           <div className="space-y-3 border-t border-line pt-4">
-            <ChangeTable rows={rows} />
+            <ChangeRows rows={rows} />
             <FormField label="Why" required>
               <input className={inputCls} aria-label="Reason for the change" maxLength={500} value={reason}
                      onChange={(e) => setReason(e.target.value)} placeholder="e.g. Pilot on salaried personal loans" />

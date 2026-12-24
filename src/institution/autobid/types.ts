@@ -118,13 +118,17 @@ export interface RuleSummary {
   mine:               boolean
 }
 
+export interface RuleVersion {
+  id: string; version_no: number; predicate: Predicate; action: RuleAction; guardrails: RuleGuardrails
+  submitted_at: string | null; approved_at: string | null; rejection_note: string | null
+  submitted_by_name: string | null; approved_by_name: string | null
+}
+
 export interface RuleDetail {
   rule: { id: string; name: string; description: string | null; status: RuleStatus; priority: number }
-  current_version: {
-    id: string; version_no: number; predicate: Predicate; action: RuleAction; guardrails: RuleGuardrails
-    submitted_at: string | null; approved_at: string | null; rejection_note: string | null
-    submitted_by_name: string | null; approved_by_name: string | null
-  } | null
+  current_version: RuleVersion | null
+  /** The last approved version before this one: what a change replaces. */
+  approved_version?: RuleVersion | null
   mine:        boolean
   can_approve: boolean
 }

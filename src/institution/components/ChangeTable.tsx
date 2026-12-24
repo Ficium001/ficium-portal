@@ -17,10 +17,48 @@ export function hasChange(action: PendingAction): boolean {
   return Array.isArray(action.change?.rows) && action.change!.rows.length > 0;
 }
 
+/** The table on its own. A row with nothing before it is new; when all are, there is no "now" column. */
+export function ChangeRows({ rows, decided = false }: { rows: ActionChangeRow[]; decided?: boolean }) {
+  const isNew = rows.length > 0 && rows.every((r) => r.before == null);
+  return (
+    <div className="bg-white border border-ink/8 rounded-xl overflow-x-auto">
+      <table className="block sm:table w-full text-[13px]">
+        <thead className="sr-only sm:not-sr-only sm:table-header-group">
+          <tr className="text-left text-[13px] text-muted border-b border-ink/6">
+            <th scope="col" className="px-4 py-2 font-semibold">Field</th>
+            {!isNew && <th scope="col" className="px-4 py-2 font-semibold">{decided ? "Before" : "Now"}</th>}
+            <th scope="col" className="px-4 py-2 font-semibold">{isNew ? (decided ? "Set to" : "Will be") : decided ? "After" : "After approval"}</th>
+          </tr>
+        </thead>
+        <tbody className="block sm:table-row-group">
+          {rows.map((r, i) => {
+            const changed = r.before !== r.after;
+            return (
+              <tr key={`${r.field}-${i}`} className={`block sm:table-row px-4 py-2.5 sm:p-0 ${i < rows.length - 1 ? "border-b border-ink/6" : ""}`}>
+                <th scope="row" className="block sm:table-cell sm:px-4 sm:py-2.5 text-left font-normal text-muted align-top sm:whitespace-nowrap">{r.field}</th>
+                {!isNew && (
+                  <td className={`${r.before == null ? "hidden" : "block"} sm:table-cell sm:px-4 sm:py-2.5 align-top wrap-break-word ${changed && r.before != null ? "text-ink/60 line-through decoration-ink/30" : "text-ink/80"}`}>
+                    {r.before ?? dash}
+                  </td>
+                )}
+                <td className={`block sm:table-cell sm:px-4 sm:py-2.5 align-top wrap-break-word ${changed ? "font-semibold text-ink" : "text-ink/80"}`}>
+                  <span className="inline-flex items-start gap-1.5">
+                    {!isNew && changed && <ArrowRight className="w-3.5 h-3.5 mt-0.5 shrink-0 text-ficium" aria-hidden />}
+                    <span>{r.after ?? dash}</span>
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default function ChangeTable({ action, decided = false }: { action: PendingAction; decided?: boolean }) {
   const rows: ActionChangeRow[] = action.change?.rows ?? [];
   const described = action.change?.described !== false;
-  const isNew = rows.length > 0 && rows.every((r) => r.before == null);
 
   return (
     <section aria-label="What this changes">
@@ -39,38 +77,7 @@ export default function ChangeTable({ action, decided = false }: { action: Pendi
       {rows.length === 0 ? (
         <p className="text-[13px] text-muted">No details were recorded for this request.</p>
       ) : (
-        <div className="bg-white border border-ink/8 rounded-xl overflow-x-auto">
-          <table className="block sm:table w-full text-[13px]">
-            <thead className="sr-only sm:not-sr-only sm:table-header-group">
-              <tr className="text-left text-[13px] text-muted border-b border-ink/6">
-                <th scope="col" className="px-4 py-2 font-semibold">Field</th>
-                {!isNew && <th scope="col" className="px-4 py-2 font-semibold">{decided ? "Before" : "Now"}</th>}
-                <th scope="col" className="px-4 py-2 font-semibold">{decided ? "After" : isNew ? "Will be" : "After approval"}</th>
-              </tr>
-            </thead>
-            <tbody className="block sm:table-row-group">
-              {rows.map((r, i) => {
-                const changed = r.before !== r.after;
-                return (
-                  <tr key={`${r.field}-${i}`} className={`block sm:table-row px-4 py-2.5 sm:p-0 ${i < rows.length - 1 ? "border-b border-ink/6" : ""}`}>
-                    <th scope="row" className="block sm:table-cell sm:px-4 sm:py-2.5 text-left font-normal text-muted align-top sm:whitespace-nowrap">{r.field}</th>
-                    {!isNew && (
-                      <td className={`${r.before == null ? "hidden" : "block"} sm:table-cell sm:px-4 sm:py-2.5 align-top wrap-break-word ${changed && r.before != null ? "text-ink/60 line-through decoration-ink/30" : "text-ink/80"}`}>
-                        {r.before ?? dash}
-                      </td>
-                    )}
-                    <td className={`block sm:table-cell sm:px-4 sm:py-2.5 align-top wrap-break-word ${changed ? "font-semibold text-ink" : "text-ink/80"}`}>
-                      <span className="inline-flex items-start gap-1.5">
-                        {!isNew && changed && <ArrowRight className="w-3.5 h-3.5 mt-0.5 shrink-0 text-ficium" aria-hidden />}
-                        <span>{r.after ?? dash}</span>
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <ChangeRows rows={rows} decided={decided} />
       )}
       {!decided && (
         <p className="text-[13px] text-muted mt-1.5">
