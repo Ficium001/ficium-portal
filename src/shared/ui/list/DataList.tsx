@@ -38,6 +38,9 @@ interface Props<T> {
   quiet?: (row: T) => boolean
   /** Under the list, e.g. "Show older". */
   footer?: ReactNode
+  /** A log the server searches and pages: every row given is shown, without a count or pages, and
+   *  its SearchBox and Choices stand above it. */
+  serverPaged?: boolean
 }
 
 const link = 'font-semibold text-ficium hover:underline focus-visible:outline-2 focus-visible:outline-ficium rounded-sm'
@@ -45,6 +48,43 @@ const pick = 'relative inline-flex items-center gap-1.5 h-9 pl-3 pr-7 rounded-lg
 const select = 'appearance-none bg-transparent font-semibold text-ink max-w-40 outline-hidden cursor-pointer'
 
 const arrow = <ChevronDown className="absolute right-2 w-3.5 h-3.5 text-muted pointer-events-none" aria-hidden />
+
+/** The search above a list. onEnter: also when the box is left, for a list the server searches. */
+export function SearchBox({ label, hint = 'Search', value, onChange, onEnter, maxLength = 100 }: {
+  label: string; hint?: string; value: string; onChange: (v: string) => void; onEnter?: () => void; maxLength?: number
+}) {
+  const id = useId()
+  return (
+    <div className="relative w-full sm:w-64">
+      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" aria-hidden />
+      <label htmlFor={id} className="sr-only">{label}</label>
+      <input id={id} type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={hint} maxLength={maxLength} autoComplete="off"
+        onBlur={onEnter} onKeyDown={(e) => { if (e.key === 'Enter') onEnter?.() }}
+        className="w-full h-9 pl-9 pr-3 rounded-lg border border-line bg-white text-[13.5px] text-ink placeholder:text-muted outline-hidden focus:border-ficium focus:ring-2 focus:ring-ficium/15" />
+    </div>
+  )
+}
+
+/** One choice above a list. Nothing chosen: all. */
+export function Choice({ label, value, options, onChange }: {
+  label: string; value: string; options: readonly { value: string; label: string }[]; onChange: (v: string) => void
+}) {
+  return (
+    <label className={`${pick} ${value ? 'border-ficium bg-ficium/5' : 'border-line hover:border-ink/25'}`}>
+      <span className="text-muted">{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)} className={select}>
+        <option value="">All</option>
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+      {arrow}
+    </label>
+  )
+}
+
+/** Choices side by side. On a phone they scroll sideways instead of filling the screen. */
+export const Choices = ({ children }: { children: ReactNode }) => (
+  <div className="flex gap-2 overflow-x-auto w-[calc(100%+2rem)] shrink-0 -mx-4 px-4 sm:mx-0 sm:px-0 sm:w-auto sm:max-w-full sm:shrink [scrollbar-width:none]">{children}</div>
+)
 
 export function DataList<T>(p: Props<T>) {
   const uid = useId()
@@ -62,7 +102,8 @@ export function DataList<T>(p: Props<T>) {
   }
   if (p.items.length === 0) return <>{p.empty}</>
 
-  const allOpen = l.shown.length > 0 && l.shown.every((r) => open.has(p.rowKey(r)))
+  const shown = p.serverPaged ? l.rows : l.shown
+  const allOpen = shown.length > 0 && shown.every((r) => open.has(p.rowKey(r)))
   const sortable = p.columns.filter((c) => c.sort)
   const opens = !!(p.expand || p.href || p.onOpen)
   // A click anywhere on the row opens it, except on something with its own action or while selecting text.
@@ -74,27 +115,11 @@ export function DataList<T>(p: Props<T>) {
 
   return (
     <section aria-label={p.label}>
-      <div className="flex flex-wrap items-center gap-2 pb-3">
-        {p.search && (
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" aria-hidden />
-            <label htmlFor={`${uid}q`} className="sr-only">Search {p.label.toLowerCase()}</label>
-            <input id={`${uid}q`} type="search" value={l.state.q} onChange={(e) => l.search(e.target.value)} placeholder={p.searchHint ?? 'Search'} maxLength={100} autoComplete="off"
-              className="w-full h-9 pl-9 pr-3 rounded-lg border border-line bg-white text-[13.5px] text-ink placeholder:text-muted outline-hidden focus:border-ficium focus:ring-2 focus:ring-ficium/15" />
-          </div>
-        )}
+      {!p.serverPaged && <div className="flex flex-wrap items-center gap-2 pb-3">
+        {p.search && <SearchBox label={`Search ${p.label.toLowerCase()}`} hint={p.searchHint} value={l.state.q} onChange={l.search} />}
         {(!!p.filters?.length || sortable.length > 0) && (
-          <div className="flex gap-2 overflow-x-auto w-[calc(100%+2rem)] shrink-0 -mx-4 px-4 sm:mx-0 sm:px-0 sm:w-auto sm:max-w-full sm:shrink [scrollbar-width:none]">
-            {(p.filters ?? []).map((f) => (
-              <label key={f.key} className={`${pick} ${l.state.filters[f.key] ? 'border-ficium bg-ficium/5' : 'border-line hover:border-ink/25'}`}>
-                <span className="text-muted">{f.label}</span>
-                <select value={l.state.filters[f.key] ?? ''} onChange={(e) => l.filter(f.key, e.target.value)} className={select}>
-                  <option value="">All</option>
-                  {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
-                {arrow}
-              </label>
-            ))}
+          <Choices>
+            {(p.filters ?? []).map((f) => <Choice key={f.key} label={f.label} value={l.state.filters[f.key] ?? ''} options={f.options} onChange={(v) => l.filter(f.key, v)} />)}
             {sortable.length > 0 && (
               <label className={`${pick} border-line md:hidden`}>
                 <span className="text-muted">Sort</span>
@@ -106,14 +131,14 @@ export function DataList<T>(p: Props<T>) {
                 {arrow}
               </label>
             )}
-          </div>
+          </Choices>
         )}
         {l.narrowed && <button type="button" className={`${link} text-[13px]`} onClick={l.clear}>Clear</button>}
         <span className="ml-auto text-[13px] text-muted tabular-nums" role="status">{l.narrowed ? `${l.rows.length} of ${p.items.length}` : p.items.length}</span>
-        {p.expand && l.shown.length > 1 && (
-          <button type="button" className={`${link} text-[13px]`} onClick={() => setOpen(allOpen ? new Set() : new Set(l.shown.map(p.rowKey)))}>{allOpen ? 'Collapse all' : 'Expand all'}</button>
+        {p.expand && shown.length > 1 && (
+          <button type="button" className={`${link} text-[13px]`} onClick={() => setOpen(allOpen ? new Set() : new Set(shown.map(p.rowKey)))}>{allOpen ? 'Collapse all' : 'Expand all'}</button>
         )}
-      </div>
+      </div>}
 
       {l.rows.length === 0 ? (
         <p className="border-y border-line py-10 text-center text-[14px] text-muted">Nothing matches. <button type="button" className={link} onClick={l.clear}>Clear the search and filters</button></p>
@@ -136,7 +161,7 @@ export function DataList<T>(p: Props<T>) {
             })}
             {p.rowActions && <th scope="col"><span className="sr-only">Actions</span></th>}
           </tr></thead>
-          <tbody className="block md:table-row-group">{l.shown.map((r) => {
+          <tbody className="block md:table-row-group">{shown.map((r) => {
             const k = p.rowKey(r), isOpen = open.has(k), to = p.href?.(r)
             const first = p.columns[0]!
             const title = 'text-left font-semibold text-ink'
@@ -171,7 +196,7 @@ export function DataList<T>(p: Props<T>) {
         </table>
       )}
 
-      {l.rows.length > PAGE_SIZES[0]! && (
+      {!p.serverPaged && l.rows.length > PAGE_SIZES[0]! && (
         <div className="flex items-center justify-end gap-2 pt-3 text-[13px] text-muted">
           <label className="mr-auto inline-flex items-center gap-1.5">Rows
             <select value={l.state.size} onChange={(e) => l.setSize(Number(e.target.value))} className="h-8 px-1.5 rounded-md border border-line bg-white font-semibold text-ink">{PAGE_SIZES.map((n) => <option key={n}>{n}</option>)}</select>

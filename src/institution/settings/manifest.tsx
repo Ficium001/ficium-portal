@@ -1,4 +1,4 @@
-/** Institution — configuration: profile, compliance documents, API keys, webhooks. */
+/** Institution — configuration: profile, compliance documents, and the bank's own systems (Developers). */
 import { lazy } from 'react'
 import type { ModuleManifest } from '@/app/registry/types'
 
@@ -14,9 +14,11 @@ export const settingsModule: ModuleManifest = {
     pages: [
       { tab: 'documents', group: 'bank', label: 'Compliance documents', iconKey: 'FolderCheck', about: 'The documents Ficium must approve before you can bid.', words: 'licence kyc upload expiry' },
       { tab: 'plan', group: 'bank', label: 'Plan and usage', iconKey: 'CreditCard', about: 'The modules in your plan and how much you used them.', words: 'billing licence modules' },
-      { tab: 'api-keys', group: 'integrations', label: 'API keys', iconKey: 'KeyRound', about: 'Let your own systems read requests, place bids and update deals.', words: 'developer token core banking' },
-      { tab: 'api-calls', group: 'integrations', label: 'API calls', iconKey: 'ListTree', about: 'Every call your systems made, and why one failed.', words: 'log request id error debug history' },
-      { tab: 'webhooks', group: 'integrations', label: 'Webhooks', iconKey: 'Webhook', about: 'Be told in your system when something happens here.', words: 'events endpoint signing secret delivery log' },
+      { tab: 'developers', group: 'developers', label: 'API overview', iconKey: 'Activity', about: 'Are your systems’ calls working, and what to do about those that fail.', words: 'api integration monitor usage graph errors alert latency' },
+      { tab: 'api-calls', group: 'developers', label: 'API calls', iconKey: 'ListTree', about: 'Every call your systems made, and why one failed.', words: 'log request id error debug history' },
+      { tab: 'events', group: 'developers', label: 'Events', iconKey: 'Send', about: 'Everything we told your systems, and what they answered.', words: 'webhook delivery log payload retry send again' },
+      { tab: 'api-keys', group: 'developers', label: 'API keys', iconKey: 'KeyRound', about: 'Let your own systems read requests, place bids and update deals.', words: 'developer token core banking' },
+      { tab: 'webhooks', group: 'developers', label: 'Webhooks', iconKey: 'Webhook', about: 'Be told in your system when something happens here.', words: 'endpoint signing secret' },
     ],
   }],
 }

@@ -1,27 +1,25 @@
 /**
- * Webhooks (Setup › Institution): Ficium tells the bank's systems what happened.
+ * Webhooks (Setup › Developers): Ficium tells the bank's systems what happened.
  *
  * One administrator adds an endpoint and sees its signing secret once; a second one approves it
  * in the Inbox, and every later change to it. Pausing, resuming and deleting take one, at once.
+ * What was sent, and what the endpoint answered, is on the Events page.
  * How messages are sent, signed and retried: portal-api docs/API-INTEGRATION-GUIDE.md.
  */
 import { useState } from "react";
-import {
-  Ban, CheckCircle, ChevronDown, ChevronUp, Clock, KeyRound, Pause, Pencil, Play, Plus, Send, Trash2, Webhook,
-  XCircle,
-} from "lucide-react";
+import { Link } from "react-router-dom";
+import { KeyRound, Pause, Pencil, Play, Plus, Send, Trash2, Webhook } from "lucide-react";
 import {
   useChangeWebhook, useCreateWebhook, useDeleteWebhook, useEndOldSecret, useReplaceSecret, useResendEvents,
   useSwitchWebhook, useTestWebhook,
-  useWebhookDeliveries, useWebhookEvents, useWebhooks, type WebhookSettings,
+  useWebhookEvents, useWebhooks, type WebhookSettings,
 } from "@/institution/hooks/useInstitution";
-import type {
-  InstitutionWebhook, WebhookDelivery, WebhookEventInfo, WebhookTestResult,
-} from "@/institution/types/institution";
+import type { InstitutionWebhook, WebhookEventInfo, WebhookTestResult } from "@/institution/types/institution";
 import { formatDistanceToNow } from "@/institution/lib/utils";
 import {
   Btn, ConfirmModal, EmptyState, FormField, InlineAlert, Modal, SkeletonCard, StatusBadge, inputCls,
 } from "@/institution/components/primitives";
+import { page } from "@/institution/settings/developers/parts";
 import { SecretOnce } from "./SecretOnce";
 
 // ─── Events ───────────────────────────────────────────────────────────────────
@@ -69,78 +67,9 @@ export function explain(w: InstitutionWebhook): string | null {
   }
 }
 
-export function outcome(d: WebhookDelivery, maxAttempts: number): string {
-  const tries = `${d.attempts} ${d.attempts === 1 ? "attempt" : "attempts"}`;
-  switch (d.status) {
-    case "delivered": return d.attempts > 1 ? `Delivered after ${tries}` : "Delivered";
-    case "pending":   return "Waiting to be sent";
-    case "retrying":
-      return `Attempt ${d.attempts} of ${maxAttempts} failed${d.next_retry_at ? `, next one ${formatDistanceToNow(d.next_retry_at)}` : ""}`;
-    case "abandoned": return "Not sent";
-    default:          return `Not delivered, ${tries}`;
-  }
-}
-
 function testResult(r: WebhookTestResult): string {
   if (r.status === null) return r.answer;
   return `Your server answered ${r.status} in ${r.ms} ms${r.delivered || !r.answer ? "." : `: ${r.answer.slice(0, 200)}`}`;
-}
-
-// ─── Log ──────────────────────────────────────────────────────────────────────
-
-function DeliveryRow({ d, maxAttempts, onResend }: { d: WebhookDelivery; maxAttempts: number; onResend?: () => void }) {
-  const [Icon, tone] =
-    d.status === "delivered" ? [CheckCircle, "text-emerald-600"] as const
-    : d.status === "abandoned" ? [Ban, "text-ink/40"] as const
-    : d.status === "failed" ? [XCircle, "text-red-500"] as const
-    : [Clock, d.status === "retrying" ? "text-amber-600" : "text-muted"] as const;
-  return (
-    <li className="flex items-start gap-3 px-5 py-3 border-b border-ink/5 last:border-0 text-[13px]">
-      <Icon className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${tone}`} aria-hidden />
-      <div className="min-w-0 flex-1 space-y-0.5">
-        <p className="flex flex-wrap gap-x-2">
-          <code className="font-mono font-semibold text-ink">{d.event_type}</code>
-          <span className={tone}>{outcome(d, maxAttempts)}</span>
-          {d.response_status !== null && <span className="text-muted">HTTP {d.response_status}</span>}
-        </p>
-        {d.response_body && d.status !== "delivered" && <p className="text-muted wrap-break-word">{d.response_body.slice(0, 200)}</p>}
-        <p className="text-[13px] text-muted">
-          {formatDistanceToNow(d.created_at)} · <code className="font-mono select-all break-all" title="webhook-id">{d.event_id}</code>
-          {d.resent_at && ` · sent again ${formatDistanceToNow(d.resent_at)}`}
-        </p>
-      </div>
-      {onResend && (
-        <button onClick={onResend} className="shrink-0 font-semibold text-ficium hover:underline">Send again</button>
-      )}
-    </li>
-  );
-}
-
-const FINAL = new Set<WebhookDelivery["status"]>(["delivered", "failed", "abandoned"]);
-
-function DeliveryLog({ webhookId, paused }: { webhookId: string; paused: boolean }) {
-  const resend = useResendEvents();
-  const [limit, setLimit] = useState(25);
-  const { data, error } = useWebhookDeliveries(webhookId, limit);
-  if (error) return <div className="p-4"><InlineAlert variant="error">{error.message}</InlineAlert></div>;
-  if (!data) return <div className="h-16 m-4 bg-ink/4 rounded-lg animate-pulse" />;
-  if (data.total === 0) return <p className="p-5 text-[13px] text-muted">Nothing yet. Send a test to check the connection.</p>;
-  return (
-    <>
-      {resend.error && <div className="p-4"><InlineAlert variant="error">{resend.error.message}</InlineAlert></div>}
-      <ul>{data.deliveries.map((d) => (
-        <DeliveryRow key={d.id} d={d} maxAttempts={data.max_attempts}
-                     onResend={!paused && !resend.isPending && FINAL.has(d.status) && d.event_type !== "ping"
-                       ? () => resend.mutate({ id: webhookId, deliveryId: d.id }) : undefined} />
-      ))}</ul>
-      {data.total > data.deliveries.length && (
-        <div className="px-5 py-3 text-[13px] text-muted">
-          The latest {data.deliveries.length} of {data.total}.{" "}
-          {limit < 100 && <button onClick={() => setLimit(100)} className="font-semibold text-ficium hover:underline">Show more</button>}
-        </div>
-      )}
-    </>
-  );
 }
 
 // ─── Add or change an endpoint ────────────────────────────────────────────────
@@ -272,7 +201,6 @@ function SecretModal({ hook, onClose, onCreated }: {
 function EndpointCard({ hook, onChange, onNewSecret }: {
   hook: InstitutionWebhook; onChange: () => void; onNewSecret?: () => void;
 }) {
-  const [showLog, setShowLog] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const test = useTestWebhook();
   const turn = useSwitchWebhook();
@@ -346,14 +274,11 @@ function EndpointCard({ hook, onChange, onNewSecret }: {
       </div>
 
       {approved && (
-        <button onClick={() => setShowLog((v) => !v)} aria-expanded={showLog}
-                className="w-full flex items-center gap-2 px-5 py-3 bg-ink/2 border-t border-ink/6 text-[13px] text-muted hover:text-ink">
-          {showLog ? <ChevronUp className="w-3.5 h-3.5" aria-hidden /> : <ChevronDown className="w-3.5 h-3.5" aria-hidden />}
-          Log
-          {hook.last_fired_at && <span className="ml-auto">Last sent {formatDistanceToNow(hook.last_fired_at)}</span>}
-        </button>
+        <p className="flex flex-wrap items-center justify-between gap-x-4 px-5 py-3 bg-ink/2 border-t border-ink/6 text-[13px] text-muted">
+          <Link to={page("events", { endpoint: hook.id })} className="font-semibold text-ficium hover:underline">See its events</Link>
+          {hook.last_fired_at && <span>Last sent {formatDistanceToNow(hook.last_fired_at)}</span>}
+        </p>
       )}
-      {showLog && <DeliveryLog webhookId={hook.id} paused={hook.status === "paused"} />}
 
       <ConfirmModal
         open={deleting} onClose={() => setDeleting(false)} isPending={remove.isPending}
@@ -368,17 +293,13 @@ function EndpointCard({ hook, onChange, onNewSecret }: {
   );
 }
 
-export function WebhooksTab({ isAdmin }: { isAdmin: boolean }) {
-  const { data: hooks = [], isLoading, error } = useWebhooks(isAdmin);
+export function WebhooksTab() {
+  const { data: hooks = [], isLoading, error } = useWebhooks();
   /** "new", or the endpoint being changed. */
   const [open, setOpen] = useState<"new" | InstitutionWebhook | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
   const [renewing, setRenewing] = useState<InstitutionWebhook | null>(null);
 
-  if (!isAdmin) {
-    return <EmptyState icon={Webhook} title="For administrators"
-                       description="Only your bank's administrators can see and manage webhooks." />;
-  }
   const addButton = <Btn size="sm" icon={Plus} onClick={() => setOpen("new")}>Add endpoint</Btn>;
 
   return (

@@ -36,13 +36,13 @@ describe('PortalShell', () => {
     expect(host.querySelector('[aria-label="Where you are"]')?.textContent).toContain('Details')
     expect(host.textContent).not.toContain('Setup')
   })
-  it('team, access and integrations are in the main menu, on every page', async () => {
+  it('team, access and developers are in the main menu, on every page', async () => {
     s.perms = ['inst:dashboard', 'inst:settings', 'inst:team']
     await at('/dashboard')
     const shown = [...menu().querySelectorAll('ul:not([hidden]) a')].map((a) => a.textContent)
-    expect(shown).toEqual(['Dashboard', 'Setup', 'Team and groups', 'Sign-in security', 'API keys', 'API calls', 'Webhooks'])
+    expect(shown).toEqual(['Dashboard', 'Setup', 'Team and groups', 'Sign-in security', 'API overview', 'API calls', 'Events', 'API keys', 'Webhooks'])
     const heads = [...menu().querySelectorAll('button')].map((b) => `${b.textContent} ${b.getAttribute('aria-expanded')}`)
-    expect(heads).toEqual(['People and access true', 'Integrations true', 'Rules and approvals false', 'Your bank false'])
+    expect(heads).toEqual(['People and access true', 'Developers true', 'Rules and approvals false', 'Your bank false'])
     expect(links()).not.toContain('Audit log')
   })
   it('a folded group opens when the page is in it', async () => {
@@ -65,6 +65,6 @@ describe('PortalShell', () => {
     act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true })) })
     const box = host.querySelector<HTMLInputElement>('[role=combobox]')!
     act(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, 'api'); box.dispatchEvent(new Event('input', { bubbles: true })) })
-    expect(host.querySelector('[role=option]')?.textContent).toContain('API keys')
+    expect(host.querySelector('[role=option]')?.textContent).toContain('API overview')
   })
 })

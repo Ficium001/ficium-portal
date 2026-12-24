@@ -28,10 +28,10 @@ const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0))
 beforeEach(() => { el = document.createElement('div'); document.body.appendChild(el); root = createRoot(el) })
 afterEach(() => { act(() => root.unmount()); el.remove(); vi.resetAllMocks() })
 
-async function render(keys: ApiKey[], isAdmin = true) {
+async function render(keys: ApiKey[]) {
   api.get.mockImplementation((p: string) => Promise.resolve(p.endsWith('/scopes') ? SCOPES : keys))
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  router = createMemoryRouter([{ path: '/', element: <ApiKeysTab isAdmin={isAdmin} /> }, { path: '/elsewhere', element: <p>Elsewhere</p> }])
+  router = createMemoryRouter([{ path: '/', element: <ApiKeysTab /> }, { path: '/elsewhere', element: <p>Elsewhere</p> }])
   act(() => { root.render(<QueryClientProvider client={qc}><RouterProvider router={router} /></QueryClientProvider>) })
   for (let i = 0; i < 5; i++) await flush()
 }
@@ -123,9 +123,4 @@ describe('ApiKeysTab', () => {
     expect([...el.querySelectorAll('button')].filter((b) => b.textContent === 'Revoke')).toHaveLength(1)
   })
 
-  it('asks the server nothing for people who are not administrators', async () => {
-    await render([key({})], false)
-    expect(api.get).not.toHaveBeenCalled()
-    expect(el.textContent).toContain('For administrators')
-  })
 })

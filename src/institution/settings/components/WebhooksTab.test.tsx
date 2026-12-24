@@ -1,15 +1,15 @@
-/** Webhooks: added and changed with a second administrator, the state in words, the log. */
+/** Webhooks: added and changed with a second administrator, the state in words. */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { vi, describe, it, expect, afterEach, beforeEach } from 'vitest'
-import type { InstitutionWebhook, WebhookDelivery, WebhookEventInfo } from '@/institution/types/institution'
+import type { InstitutionWebhook, WebhookEventInfo } from '@/institution/types/institution'
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() }))
 vi.mock('@/shared/lib/portalApi', () => ({ portalApi: api }))
 
-import { WebhooksTab, byGroup, defaultEvents, explain, outcome } from './WebhooksTab'
+import { WebhooksTab, byGroup, defaultEvents, explain } from './WebhooksTab'
 
 const ev = (key: string, group: string): WebhookEventInfo => ({ key, group, label: key, description: `${key}.` })
 const catalog = [
@@ -21,10 +21,6 @@ const at = (ms: number) => new Date(Date.now() + ms).toISOString()
 const hook = (over: Partial<InstitutionWebhook>): InstitutionWebhook => ({
   id: 'w1', label: 'Loan system', endpoint_url: 'https://bank.test/in', event_types: ['bid.accepted'], status: 'active',
   waiting: 0, not_delivered: 0, old_secret_until: null, pending_change: null, paused_reason: null, failing_since: null, last_fired_at: null, rejection_note: null, ...over,
-})
-const delivery = (over: Partial<WebhookDelivery>): WebhookDelivery => ({
-  id: 'd1', event_type: 'bid.accepted', event_id: 'e-1', status: 'delivered', attempts: 1, created_at: at(-HOUR),
-  next_retry_at: null, resent_at: null, response_status: 200, response_body: 'ok', ...over,
 })
 
 describe('events', () => {
@@ -46,12 +42,6 @@ describe('the state in words', () => {
     expect(explain(hook({ status: 'paused', paused_reason: 'admin' }))).toContain('Nothing is sent. 0 events waiting')
     expect(explain(hook({ status: 'rejected', rejection_note: 'Wrong address' }))).toContain('Not approved: Wrong address')
   })
-  it('an event', () => {
-    expect(outcome(delivery({}), 10)).toBe('Delivered')
-    expect(outcome(delivery({ attempts: 4 }), 10)).toBe('Delivered after 4 attempts')
-    expect(outcome(delivery({ status: 'retrying', attempts: 3, next_retry_at: at(2 * HOUR + 1000) }), 10)).toBe('Attempt 3 of 10 failed, next one in 2h')
-    expect(outcome(delivery({ status: 'failed', attempts: 10 }), 10)).toBe('Not delivered, 10 attempts')
-  })
 })
 
 describe('WebhooksTab', () => {
@@ -60,13 +50,10 @@ describe('WebhooksTab', () => {
   beforeEach(() => { el = document.createElement('div'); document.body.appendChild(el); root = createRoot(el) })
   afterEach(() => { act(() => root.unmount()); el.remove(); vi.resetAllMocks() })
 
-  async function render(hooks: InstitutionWebhook[], log: WebhookDelivery[] = [], isAdmin = true) {
-    api.get.mockImplementation((p: string) => Promise.resolve(
-      p.endsWith('/events') ? catalog
-      : p.includes('/deliveries') ? { total: log.length, max_attempts: 10, deliveries: log }
-      : hooks))
+  async function render(hooks: InstitutionWebhook[]) {
+    api.get.mockImplementation((p: string) => Promise.resolve(p.endsWith('/events') ? catalog : hooks))
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    act(() => { root.render(<QueryClientProvider client={qc}><RouterProvider router={createMemoryRouter([{ path: '/', element: <WebhooksTab isAdmin={isAdmin} /> }])} /></QueryClientProvider>) })
+    act(() => { root.render(<QueryClientProvider client={qc}><RouterProvider router={createMemoryRouter([{ path: '/', element: <WebhooksTab /> }])} /></QueryClientProvider>) })
     for (let i = 0; i < 5; i++) await flush()
   }
   const button = (text: string) => [...el.querySelectorAll('button')].filter((b) => b.textContent?.trim().startsWith(text)).at(-1)!
@@ -125,15 +112,6 @@ describe('WebhooksTab', () => {
     expect(api.post).toHaveBeenCalledWith('/webhooks/w1/resume', {})
   })
 
-  it('the log says what happens next to each event', async () => {
-    await render([hook({})], [delivery({ status: 'retrying', attempts: 2, response_status: 503, response_body: 'busy', next_retry_at: at(5 * 60_000 + 1000) })])
-    await click('Log')
-    expect(el.textContent).toContain('Attempt 2 of 10 failed, next one in 5m')
-    expect(el.textContent).toContain('HTTP 503')
-    expect(el.textContent).toContain('busy')
-    expect(el.textContent).toContain('e-1')
-  })
-
   it('a waiting endpoint can only be withdrawn', async () => {
     await render([hook({ status: 'pending' })])
     expect(button('Send test')).toBeUndefined()
@@ -160,20 +138,12 @@ describe('WebhooksTab', () => {
     expect(api.post).toHaveBeenCalledWith('/webhooks/w1/secret/end-old', {})
   })
 
-  it('sends again: everything that was not delivered, or one event', async () => {
-    await render([hook({ not_delivered: 4 })], [delivery({ status: 'failed', attempts: 10 })])
+  it('sends again everything that was not delivered, and leads to its events', async () => {
+    await render([hook({ not_delivered: 4 })])
     expect(el.textContent).toContain('4 events could not be delivered.')
     api.post.mockResolvedValue({ events: 4 })
     await click('Send again')
     expect(api.post).toHaveBeenCalledWith('/webhooks/w1/resend', { delivery_id: null })
-    await click('Log')
-    await click('Send again')
-    expect(api.post).toHaveBeenLastCalledWith('/webhooks/w1/resend', { delivery_id: 'd1' })
-  })
-
-  it('asks the server nothing for people who are not administrators', async () => {
-    await render([hook({})], [], false)
-    expect(api.get).not.toHaveBeenCalled()
-    expect(el.textContent).toContain('For administrators')
+    expect([...el.querySelectorAll('a')].find((a) => a.textContent === 'See its events')?.getAttribute('href')).toBe('/setup?section=institution&tab=events&endpoint=w1')
   })
 })

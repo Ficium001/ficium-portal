@@ -92,7 +92,7 @@ export interface InboxQueueContribution extends PageWords {
 }
 
 /** The groups of the Setup menu, in order. */
-export type SetupGroup = 'offers' | 'rules' | 'people' | 'bank' | 'integrations' | 'records'
+export type SetupGroup = 'offers' | 'rules' | 'people' | 'bank' | 'developers' | 'records'
 
 /** A page of Setup (/setup?section=<key>). */
 export interface SetupSectionContribution extends PageWords {
