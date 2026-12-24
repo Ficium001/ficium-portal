@@ -1,6 +1,6 @@
 /** Plain-language labels for autobid's vocabulary, modes and outcomes. */
 import { currency, locale } from '@/shared/lib/market'
-import type { ApprovalMode, DecisionMode, Op, Outcome, PricingTrace, RuleAction } from '../types'
+import type { ApprovalMode, DecisionMode, Op, Outcome, PricingTrace, RuleAction, RuleSummary } from '../types'
 
 export const FIELD_LABELS: Record<string, string> = {
   product: 'Product',
@@ -110,6 +110,13 @@ export const OUTCOMES: Record<Outcome, { label: string; tone: string }> = {
 export const STATUS_LABELS: Record<string, string> = {
   draft: 'Draft', pending_approval: 'Waiting for approval', active: 'Active', paused: 'Paused',
   rejected: 'Rejected', retired: 'Retired',
+}
+
+/** A rule bids with its approved version while the next one is written: say both. */
+export function ruleState(r: Pick<RuleSummary, 'status' | 'bidding' | 'paused' | 'live_version_no' | 'current_version_no'>): { status: string; next?: string } {
+  if (!r.live_version_no || r.live_version_no === r.current_version_no || r.status === 'retired') return { status: r.status }
+  const next = { draft: 'is a draft', pending_approval: 'waits for approval', rejected: 'was rejected' }[r.status as string]
+  return { status: r.paused ? 'paused' : 'active', next: next && `Version ${r.current_version_no} ${next}` }
 }
 
 export const RULE_TONE: Record<string, string> = {

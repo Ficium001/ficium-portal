@@ -104,9 +104,13 @@ export interface RuleSummary {
   id:                 string
   name:               string
   description:        string | null
+  /** About the latest version. `bidding` and `live_version_no` are about the approved one. */
   status:             RuleStatus
   priority:           number
   current_version_no: number | null
+  live_version_no:    number | null
+  bidding:            boolean
+  paused:             boolean
   submitted_by_name:  string | null
   approved_by_name:   string | null
   approved_at:        string | null
@@ -125,9 +129,9 @@ export interface RuleVersion {
 }
 
 export interface RuleDetail {
-  rule: { id: string; name: string; description: string | null; status: RuleStatus; priority: number }
+  rule: { id: string; name: string; description: string | null; status: RuleStatus; priority: number; paused: boolean }
   current_version: RuleVersion | null
-  /** The last approved version before this one: what a change replaces. */
+  /** The version that bids, when it is another one: what a change replaces. */
   approved_version?: RuleVersion | null
   mine:        boolean
   can_approve: boolean

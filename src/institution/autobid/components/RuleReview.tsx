@@ -85,7 +85,7 @@ export function RuleReview({ id }: { id: string }) {
     </InlineAlert>
   )
   const waiting = data.rule.status === 'pending_approval'
-  const was = waiting ? data.approved_version : null
+  const was = data.approved_version ?? null
 
   return (
     <div className="space-y-3 max-w-3xl">
@@ -100,7 +100,7 @@ export function RuleReview({ id }: { id: string }) {
       {data.rule.description && <p className="text-[13px] text-muted">{data.rule.description}</p>}
       <Told version={v} was={whole ? null : was} />
       {v.rejection_note && <p className="text-[13px] text-ink">Rejected: “{v.rejection_note}”</p>}
-      {was && <p className="text-[13px] text-muted">This rule has stopped bidding until the new version is approved.</p>}
+      {was && <p className="text-[13px] text-muted">{data.rule.paused ? `This rule is paused. It stays paused after approval, until somebody resumes it.` : `Version ${was.version_no} keeps bidding until version ${v.version_no} is approved.`}</p>}
       {preview.data && <RulePreview preview={preview.data} />}
       {(error ?? preview.error) && <InlineAlert variant="error">{error ?? words(preview.error, 'Preview failed. Please retry.')}</InlineAlert>}
       <div className="flex flex-wrap items-center gap-2">
