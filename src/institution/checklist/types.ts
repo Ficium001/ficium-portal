@@ -54,21 +54,6 @@ export interface DealDocument {
   stage_status: string | null
 }
 
-export interface DocRequirement {
-  id: string
-  template_id: string
-  stage_def_id: string | null
-  name: string
-  description: string | null
-  provided_by: ProvidedBy
-  mandatory: boolean
-  position: number
-  is_active: boolean
-  document_type: DocumentType | null
-  /** Oldest acceptable document, in days, from the document's own date. */
-  max_age_days: number | null
-}
-
 export const PROVIDED_BY_LABEL: Record<ProvidedBy, string> = {
   borrower: 'Borrower', bank: 'Bank', third_party: 'Third party',
 }

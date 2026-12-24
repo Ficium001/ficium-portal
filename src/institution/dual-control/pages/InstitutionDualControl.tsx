@@ -31,6 +31,7 @@ const META: ActionMeta = {
   "settings.update":            { label: "Settings updated",       risk: "medium" },
   "institution.modules_update": { label: "Modules updated",        risk: "high"   },
   // Products & benefits
+  "workflow.change":            { label: "Deal workflow changed",   risk: "high"   },
   "benefit.create":             { label: "Benefit added",           risk: "low"    },
   "benefit.update":             { label: "Benefit updated",         risk: "low"    },
   "benefit.delete":             { label: "Benefit removed",         risk: "medium" },
