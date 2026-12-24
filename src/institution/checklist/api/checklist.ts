@@ -1,5 +1,5 @@
 import { portalApi } from '@/shared/lib/portalApi'
-import type { DealDocument, DocRequirement } from '../types'
+import type { DealDocument } from '../types'
 
 const base = (pid: string) => `/pipelines/${pid}/documents`
 
@@ -23,12 +23,3 @@ export const reviewDealDocument = (
 
 export const dealDocumentFileUrl = (pid: string, docId: string) =>
   portalApi.get<{ url: string; file_name: string }>(`${base(pid)}/${docId}/file`)
-
-const reqBase = (tid: string) => `/pipelines/templates/${tid}/documents`
-export const fetchRequirements = (tid: string) => portalApi.get<DocRequirement[]>(reqBase(tid))
-export const createRequirement = (tid: string, body: Partial<DocRequirement>) =>
-  portalApi.post<DocRequirement>(reqBase(tid), body)
-export const updateRequirement = (tid: string, id: string, body: Partial<DocRequirement>) =>
-  portalApi.put<DocRequirement>(`${reqBase(tid)}/${id}`, body)
-export const removeRequirement = (tid: string, id: string) =>
-  portalApi.delete<void>(`${reqBase(tid)}/${id}`)

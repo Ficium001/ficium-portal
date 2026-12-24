@@ -4,6 +4,9 @@
  * The table is written by the database when the request is made (db/063) and frozen on it,
  * so the approver sees exactly what the maker saw, with names instead of ids. If the record
  * changes before approval, the database refuses the approval.
+ *
+ * On a phone each field is a block with "now" above "after": in columns, what the approver is
+ * agreeing to was off the side of the screen.
  */
 import { AlertTriangle, ArrowRight } from "lucide-react";
 import type { PendingAction, ActionChangeRow } from "@/institution/types/institution";
@@ -37,26 +40,26 @@ export default function ChangeTable({ action, decided = false }: { action: Pendi
         <p className="text-[13px] text-muted">No details were recorded for this request.</p>
       ) : (
         <div className="bg-white border border-ink/8 rounded-xl overflow-x-auto">
-          <table className="w-full text-[13px]">
-            <thead>
+          <table className="block sm:table w-full text-[13px]">
+            <thead className="sr-only sm:not-sr-only sm:table-header-group">
               <tr className="text-left text-[13px] text-muted border-b border-ink/6">
                 <th scope="col" className="px-4 py-2 font-semibold">Field</th>
                 {!isNew && <th scope="col" className="px-4 py-2 font-semibold">{decided ? "Before" : "Now"}</th>}
                 <th scope="col" className="px-4 py-2 font-semibold">{decided ? "After" : isNew ? "Will be" : "After approval"}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="block sm:table-row-group">
               {rows.map((r, i) => {
                 const changed = r.before !== r.after;
                 return (
-                  <tr key={`${r.field}-${i}`} className={i < rows.length - 1 ? "border-b border-ink/6" : ""}>
-                    <th scope="row" className="px-4 py-2.5 text-left font-normal text-muted align-top whitespace-nowrap">{r.field}</th>
+                  <tr key={`${r.field}-${i}`} className={`block sm:table-row px-4 py-2.5 sm:p-0 ${i < rows.length - 1 ? "border-b border-ink/6" : ""}`}>
+                    <th scope="row" className="block sm:table-cell sm:px-4 sm:py-2.5 text-left font-normal text-muted align-top sm:whitespace-nowrap">{r.field}</th>
                     {!isNew && (
-                      <td className={`px-4 py-2.5 align-top wrap-break-word ${changed && r.before != null ? "text-ink/60 line-through decoration-ink/30" : "text-ink/80"}`}>
+                      <td className={`${r.before == null ? "hidden" : "block"} sm:table-cell sm:px-4 sm:py-2.5 align-top wrap-break-word ${changed && r.before != null ? "text-ink/60 line-through decoration-ink/30" : "text-ink/80"}`}>
                         {r.before ?? dash}
                       </td>
                     )}
-                    <td className={`px-4 py-2.5 align-top wrap-break-word ${changed ? "font-semibold text-ink" : "text-ink/80"}`}>
+                    <td className={`block sm:table-cell sm:px-4 sm:py-2.5 align-top wrap-break-word ${changed ? "font-semibold text-ink" : "text-ink/80"}`}>
                       <span className="inline-flex items-start gap-1.5">
                         {!isNew && changed && <ArrowRight className="w-3.5 h-3.5 mt-0.5 shrink-0 text-ficium" aria-hidden />}
                         <span>{r.after ?? dash}</span>
