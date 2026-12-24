@@ -42,6 +42,7 @@ import { Overview }             from "@/institution/settings/developers/Overview
 import { TestRequests } from "@/institution/settings/developers/TestRequests";
 import { ApiCalls }             from "@/institution/settings/developers/ApiCalls";
 import { Events }               from "@/institution/settings/developers/Events";
+import { OnPremise }            from "@/institution/settings/on-premise/OnPremise";
 import { PageFrame } from "@/shared/components/PageFrame"
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -51,7 +52,7 @@ import { PageFrame } from "@/shared/components/PageFrame"
 type Part = "profile" | "documents" | "plan" | keyof typeof DEVELOPERS;
 const DEVELOPERS = {
   "developers": Overview, "api-calls": ApiCalls, "events": Events, "api-keys": ApiKeysTab, "webhooks": WebhooksTab,
-  "test-requests": TestRequests,
+  "test-requests": TestRequests, "on-premise": OnPremise,
 };
 const PARTS: Record<Part, { title: string; subtitle: string }> = {
   "profile":   { title: "Bank profile", subtitle: "Your bank as Ficium has it. To change a detail, contact your Ficium account manager." },
@@ -63,18 +64,23 @@ const PARTS: Record<Part, { title: string; subtitle: string }> = {
   "api-keys":  { title: "API keys", subtitle: "Let your own systems read requests, place bids and update deals." },
   "webhooks":  { title: "Webhooks", subtitle: "Be told in your own system when something happens here." },
   "test-requests": { title: "Test requests", subtitle: "Try your set-up from the request to the booking, without a client." },
+  "on-premise": { title: "On-premise", subtitle: "Your clients' details and documents are kept in your own database. Ficium's connector runs beside it and brings them here when your staff open them." },
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ProfileTab
 // ─────────────────────────────────────────────────────────────────────────────
 
+const WHERE_KEPT: Record<Institution["deployment_model"], string> = {
+  saas: "Kept by Ficium", paas: "In your own cloud", on_prem: "In your own database (on-premise)",
+};
+
 function ProfileTab({ institution }: { institution: Institution }) {
   const fields: [string, string][] = [
     ["Institution name",  institution.name],
     ["Legal name",        institution.legal_name],
     ["Type",              institution.institution_type.replace(/_/g, " ")],
-    ["Deployment model",  institution.deployment_model],
+    ["Client data",       WHERE_KEPT[institution.deployment_model]],
     ["Country",           institution.country],
     ["Regulator",         institution.regulator
                             ? (institution.regulator_name ? `${institution.regulator_name} (${institution.regulator})` : institution.regulator)

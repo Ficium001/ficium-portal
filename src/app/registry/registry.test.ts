@@ -86,7 +86,7 @@ describe('module registry', () => {
     ])
     expect(SETUP_NAV.map((g) => `${g.label}: ${g.items.map((i) => i.label).join(', ')}`)).toEqual([
       'People and access: Team and groups, Sign-in security',
-      'Developers: API overview, API calls, Events, API keys, Webhooks, Test requests',
+      'Developers: API overview, API calls, Events, API keys, Webhooks, Test requests, On-premise',
       'What you offer: Products and pricing, Document templates',
       'Rules and approvals: Deal workflows, Credit approval, Four-eyes controls',
       'Your bank: Bank profile, Compliance documents, Plan and usage',
@@ -96,7 +96,7 @@ describe('module registry', () => {
 
   it('keeps the addresses portal-api puts in emails and offer setup', () => {
     const setup = SETUP_NAV.flatMap((g) => g.items.map((i) => i.path)), main = MAIN_NAV.flatMap((g) => g.items.map((i) => i.path))
-    for (const p of ['/setup?section=team', '/setup?section=credit-approval', '/setup?section=documents', '/setup?section=institution&tab=webhooks', '/setup?section=institution&tab=api-keys', '/setup?section=institution&tab=api-calls']) expect(setup).toContain(p)
+    for (const p of ['/setup?section=team', '/setup?section=credit-approval', '/setup?section=documents', '/setup?section=institution&tab=webhooks', '/setup?section=institution&tab=api-keys', '/setup?section=institution&tab=api-calls', '/setup?section=institution&tab=on-premise']) expect(setup).toContain(p)
     for (const p of ['/inbox?section=credit', '/inbox?section=bids', '/inbox?section=internal', '/tasks']) expect(main).toContain(p)
   })
 })
@@ -117,6 +117,9 @@ describe('the menu', () => {
     const mine = visibleNav(MAIN_NAV, { 'inst:pipeline': true, 'inst:approvals': true })
     expect(mine.map((g) => [g.label, g.items.map((i) => i.label)])).toEqual([['Approvals', ['Credit decisions']], ['Deals', ['All deals', 'My tasks']]])
     expect(visibleNav(SETUP_NAV, {})).toEqual([])
+    const setup = (runs?: string) => visibleNav(SETUP_NAV, { 'inst:settings': true }, runs).flatMap((g) => g.items.map((i) => i.label))
+    expect(setup('on_prem')).toContain('On-premise')
+    for (const runs of ['saas', undefined]) expect(setup(runs)).not.toContain('On-premise')
   })
   it('finds a page by its name first, then by what it is about', () => {
     const first = (q: string) => findPages([...MAIN_NAV, ...SETUP_NAV], q)[0]?.page.label

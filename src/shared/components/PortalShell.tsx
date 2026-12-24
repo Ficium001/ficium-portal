@@ -20,6 +20,7 @@ import { useConnStatus, useSessionGuard } from '@/shared/shell/session'
 import { NavIcon } from '@/shared/shell/icons'
 import { PageFinder } from '@/shared/shell/PageFinder'
 import FiciumLogo from '@/shared/ui/FiciumLogo'
+import BankDataBanner from './BankDataBanner'
 import NotLiveBanner from './NotLiveBanner'
 
 const ALL_KEYS = [...new Set([...MAIN_NAV, ...SETUP_NAV].flatMap((g) => g.items.flatMap((i) => i.moduleKeys)))]
@@ -166,7 +167,7 @@ export default function PortalShell() {
   const { idleWarning, reset } = useSessionGuard(signOut)
 
   const mainNav = isBank ? visibleNav(MAIN_NAV, access.allowed) : []
-  const setupNav = isBank ? visibleNav(SETUP_NAV, access.allowed) : []
+  const setupNav = isBank ? visibleNav(SETUP_NAV, access.allowed, bank?.deployment_model) : []
   const inSetup = pathname === '/setup'
   const here = locate(inSetup ? setupNav : mainNav, pathname, search)
   const loading = groupLoading || access.isLoading
@@ -257,6 +258,7 @@ export default function PortalShell() {
           </p>
         )}
         {isBank && <NotLiveBanner />}
+        {isBank && <BankDataBanner manage={setupNav.flatMap((g) => g.items).find((i) => i.only === 'on_prem')?.path} />}
         <main id="main-content" ref={main} tabIndex={-1} className="flex-1 overflow-auto outline-hidden"><Outlet /></main>
       </div>
 

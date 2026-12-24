@@ -321,9 +321,9 @@ function Step2Documents({
 // ─────────────────────────────────────────────────────────────────────────────
 
 const DEPLOYMENT_OPTIONS = [
-  { key: "saas" as const,    label: "SaaS (Ficium hosted)", description: "Fastest setup. Ficium manages all infrastructure." },
+  { key: "saas" as const,    label: "SaaS (Ficium hosted)", description: "Fastest setup. Ficium manages all infrastructure and keeps your data." },
   { key: "paas" as const,    label: "PaaS (your cloud)",    description: "Deploy on your AWS/Azure account. More control." },
-  { key: "on_prem" as const, label: "On-premises",          description: "Run entirely within your data centre. Requires IT lead." },
+  { key: "on_prem" as const, label: "On-premise",           description: "Your clients' details and documents stay in your own Oracle, PostgreSQL, SQL Server or MySQL database. Same portal; your IT team runs one small program beside the database." },
 ];
 
 const INTEGRATION_OPTIONS = [
