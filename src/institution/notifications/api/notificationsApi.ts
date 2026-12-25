@@ -9,6 +9,11 @@ import type { PortalNotification } from '../types/notifications'
 export const getPortalNotifications = (limit = 50) =>
   portalApi.get<PortalNotification[]>(`/notifications?limit=${limit}`)
 
+export type NewRequestEmails = 'at_once' | 'daily' | 'off'
+export interface MyEmails { email: string; new_requests: NewRequestEmails }
+export const getMyEmails = () => portalApi.get<MyEmails>('/notifications/emails')
+export const chooseMyEmails = (new_requests: NewRequestEmails) => portalApi.put<MyEmails>('/notifications/emails', { new_requests })
+
 export const getPortalUnreadCount = async (): Promise<number> =>
   (await portalApi.get<{ unread: number }>('/notifications/unread-count')).unread
 

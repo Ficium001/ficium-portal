@@ -5,6 +5,7 @@
 import { useNavigate } from 'react-router-dom'
 import { BellOff } from 'lucide-react'
 import { usePortalNotifications, useMarkPortalNotifRead, useMarkAllPortalNotifsRead } from '../hooks/usePortalNotifications'
+import { MyEmails } from '../components/MyEmails'
 import type { PortalNotification, PortalNotificationKind } from '../types/notifications'
 import { SectionHeader, Btn, EmptyState, InlineAlert } from '@/institution/components/primitives'
 import { PageFrame } from '@/shared/components/PageFrame'
@@ -14,10 +15,10 @@ import { DataList, Sub, optionsFrom } from '@/shared/ui/list/DataList'
 const ABOUT: Record<PortalNotificationKind, string> = {
   bid_accepted: 'Offers', bid_rejected: 'Offers', bid_expired: 'Offers', request_closed: 'Requests', client_message: 'Messages',
   pipeline_advanced: 'Deals', pipeline_approved: 'Deals', approval_needed: 'Approvals', compliance_expiring: 'Compliance', system: 'Ficium',
-  task_assigned: 'Tasks', task_done: 'Tasks', task_late: 'Tasks',
+  task_assigned: 'Tasks', task_done: 'Tasks', task_late: 'Tasks', answer_due: 'Offers', client_update: 'Offers',
 }
 const about = (n: PortalNotification) => ABOUT[n.kind] ?? 'Ficium'
-const NEEDS_ACTION: PortalNotificationKind[] = ['approval_needed', 'compliance_expiring', 'task_assigned', 'task_late']
+const NEEDS_ACTION: PortalNotificationKind[] = ['approval_needed', 'compliance_expiring', 'task_assigned', 'task_late', 'answer_due']
 const needsAction = (n: PortalNotification) => NEEDS_ACTION.includes(n.kind) && !n.read_at
 
 export default function InstitutionNotifications() {
@@ -30,6 +31,7 @@ export default function InstitutionNotifications() {
     <PageFrame>
       <SectionHeader title="Notifications" subtitle={unread > 0 ? `${unread} unread` : 'You have read everything.'}
         actions={unread > 0 && <Btn variant="secondary" size="sm" loading={isPending} onClick={() => markAll()}>Mark all as read</Btn>} />
+      <MyEmails />
       {error ? <InlineAlert variant="error">Your notifications could not be loaded. Try again shortly.</InlineAlert> : (
         <DataList id="notifications" label="Notifications" items={items} loading={isLoading} rowKey={(n) => n.id}
           onOpen={(n) => { if (!n.read_at) markOne(n.id); if (n.link) navigate(n.link) }}

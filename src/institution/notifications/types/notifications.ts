@@ -16,6 +16,8 @@ export type PortalNotificationKind =
   | 'task_assigned'
   | 'task_done'
   | 'task_late'
+  | 'answer_due'
+  | 'client_update'
   | 'system'
 
 export interface PortalNotification {
