@@ -1,0 +1,13 @@
+{
+  "component": "ficium-portal",
+  "checks": ["Secret scan", "Typecheck, lint & build", "Semgrep SAST"],
+  "build": ["npm ci", "npm run build"],
+  "files": ["dist", "worker", "wrangler.jsonc", "scripts/write-runtime-config.mjs"],
+  "sites": [
+    {
+      "name": "bank portal",
+      "prepare": "set -a; . deploy/$TARGET.env; set +a; node scripts/write-runtime-config.mjs dist",
+      "worker": { "uat": "uat", "production": "prd" }
+    }
+  ]
+}
