@@ -42,7 +42,18 @@ export interface QuoteResult {
   repayment_share?: number | null
 }
 
-export type ClosedReason = 'another_offer' | 'withdrawn' | 'lapsed' | 'client_cancelled' | 'no_decision'
+export type ClosedReason = 'another_offer' | 'withdrawn' | 'lapsed' | 'client_cancelled' | 'no_decision' | 'bank_declined' | 'client_withdrew'
+
+/** Why a bank can't lend to a client who accepted. The client reads these words. */
+export const ANSWER_REASONS = [
+  ['repayments_too_high', 'Repayments too high for the income'],
+  ['information_unconfirmed', 'We couldn’t confirm the information'],
+  ['repayment_history', 'Repayment history'],
+  ['client_unreachable', 'We couldn’t reach the client'],
+  ['other', 'Another reason'],
+] as const
+export type AnswerReason = (typeof ANSWER_REASONS)[number][0]
+export type Answer = { answer: 'confirmed' } | { answer: 'declined'; reason: AnswerReason }
 export interface Bid {
   id: string; request_id: string; status: string; consumer_ref: string | null; client_name?: string | null
   product_label: string; pricing: Pricing; currency: string
@@ -52,6 +63,11 @@ export interface Bid {
   submitted_at: string; submitted_via: string; accept_by: string | null; bid_window_closes_at: string; updated_at: string
   version: number; can_improve: boolean; closed_reason: ClosedReason | null; withdraw_reason: string | null
   pipeline_id: string | null; identity_disclosed: boolean; disclosure: 'named' | 'anonymous'
+  /** The client took another bank's offer and waits for its answer: this one can still be accepted. */
+  on_hold: boolean
+  /** After the client accepts: by when this bank says yes or no, and what it said. */
+  answer_due_at: string | null; answer: 'confirmed' | 'declined' | 'withdrawn' | null; answer_reason: AnswerReason | null
+  money: 'arrived' | 'not_yet' | 'different' | null; money_amount: number | null
 }
 export interface ToPrice {
   request_id: string; consumer_ref: string | null; client_name?: string | null; product_code: string; product_label: string; pricing: Pricing
@@ -84,7 +100,7 @@ export interface BidDetail extends Bid {
   benefits: { title: string; value_display: string | null; is_guaranteed: boolean }[]
   timeline: TimelineItem[]
   waiting: 'bid.submit' | 'bid.improve' | 'bid.withdraw' | null
-  can: { improve: boolean; withdraw: boolean }
+  can: { improve: boolean; withdraw: boolean; answer: boolean }
 }
 export interface SendResult { action_id: string; status: 'live' | 'pending_approval'; bid_id: string | null }
 
@@ -140,6 +156,18 @@ export function useSendOffer(target: Target) {
   })
 }
 
+/** Will the bank lend to the client who accepted? Said once. */
+export function useAnswer(bidId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (a: Answer) => portalApi.post(`/marketplace/bids/${bidId}/answer`, a),
+    onSuccess: () => {
+      qc.removeQueries({ queryKey: ['bid-reveal', bidId] }) // after a no, the client's details are gone here too
+      return Promise.all([['my-bids'], ['marketplace'], ['pipelines'], ['portal-badges']].map((queryKey) => qc.invalidateQueries({ queryKey })))
+    },
+  })
+}
+
 export interface LimitRow {
   product_id: string; enabled: boolean; min_rate: number | null; max_rate: number | null; min_amount: number | null
   max_amount: number | null; min_term_months: number | null; max_term_months: number | null
@@ -159,6 +187,8 @@ export const WHY_LOST: Record<ClosedReason, { short: string; help: string }> = {
   withdrawn:        { short: 'You withdrew it', help: 'Your bank took this offer back.' },
   lapsed:           { short: 'Your offer ran out', help: 'It reached its end date before the client chose. A longer validity keeps you in the running.' },
   client_cancelled: { short: 'Client cancelled the request', help: 'Nobody won this one.' },
+  bank_declined:    { short: 'You said no', help: 'The client accepted, and your bank could not go ahead. Their details are no longer here.' },
+  client_withdrew:  { short: 'Client changed their mind', help: 'They accepted, then left before signing. Their details are no longer here.' },
   no_decision:      { short: 'Client did not choose', help: 'The time to accept passed with no offer accepted.' },
 }
 
@@ -170,6 +200,9 @@ export function money(v: number | null | undefined, ccy: string): string {
 }
 
 export const dateTime = (s: string) => new Date(s).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })
+
+/** The date a client was given for the bank's answer, always in the bank's own market: "Mon 11 Jan". */
+export const answerDay = (s: string) => new Date(s).toLocaleDateString('en-GB', { timeZone: 'Indian/Mauritius', weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')
 
 /** "2 days left", "5 h left", "Closed". */
 export function timeLeft(iso: string | null, now = Date.now()): { text: string; urgent: boolean } {

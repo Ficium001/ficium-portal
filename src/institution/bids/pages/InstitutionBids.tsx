@@ -34,7 +34,7 @@ function History({ stage, recent, total, canOpenDeal }: { stage: 'won' | 'lost';
   const h = useHistory(stage)
   const bids = [...recent, ...(h.data?.pages.flat() ?? [])]
   const more = h.data ? h.hasNextPage : total > recent.length
-  const open = (b: Bid) => (stage === 'won' && canOpenDeal && b.pipeline_id ? `/deals/${b.pipeline_id}` : `/bids/${b.id}`)
+  const open = (b: Bid) => (stage === 'won' && canOpenDeal && b.pipeline_id && (b.answer || !b.answer_due_at) ? `/deals/${b.pipeline_id}` : `/bids/${b.id}`)
   return (
     <DataList id={`bids-${stage}`} label={STAGE_LABEL[stage]} items={bids} rowKey={(b) => b.id} columns={stage === 'won' ? WON : LOST} href={open}
       search={(b) => `${b.product_label} ${who(b)}`} searchHint="Search product or client"

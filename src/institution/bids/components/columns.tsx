@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Btn } from '@/institution/components/primitives'
 import { formatRate } from '@/shared/lib/format'
 import { Sub, type Column } from '@/shared/ui/list/DataList'
-import { WHY_LOST, dateTime, headline, isCounter, money, timeLeft, type Awaiting, type Bid, type ToPrice } from '../lib/bids'
+import { WHY_LOST, answerDay, dateTime, headline, isCounter, money, timeLeft, type Awaiting, type Bid, type ToPrice } from '../lib/bids'
 
 const Left = ({ at }: { at: string | null }) => {
   const t = timeLeft(at)
@@ -52,12 +52,14 @@ const price: Column<Bid> = { key: 'price', label: 'Price', num: true, sort: (b) 
 const amount: Column<Bid> = { key: 'amount', label: 'Amount', num: true, sort: (b) => Number(b.amount_offered), cell: (b) => <>{money(b.amount_offered, b.currency)}{isCounter(b) && <Sub>Asked for {money(b.requested_amount, b.currency)}</Sub>}</> }
 
 export const LIVE: Column<Bid>[] = [
-  product<Bid>((b) => (b.version > 1 ? 'improved' : '')), price, amount,
+  product<Bid>((b) => (b.on_hold ? 'on hold' : b.version > 1 ? 'improved' : '')), price, amount,
   { key: 'left', label: 'Client can accept', sort: (b) => time(b.accept_by), cell: (b) => <Left at={b.accept_by} /> },
   { key: 'improve', label: 'Better terms', sort: (b) => (b.can_improve ? 0 : 1), cell: (b) => (b.can_improve ? 'Can be improved' : '—') },
 ]
 export const WON: Column<Bid>[] = [
   product<Bid>(), price, amount,
+  { key: 'answer', label: 'Your answer', sort: (b) => (b.answer ? Infinity : time(b.answer_due_at)),
+    cell: (b) => b.answer || !b.answer_due_at ? 'Yes' : <span className="font-semibold text-red-700">Due {answerDay(b.answer_due_at)}</span> },
   { key: 'when', label: 'Accepted', sort: (b) => time(b.updated_at), cell: (b) => dateTime(b.updated_at) },
 ]
 export const LOST: Column<Bid>[] = [

@@ -142,3 +142,45 @@ describe('one offer', () => {
     expect(post).toHaveBeenCalledWith('/marketplace/bids/b1/withdraw', { reason: 'Repriced' })
   })
 })
+
+describe('a client accepted', () => {
+  const won = { ...bid, id: 'b1', status: 'accepted', client_name: 'Priya R', answer_due_at: '2099-01-12T19:59:59Z', answer: null, on_hold: false, versions: [], allocations: [], benefits: [], waiting: null, timeline: [], can: { improve: false, withdraw: false, answer: true } }
+  const serve = (b: object) => get.mockImplementation((p: string) => Promise.resolve(p === '/marketplace/bids/b1' ? b : { full_name: 'Priya R', revealed_at: soon }))
+  const pick = async (h: HTMLElement, label: string) => {
+    const l = [...h.querySelectorAll('label')].find((x) => x.textContent?.includes(label))!
+    await act(async () => { l.querySelector('input')!.click() })
+  }
+
+  it('says no only with a reason, and sends exactly that', async () => {
+    serve(won); post.mockResolvedValue({})
+    const h = await open('/bids/b1')
+    expect(h.textContent).toContain('Answer by Mon 12 Jan')
+    expect(h.textContent).toContain('Can you lend to Priya R?')
+    expect(btn(h, 'Send answer').disabled).toBe(true)
+    await pick(h, 'No, we can’t')
+    expect(btn(h, 'Send answer').disabled).toBe(true)
+    await pick(h, 'Repayments too high for the income')
+    await act(async () => { btn(h, 'Send answer').click() }); await wait()
+    expect(post).toHaveBeenCalledExactlyOnceWith('/marketplace/bids/b1/answer', { answer: 'declined', reason: 'repayments_too_high' })
+  })
+
+  it('a yes takes no reason', async () => {
+    serve(won); post.mockResolvedValue({})
+    const h = await open('/bids/b1')
+    await pick(h, 'Yes, we’ll go ahead')
+    await act(async () => { btn(h, 'Send answer').click() }); await wait()
+    expect(post).toHaveBeenCalledExactlyOnceWith('/marketplace/bids/b1/answer', { answer: 'confirmed' })
+  })
+
+  it('nothing to answer once answered, or for somebody without the right', async () => {
+    serve({ ...won, answer: 'confirmed', money: 'different', money_amount: 280000, can: { improve: false, withdraw: false, answer: false } })
+    const h = await open('/bids/b1')
+    expect(h.textContent).not.toContain('Can you lend')
+    expect(h.textContent).toMatch(/they received MUR 280,000/)
+  })
+
+  it('another bank’s client on hold is explained', async () => {
+    serve({ ...won, status: 'submitted', on_hold: true, can: { improve: false, withdraw: true, answer: false } })
+    expect((await open('/bids/b1')).textContent).toContain('On hold. The client accepted another offer')
+  })
+})
