@@ -7,9 +7,10 @@ import { Btn, ConfirmModal, InlineAlert, SkeletonCard } from '@/institution/comp
 import { useWithdrawBid } from '@/institution/hooks/useInstitution'
 import { useModuleAccess } from '@/shared/hooks/useModuleAccess'
 import { formatRate } from '@/shared/lib/format'
+import { AnswerClient } from '../components/AnswerClient'
 import { ClientIdentity } from '../components/ClientIdentity'
 import { ClientView } from '../components/ClientView'
-import { WHY_LOST, dateTime, money, timeLeft, useBid, type BidDetail as Detail, type TimelineItem } from '../lib/bids'
+import { WHY_LOST, answerDay, dateTime, money, timeLeft, useBid, type BidDetail as Detail, type TimelineItem } from '../lib/bids'
 
 const WAITING = {
   'bid.submit': 'This offer is waiting for a second person.', 'bid.improve': 'Better terms are waiting for a second person. The client still has the current offer.',
@@ -17,7 +18,16 @@ const WAITING = {
 } as const
 
 function Standing({ b }: { b: Detail }) {
-  if (b.status === 'accepted') return <InlineAlert variant="success">The client accepted this offer.</InlineAlert>
+  if (b.status === 'accepted') {
+    if (b.answer_due_at && !b.answer) {
+      const late = new Date(b.answer_due_at).getTime() < Date.now()
+      return <InlineAlert variant="warning">The client accepted. {late ? 'Your answer was due by' : 'Answer by'} <strong className="font-semibold">{answerDay(b.answer_due_at)}</strong>. {late ? 'The client has been told, and can take another offer.' : 'The client sees this date.'}</InlineAlert>
+    }
+    if (b.money === 'not_yet') return <InlineAlert variant="warning">The client says the money hasn’t arrived. Tell them when to expect it.</InlineAlert>
+    if (b.money === 'different') return <InlineAlert variant="warning">The client says they received {money(b.money_amount, b.currency)}. Check it against your offer.</InlineAlert>
+    return <InlineAlert variant="success">{b.money === 'arrived' ? 'The client says the money arrived.' : b.answer ? 'The client accepted this offer, and you said yes.' : 'The client accepted this offer.'}</InlineAlert>
+  }
+  if (b.on_hold) return <InlineAlert variant="info"><strong className="font-semibold">On hold.</strong> The client accepted another offer and waits for that bank’s answer. If it says no, they can take yours until {b.accept_by ? dateTime(b.accept_by) : 'it ends'}.</InlineAlert>
   if (b.closed_reason) {
     const why = WHY_LOST[b.closed_reason]
     return <InlineAlert variant="info"><strong className="font-semibold">{why.short}.</strong> {why.help}{b.withdraw_reason ? ` Reason given: ${b.withdraw_reason}` : ''}</InlineAlert>
@@ -83,6 +93,7 @@ export default function BidDetail() {
           </div>
           <div className="grid lg:grid-cols-2 gap-5 items-start">
             <div className="space-y-5">
+              {b.can.answer && <AnswerClient bid={b} />}
               <section className="bg-white rounded-xl border border-line p-5">
                 <h2 className="text-[13px] font-bold text-ink mb-3">What the client sees</h2>
                 <ClientView terms={b.fee_structure} rate={b.rate} rateType={b.rate_type} amount={b.amount_offered} term={b.term_months}
