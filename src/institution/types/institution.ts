@@ -134,10 +134,14 @@ interface RequestMetadata {
   employment_type?: string | null
   years_employed?: number | null
   gross_monthly_income?: number | null
+  /** Who vouches for the income. income_verified is true only with 'checked'. */
+  income_basis?: 'told' | 'payslip_provided' | 'checked'
   income_verified?: boolean
   // DSR
   dsr_current_pct?: number | null
   dsr_post_pct?: number | null
+  /** Yearly rate used for dsr_post_pct, e.g. 0.09. */
+  dsr_example_rate?: number | null
   // Net worth
   net_worth_band?: string | null
   // Existing obligations

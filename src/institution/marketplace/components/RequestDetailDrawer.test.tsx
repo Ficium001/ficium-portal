@@ -47,3 +47,20 @@ describe("who the client is", () => {
     expect(await text({ client_name: null })).toMatch(/Anonymised.*identity not disclosed/s);
   });
 });
+
+describe("what we know, and who says so", () => {
+  const metadata = { kyc_verified: true, employment_status: "employed", years_employed: 3, gross_monthly_income: 45000, income_basis: "payslip_provided",
+    income_verified: false, existing_monthly_repayment: 5000, dsr_current_pct: 11.1, dsr_post_pct: 32.3, dsr_example_rate: 0.09 };
+  it("never calls an income checked that nobody checked", async () => {
+    const t = await text({ metadata });
+    expect(t).toContain("IdentityConfirmedChecked by Ficium");
+    expect(t).toMatch(/Pay before deductions\S* 45,000 a monthTold by the client/);
+    expect(t).toContain("PayslipProvidedNot checked by Ficium");
+    expect(t).toContain("With this loanAbout 32% of payWorked out by Ficium, at 9%");
+  });
+  it("leaves out a share that ignored interest, and an income that is not there", async () => {
+    const t = await text({ metadata: { kyc_verified: true, dsr_post_pct: 20 } });
+    expect(t).toContain("Identity");
+    expect(t).not.toMatch(/With this loan|Pay before|Payslip/);
+  });
+});
