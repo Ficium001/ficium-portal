@@ -1,9 +1,10 @@
 import { currency, locale, market } from "@/shared/lib/market";
 import { useState }        from "react";
-import { X, FileText, MessageSquare, Download, User, DollarSign, TrendingUp, Zap, Briefcase, AlertCircle, Layers } from "lucide-react";
+import { X, FileText, MessageSquare, Download, User, DollarSign, TrendingUp, Zap, AlertCircle, ListChecks, Layers } from "lucide-react";
 import RequestChat         from "@/shared/components/RequestChat";
 import type { MarketplaceRequest, LoanRecord } from "@/institution/types/institution";
 import { useBodyScrollLock } from "@/shared/hooks/useBodyScrollLock";
+import { clientFacts } from "../lib/facts";
 import { SectionLabel, DetailStat, ProfileStat } from "./MarketplacePrimitives";
 import { useDisclosedIdentity } from "@/shared/hooks/useDisclosedIdentity";
 
@@ -36,13 +37,8 @@ function useFields(r: MarketplaceRequest) {
     riskScore:        m?.risk_score         ?? r.client_risk_score,
     riskTier:         m?.risk_tier,
     kycVerified:      m?.kyc_verified,
+    facts:            clientFacts(r),
     age:              m?.age,
-    employmentStatus: m?.employment_status  ?? r.client_employment_status,
-    employmentType:   m?.employment_type,
-    yearsEmployed:    m?.years_employed,
-    grossIncome:      m?.gross_monthly_income ?? r.client_monthly_income,
-    dsrCurrent:       m?.dsr_current_pct,
-    dsrPost:          m?.dsr_post_pct,
     netWorthBand:     m?.net_worth_band,
     existingRepayment:m?.existing_monthly_repayment,
     existingBalance:  m?.existing_loan_balance,
@@ -63,10 +59,8 @@ function useFields(r: MarketplaceRequest) {
 }
 
 const accentScore = (v?: number | null) => !v ? undefined : v >= 70 ? "green" : v >= 50 ? "amber" : "red";
-const accentDSR   = (v?: number | null) => !v ? undefined : v < 40 ? "green" : v < 55 ? "amber" : "red";
 const accentTier  = (t?: string | null) => !t ? undefined : t === "A" ? "green" : t === "B" ? "amber" : "red";
 const accentLTV   = (v?: number | null) => !v ? undefined : v < 80 ? "green" : v < 90 ? "amber" : "red";
-const accentYears = (v?: number | null) => !v ? undefined : v >= 3 ? "green" : v >= 1 ? "amber" : "red";
 
 // Repayment-capacity fields (DSR, existing obligations, collateral) only make
 // sense for credit products. Showing them for a deposit or investment request
@@ -90,10 +84,8 @@ function buildPDFHtml(f: ReturnType<typeof useFields>, request: MarketplaceReque
   };
 
   const scoreColor  = (v?: number | null) => !v ? c.muted : v >= 70 ? c.green : v >= 50 ? c.amber : c.red;
-  const dsrColor    = (v?: number | null) => !v ? c.muted : v < 40 ? c.green : v < 55 ? c.amber : c.red;
   const tierColor   = (t?: string | null) => !t ? c.muted : t === "A" ? c.green : t === "B" ? c.amber : c.red;
   const tierBg      = (t?: string | null) => !t ? "#f0f0f0" : t === "A" ? c.greenBg : t === "B" ? c.amberBg : c.redBg;
-  const yearsColor  = (v?: number | null) => !v ? c.muted : v >= 3 ? c.green : v >= 1 ? c.amber : c.red;
   const ltvColor    = (v?: number | null) => !v ? c.muted : v < 80 ? c.green : v < 90 ? c.amber : c.red;
 
   const statCard = (label: string, value: string, color?: string, span?: number, big?: boolean) =>
@@ -112,6 +104,8 @@ function buildPDFHtml(f: ReturnType<typeof useFields>, request: MarketplaceReque
   const tierBadge = f.riskTier
     ? `<span style="display:inline-block;padding:4px 12px;border-radius:20px;font-size:13px;font-weight:800;background:${tierBg(f.riskTier)};color:${tierColor(f.riskTier)};">${f.riskTier}</span>`
     : "—";
+
+  const esc = (v: string) => v.replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
   const section = (title: string, body: string) =>
     `<div style="margin-bottom:28px;">
@@ -236,11 +230,9 @@ function buildPDFHtml(f: ReturnType<typeof useFields>, request: MarketplaceReque
       )}
       ${isCredit ? `
       <div style="height:10px;"></div>
-      ${grid(4,
+      ${grid(2,
         statCard("Credit Score", f.healthScore != null ? `${f.healthScore}/100` : "—", scoreColor(f.healthScore)) +
-        statCard("Affordability", f.affordScore != null ? `${f.affordScore}/100` : "—", scoreColor(f.affordScore)) +
-        statCard("DSR Current", f.dsrCurrent != null ? `${f.dsrCurrent}%` : "—", dsrColor(f.dsrCurrent)) +
-        statCard("DSR Post-Loan, Before Interest", f.dsrPost != null ? `${f.dsrPost}%` : "—", dsrColor(f.dsrPost))
+        statCard("Affordability", f.affordScore != null ? `${f.affordScore}/100` : "—", scoreColor(f.affordScore))
       )}` : ""}
       <div style="margin-top:8px;font-size:10px;color:${c.muted};">${f.shared ? "Some client details are shared with the client's agreement. The rest follow if the client accepts." : "Client identity not disclosed at this stage."}</div>
     `)}
@@ -269,13 +261,11 @@ function buildPDFHtml(f: ReturnType<typeof useFields>, request: MarketplaceReque
       ` : ""}
     `) : ""}
 
-    <!-- Employment -->
-    ${isCredit ? section("Employment", grid(3,
-      statCard("Employment Type",  fmtType(f.employmentType)) +
-      statCard("Status",           fmtType(f.employmentStatus)) +
-      statCard("Years in Role",    f.yearsEmployed != null ? `${f.yearsEmployed} yrs` : "—", yearsColor(f.yearsEmployed)) +
-      statCard("Gross Monthly Income", f.grossIncome != null ? fmt(f.grossIncome) : "—", c.ink, 3, true)
-    )) : ""}
+    ${isCredit && f.facts.length > 0 ? section("What We Know About the Client", `
+      <table style="width:100%;border-collapse:collapse;font-size:13px;">
+        ${["Item", "Answer", "Who says so"].map((h) => `<th style="text-align:left;padding:8px 0;color:${c.muted};">${h}</th>`).join("")}
+        ${f.facts.map((x) => `<tr style="border-top:1px solid ${c.border};"><td style="padding:8px 12px 8px 0;color:${c.muted};">${x.item}</td><td style="padding:8px 12px 8px 0;font-weight:700;">${esc(x.answer)}</td><td style="padding:8px 0;">${x.who}</td></tr>`).join("")}
+      </table>`) : ""}
 
     <!-- Existing Obligations - credit products only -->
     ${isCredit ? section("Existing Obligations", `
@@ -423,8 +413,25 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
                 </div>
               )}
 
-              {/* 3-col main */}
-              <div className="grid grid-cols-3 gap-5">
+              {isCredit && f.facts.length > 0 && (
+                <section>
+                  <SectionLabel icon={<ListChecks className="w-3.5 h-3.5" />} text="What we know about the client" />
+                  <table className="w-full text-[13.5px]">
+                    <thead><tr className="text-left text-[13px] text-muted border-b border-line">
+                      <th scope="col" className="py-2 pr-4 font-semibold">Item</th><th scope="col" className="py-2 pr-4 font-semibold">Answer</th><th scope="col" className="py-2 font-semibold">Who says so</th>
+                    </tr></thead>
+                    <tbody>
+                      {f.facts.map((x) => (
+                        <tr key={x.item} className="border-b border-line last:border-0">
+                          <td className="py-2.5 pr-4 text-muted">{x.item}</td><td className="py-2.5 pr-4 font-semibold text-ink">{x.answer}</td><td className="py-2.5 text-ink/80">{x.who}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+              )}
+
+              <div className={`grid gap-5 ${isCredit ? "grid-cols-2" : "grid-cols-3"}`}>
                 {/* Risk Profile */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -440,8 +447,6 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
                       <>
                         <ProfileStat label="Credit score" value={f.healthScore != null ? `${f.healthScore}/100` : "—"} accent={accentScore(f.healthScore)} />
                         <ProfileStat label="Affordability" value={f.affordScore != null ? `${f.affordScore}/100` : "—"} accent={accentScore(f.affordScore)} />
-                        <ProfileStat label="DSR current" value={f.dsrCurrent != null ? `${f.dsrCurrent}%` : "—"} accent={accentDSR(f.dsrCurrent)} />
-                        <ProfileStat label="DSR post-loan, before interest" value={f.dsrPost != null ? `${f.dsrPost}%` : "—"} accent={accentDSR(f.dsrPost)} />
                       </>
                     )}
                   </div>
@@ -454,18 +459,8 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
                   <p className="text-[13px] text-muted">{f.shared ? "The rest of the client's details follow if the client accepts your offer." : "Client identity not disclosed at this stage."}</p>
                 </div>
 
-                {/* Employment (credit) or Investment Profile (deposit/investment) */}
-                {isCredit ? (
-                  <div className="space-y-3">
-                    <SectionLabel icon={<Briefcase className="w-3.5 h-3.5" />} text="Employment" />
-                    <div className="grid grid-cols-1 gap-2">
-                      <ProfileStat label="Employment type"     value={fmtType(f.employmentType)} />
-                      <ProfileStat label="Status"              value={fmtType(f.employmentStatus)} />
-                      <ProfileStat label="Years in current role" value={f.yearsEmployed != null ? `${f.yearsEmployed} yrs` : "—"} accent={accentYears(f.yearsEmployed)} />
-                      <ProfileStat label="Gross monthly income" value={f.grossIncome != null ? fmt(f.grossIncome) : "—"} />
-                    </div>
-                  </div>
-                ) : (
+                {/* Investment Profile (deposit/investment) */}
+                {!isCredit && (
                   <div className="space-y-3">
                     <SectionLabel icon={<TrendingUp className="w-3.5 h-3.5" />} text="Investment Profile" />
                     <div className="grid grid-cols-1 gap-2">
