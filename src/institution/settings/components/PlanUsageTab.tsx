@@ -14,6 +14,8 @@ export interface Entitlement {
   billing_model: string
   metered_unit:  string | null
   entitled:      boolean
+  /** Every bank has it, always and at no extra charge (portal-api db/136). */
+  in_every_package?: boolean
   status:        string | null
   plan_tier:     string | null
   valid_from:    string | null
@@ -71,8 +73,8 @@ export function PlanUsageTab() {
                 {e.plan_tier && <div className="text-[13px] text-muted">{e.plan_tier} plan</div>}
               </Td>
               <Td><StatusBadge status={s.tone} label={s.label} /></Td>
-              <Td>{BILLING_LABELS[e.billing_model] ?? e.billing_model}</Td>
-              <Td>{e.entitled ? `${fmtDate(e.valid_from)} – ${e.valid_to ? fmtDate(e.valid_to) : 'open-ended'}` : '—'}</Td>
+              <Td>{e.in_every_package ? 'No extra charge' : BILLING_LABELS[e.billing_model] ?? e.billing_model}</Td>
+              <Td>{e.in_every_package ? 'Always' : e.entitled ? `${fmtDate(e.valid_from)} – ${e.valid_to ? fmtDate(e.valid_to) : 'open-ended'}` : '—'}</Td>
               <Td>
                 {lines.length
                   ? lines.map((l) => `${Number(l.quantity).toLocaleString(locale())} ${UNIT_LABELS[l.unit] ?? l.unit}`).join(', ')

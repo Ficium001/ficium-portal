@@ -37,6 +37,14 @@ describe('PlanUsageTab', () => {
     expect(text).toContain('Pay per use')
   })
 
+  it('shows a module in every package as always included, at no extra charge', async () => {
+    api.get.mockImplementation((p: string) => Promise.resolve(p.includes('usage') ? []
+      : [{ ...base, module_code: 'DEALS', module_name: 'Deals', billing_model: 'flat', in_every_package: true, plan_tier: null, valid_from: null }]))
+    await render()
+    const cells = [...el.querySelectorAll('td')].map((c) => c.textContent)
+    expect(cells).toEqual(['Deals', 'Included', 'No extra charge', 'Always', 'None'])
+  })
+
   it('says so when the plan cannot load', async () => {
     api.get.mockRejectedValue(new Error('boom'))
     await render()
