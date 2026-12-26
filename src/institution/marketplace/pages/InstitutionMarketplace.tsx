@@ -63,6 +63,8 @@ const COLUMNS: Column<MarketplaceRequest>[] = [
   { key: "bids", label: "Bids so far", num: true, sort: (r) => r.bid_count ?? 0, cell: (r) => r.bid_count ?? 0 },
   { key: "closes", label: "Closes in", sort: (r) => (msLeft(r) > 0 ? msLeft(r) : null), cell: (r) => <Closes r={r} /> },
 ];
+/** A bank with its own copy of the API sees its own offers only, so there is nothing to count. */
+const COLUMNS_OWN_COPY = COLUMNS.filter((c) => c.key !== "bids");
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Market intelligence strip
@@ -133,7 +135,7 @@ export default function InstitutionMarketplace() {
         tabs={[{ key: "open", label: "Requests", badge: open || undefined }, { key: "rates", label: "Market rates" }]} />
       <div role="tabpanel" id={`requests-panel-${tab}`} aria-labelledby={`requests-tab-${tab}`} className="mt-5">
         {tab === "rates" ? <MarketRates /> : (
-          <DataList id="requests" label="Requests" loading={isLoading} items={requests} rowKey={(r) => r.id} columns={COLUMNS}
+          <DataList id="requests" label="Requests" loading={isLoading} items={requests} rowKey={(r) => r.id} columns={requests.some((r) => r.bid_count === null) ? COLUMNS_OWN_COPY : COLUMNS}
             search={(r) => `${nameOf(r)} ${r.client_name ?? ""} ${r.consumer_ref ?? r.client_ref ?? ""}`} searchHint="Search product or client"
             initialSort={{ key: "closes", dir: "asc" }} quiet={(r) => msLeft(r) <= 0} onOpen={setDetailRequest}
             filters={[

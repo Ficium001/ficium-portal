@@ -191,7 +191,8 @@ export interface MarketplaceRequest {
   status: 'open' | 'bidding' | 'closed' | 'accepted' | 'cancelled' | 'expired'
   bid_window_opens_at?: string
   bid_window_closes_at: string
-  bid_count?: number
+  /** Null for a bank with its own copy: it cannot see the other banks' offers. */
+  bid_count?: number | null
   source?: string
   created_at: string
   // Legacy flat fields (app-DB fallback path — keep for compatibility)
