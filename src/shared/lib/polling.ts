@@ -36,13 +36,14 @@ export const poll60s = pollWhenVisible(60_000)
  */
 export function useInvalidateOnVisible(queryKey: QueryKey): void {
   const queryClient = useQueryClient()
+  const key = JSON.stringify(queryKey)
   useEffect(() => {
     const handler = () => {
       if (document.visibilityState === 'visible') {
-        void queryClient.invalidateQueries({ queryKey })
+        void queryClient.invalidateQueries({ queryKey: JSON.parse(key) as QueryKey })
       }
     }
     document.addEventListener('visibilitychange', handler)
     return () => document.removeEventListener('visibilitychange', handler)
-  }, [queryClient, JSON.stringify(queryKey)])
+  }, [queryClient, key])
 }

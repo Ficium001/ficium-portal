@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import FiciumLogo from '@/shared/ui/FiciumLogo'
 
@@ -25,6 +26,16 @@ export function PageNotFound() {
   const navigate = useNavigate()
   return <Problem title="Page not found" text="Check the address, or start again from the dashboard."
     action="Go to the dashboard" onAction={() => navigate('/dashboard')} />
+}
+
+/** Ficium does not answer. Nobody is signed out for that. */
+export function Unreachable({ onRetry }: { onRetry: () => void }) {
+  useEffect(() => {
+    window.addEventListener('online', onRetry)
+    return () => window.removeEventListener('online', onRetry)
+  }, [onRetry])
+  return <Problem title="We can’t reach Ficium" text="You’re still signed in. Check your connection and try again."
+    action="Try again" onAction={onRetry} />
 }
 
 export function PageFailed() {

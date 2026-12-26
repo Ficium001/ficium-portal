@@ -20,6 +20,14 @@ export class PortalApiError extends Error {
   }
 }
 
+/** Nobody waits for ever: a call that gets no answer ends, and says so in words. */
+const LIMIT_MS = { read: 30_000, write: 60_000, upload: 180_000 }
+const noAnswer = (e: unknown): never => {
+  throw new Error(e instanceof DOMException && e.name === "TimeoutError"
+    ? "This is taking too long. Try again."
+    : "We can’t reach Ficium. Check your connection and try again.")
+}
+
 interface ErrorBody {
   detail?: string | { msg?: string }[] | { message?: string }
   message?: string
@@ -52,13 +60,14 @@ async function request<T>(
   }
 
   const res = await fetch(`${API_URL}${path}`, {
+    signal: AbortSignal.timeout(init.method ? LIMIT_MS.write : LIMIT_MS.read),
     ...init,
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
       ...init.headers,
     },
-  })
+  }).catch(noAnswer)
 
   if (res.status === 401) {
     // Token was rejected by the API itself (not just locally expired).
@@ -91,7 +100,8 @@ export const portalApi = {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` }, // no Content-Type: browser sets boundary
       body: form,
-    })
+      signal: AbortSignal.timeout(LIMIT_MS.upload),
+    }).catch(noAnswer)
     if (res.status === 401) { await signOut(); throw new PortalApiError(401, "Session expired") }
     if (!res.ok) throw await errorFrom(res)
     return res.json() as Promise<T>
@@ -102,8 +112,8 @@ export const portalApi = {
     const token = await getValidAccessToken()
     if (!token) { await signOut(); throw new PortalApiError(401, "Session expired") }
     const res = await fetch(`${API_URL}${path}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
+      headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(LIMIT_MS.write),
+    }).catch(noAnswer)
     if (res.status === 401) { await signOut(); throw new PortalApiError(401, "Session expired") }
     if (!res.ok) throw await errorFrom(res)
     return res.blob()

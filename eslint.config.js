@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', 'api']),  // Vercel serverless fns — plain JS, no TS rules
+  globalIgnores(['dist']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
@@ -21,6 +21,7 @@ export default defineConfig([
     rules: {
       // ── Errors (hard failures) ───────────────────────────────────────────
       'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-unused-vars': ['error', {
         argsIgnorePattern: '^_',
@@ -44,10 +45,6 @@ export default defineConfig([
       // Third-party lib (react-hook-form) returns non-memoizable functions;
       // this is an upstream limitation, not a bug in our code.
       'react-hooks/incompatible-library': 'off',
-
-      // exhaustive-deps is enforced at review time; auto-disabling here avoids
-      // false positives on stable-reference patterns (data ?? [] etc).
-      'react-hooks/exhaustive-deps': 'off',
 
       // immutability is aspirational — off until we adopt Immer/Zustand patterns.
       'react-hooks/immutability': 'off',

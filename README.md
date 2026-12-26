@@ -1,116 +1,54 @@
-# ficium-portal
+# Ficium Portal
 
-Institution-facing React SPA for the Ficium platform. Serves both institution users (banks, fintechs) and Ficium platform staff. One URL; the portal type is detected from the authenticated user.
+Where banks work: they see requests, make offers, approve them with a second person, and carry accepted deals to booking.
+Ficium's own staff use the admin sites (`ficium-admin`) instead.
 
-**Production:** `ficium-portal.vercel.app` · **Stack:** React + Vite + TypeScript + Tailwind · **Auth:** ficium-auth RS256 JWT
+| | |
+|---|---|
+| Address | [portal-uat.ficium.net](https://portal-uat.ficium.net) (UAT), and one for each bank: `<bank>.portal-uat.ficium.net` |
+| Pages | React 19, TypeScript, Vite 8, Tailwind 4, React Query 5 |
+| Sign-in | Keycloak, one realm for each bank, with a second factor. Through a small Worker (`worker/index.ts`) |
+| Data | `ficium-portal-api` and nothing else |
+| Hosting | Cloudflare Workers. Settings in Doppler |
 
----
-
-## Quick start
+## Start
 
 ```bash
-npm install
-cp .env.example .env
-# set VITE_PORTAL_API_URL, VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY
-npm run dev
+npm ci
+cp .env.example .env    # which API to use
+npm run dev             # http://localhost:5173
 ```
 
-### Build
+That shows the public pages. Signing in needs two more things: the Worker (`npm run build && npx wrangler dev --env uat`,
+with the secrets from [INSTALLATION.md](INSTALLATION.md) in `.dev.vars`), and a Keycloak that knows your address. UAT's only
+knows UAT, so run your own from `ficium-identity`.
 
-```bash
-npm run build   # tsc -b && vite build
-```
+Before you push: `npx tsc -b && npm run lint && npm test && npm run build`. CI runs the same, and more.
 
-> Always run `npm run build` before pushing. `tsc -b` enforces `noUnusedLocals`, `erasableSyntaxOnly`, and `verbatimModuleSyntax` — a clean `--noEmit` can still fail the Vercel build.
+## Where things are
 
-> **Git authorship:** commits must use `kishan.jeebun@ficium.net` as author — Vercel rejects other authors.
-
----
-
-## Environment variables
-
-| Variable | Notes |
+| Folder | What |
 |---|---|
-| `VITE_PORTAL_API_URL` | ficium-portal-api base URL (`https://ficium-portal-api-production.up.railway.app`) |
-| `VITE_SUPABASE_URL` | Institution Supabase project URL |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase anon key (for cross-project marketplace reads) |
+| `src/app` | Routes, and the registry that builds the menus from each module's manifest ([ADDING_A_MODULE.md](docs/ADDING_A_MODULE.md)) |
+| `src/institution/<module>` | One folder for each module: requests, offers, approvals, deals, setup… |
+| `src/public/esign` | The page a signer opens from an email. No sign-in |
+| `src/shared` | What modules share. `shared/lib/portalApi.ts` makes every call, `shared/ui` is the design system |
+| `worker` | Sign-in with Keycloak. The refresh token never reaches the page |
 
----
+## Rules
 
-## Auth flow
+- **The API decides.** The menu hides what a person's group may not use, but the API and the database refuse it.
+- **A change is a request.** Whatever matters needs a second person. Nobody approves their own.
+- **"Can't reach" is not "signed out".** Only Keycloak saying so ends a session (`shared/lib/ficiumAuth.ts`). When Ficium
+  does not answer, the page says that and waits.
+- **No bank by name in the code.** What differs between banks is a setting.
 
-1. `UnifiedLogin` posts credentials to ficium-auth via `src/shared/lib/ficiumAuth.ts` (`signIn`)
-2. RS256 token stored in `sessionStorage`
-3. `GET /institutions/me` detects whether user is institution member or platform admin
-4. Routed accordingly — institution workspace or admin panel
-5. `PortalRoute` guards all authenticated routes
-6. `PortalShell` reads display name from JWT payload, resolves nav modules via `GET /members/my-group`
+## More
 
-Key files: `ficiumAuth.ts` (token lifecycle), `portalApi.ts` (authenticated fetch), `UnifiedLogin.tsx`, `PortalRoute.tsx`, `PortalShell.tsx`.
-
----
-
-## Data sources
-
-**Via ficium-portal-api** (institution schema, RLS enforced):
-- `useMyInstitution`, `useMyRole`, `useInstitutionUsers`
-- `usePendingActions`, `useApproveAction`, `useRejectAction`
-- `useSubmitBid` (maker), `useWebhooks`, `useAuditEvents`
-- All pipeline and document management hooks
-
-**Via Supabase directly** (cross-project reads from Ficium App DB):
-- `useMarketplace` — open consumer requests
-- `useMyBids` — institution's own bids
-- `useProducts` — product catalogue
-
----
-
-## Institution bid flow
-
-1. Maker goes to Marketplace → sees open consumer requests
-2. Clicks "Bid" → fills rate, amount, term → `POST /approvals/submit { action: 'bid.submit' }`
-3. Checker opens Inbox → Bids → reviews → `POST /approvals/{id}/approve`
-4. Portal DB `marketplace.bid` row created atomically
-5. `trg_bid_notify` fires → consumer notified via pg_net → Vercel → Resend email
-
----
-
-## Documentation
-
-| Doc | Scope |
+| | |
 |---|---|
-| `README.md` | This file |
-| `ARCHITECTURE.md` | Portal-specific architecture (services, flows, data split, security) |
-| `DATABASE.md` | Portal DB schema — institution, marketplace, governance, catalog schemas |
-| `DESIGN.md` | UX, navigation-as-RBAC, design system, component patterns |
-| `INSTALLATION.md` | Environment setup and configuration |
-| `docs/platform/` | **Cross-repo platform docs** — full data dictionary (both DBs), full API reference, functional spec, security model. Kept identical across all three repos. |
-
----
-
-## Project layout
-
-```
-src/
-  shared/
-    lib/          ficiumAuth.ts, portalApi.ts, supabase.ts
-    pages/        UnifiedLogin.tsx
-    components/   PortalRoute.tsx, PortalShell.tsx, RegisterShell.tsx
-    ui/           Button, Card, Field, dashboard kit
-  institution/
-    hooks/        useInstitution.ts (all data fetching)
-    marketplace/  Request list + bid submission
-    bids/         Bid management
-    approvals/    Maker-checker approval queue
-    pipeline/     Loan pipeline tracker
-    products/     Product catalogue
-    team/         Members + groups
-    settings/     Institution settings
-    auth/         Institution onboarding
-  admin/
-    hooks/        useAdmin.ts
-    institutions/ Institution management
-    users/        User management
-    audit/        Platform audit log
-  app/            routes.tsx, query-client.ts
-```
+| [ARCHITECTURE.md](ARCHITECTURE.md) | How it fits together |
+| `ficium-portal-api` | The API and the database |
+| `ficium-infra`, `docs/architecture` and `docs/adr` | The whole platform, and why it is built this way |
+| `ficium-docs` | The Knowledge Centre: every table and column, and process flowcharts |
+| [docs/archive](docs/archive/README.md) | How it was. Not maintained |

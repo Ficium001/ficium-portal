@@ -159,7 +159,7 @@ export default function PortalShell() {
   const name = (typeof token?.display_name === 'string' && token.display_name) || email.split('@')[0] || 'User'
 
   const signOut = useCallback(async () => {
-    await ficiumSignOut()
+    await ficiumSignOut(true)
     qc.clear()
     navigate('/login?signedout=1')
   }, [navigate, qc])

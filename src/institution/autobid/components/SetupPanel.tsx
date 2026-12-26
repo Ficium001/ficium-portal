@@ -5,7 +5,7 @@
  * second person approves; switching OFF is instant (Overview).
  */
 import { currency, locale } from '@/shared/lib/market'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Send, Check, X, KeyRound, PlugZap } from 'lucide-react'
 import { ChangeRows } from '@/institution/components/ChangeTable'
 import { Btn, ConfirmModal, FormField, InlineAlert, StatusBadge, inputCls } from '@/institution/components/primitives'
@@ -166,12 +166,13 @@ export function SetupPanel({ o }: { o: AutobidOverview }) {
     max_bids_per_day: c.max_bids_per_day, max_amount_per_day: c.max_amount_per_day, product_codes: c.product_codes,
   }
   const [draft, setDraft] = useState<ConfigFields>(live)
+  // The live setting changed (approved, paused): start again from it.
+  const [version, setVersion] = useState(c.version)
+  if (version !== c.version) { setVersion(c.version); setDraft(live) }
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
   const propose = useProposeConfig()
-  // Reload the form when the live setting changes (approved, paused).
-  useEffect(() => { setDraft(live) }, [c.version])
 
   const set = <K extends keyof ConfigFields>(k: K, v: ConfigFields[K]) => setDraft((d) => ({ ...d, [k]: v }))
   const rows = changeRows(live, draft)
