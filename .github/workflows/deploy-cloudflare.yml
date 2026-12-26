@@ -1,18 +1,11 @@
-name: Deploy to Cloudflare (UAT)
+name: Worker secrets (UAT)
 
-# Builds once and deploys the static site to its UAT Worker on every push to
-# main (ficium-infra ADR 0007). Per-environment values come from
-# deploy/uat.env, committed because every value in it is public (it ends up in
-# the browser). Secrets, all synced from Doppler to this repo:
-#   CLOUDFLARE_WORKERS_TOKEN (ficium-deploy/uat): publishes Workers and nothing else.
-#   KC_CLIENT_SECRET, SESSION_KEY (ficium-portal/uat, GitHub environment 'uat'): set on the Worker as
-#   Worker secrets for Keycloak sign-in (/auth/*, ADR 0008 step 2e). Doppler has
-#   no Cloudflare Workers sync, so this job is the bridge. Never echoed.
-# Production gets its own job (release tag + approval) when production exists.
+# By hand, after changing a sign-in secret in Doppler (ficium-portal/uat, GitHub environment 'uat'): deploys the
+# site from this branch and sets KC_CLIENT_SECRET, SESSION_KEY and KC_CLIENT_SECRET_ROOT on its Worker (/auth/*,
+# ADR 0008 step 2e). Every merge is delivered by deliver.yml, which leaves these secrets as they are.
+# CLOUDFLARE_WORKERS_TOKEN (ficium-deploy/uat) publishes Workers and nothing else. Never echoed.
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

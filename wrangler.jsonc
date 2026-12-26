@@ -6,7 +6,8 @@
 //
 // Settings: KC_ISSUER and KC_CLIENT_ID are public (below). KC_CLIENT_SECRET and
 // SESSION_KEY are Worker secrets synced from Doppler (ficium-portal/<env>); never
-// put them here. Until both secrets exist, /auth/* answers 404 and nothing changes.
+// put them here. Without both nobody could sign in, so a deploy that would leave the
+// site without them fails ("required"). To set them: Actions, Worker secrets (UAT).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "ficium-portal",
@@ -23,6 +24,7 @@
   "env": {
     "uat": {
       "name": "ficium-portal-uat",
+      "secrets": { "required": ["KC_CLIENT_SECRET", "SESSION_KEY"] },
       // Each bank's own address, <slug>.portal-uat.ficium.net (ADR 0009): one custom domain
       // per bank (Cloudflare creates its DNS record and certificate, free). Add a line when a
       // bank is provisioned; switch to one wildcard route + Advanced Certificate Manager once
@@ -39,6 +41,7 @@
     },
     "prd": {
       "name": "ficium-portal-prd",
+      "secrets": { "required": ["KC_CLIENT_SECRET", "SESSION_KEY"] },
       // Banks' own addresses (<slug>.portal.ficium.net, ADR 0009): one custom domain each, as in uat.
       "routes": [{ "pattern": "portal.ficium.net", "custom_domain": true }],
       "vars": {
