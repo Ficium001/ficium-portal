@@ -35,8 +35,8 @@ export function useUploadDealDocument(pipelineId: string) {
 export function useReviewDealDocument(pipelineId: string) {
   const refresh = useRefreshDeal(pipelineId)
   return useMutation({
-    mutationFn: ({ docId, action, note }: { docId: string; action: 'verify' | 'reject' | 'waive'; note?: string }) =>
-      reviewDealDocument(pipelineId, docId, action, note),
-    onSuccess: refresh,
+    mutationFn: ({ docId, action, note, seen }: { docId: string; action: 'verify' | 'reject' | 'waive'; note?: string; seen?: string | null }) =>
+      reviewDealDocument(pipelineId, docId, action, note, seen),
+    onSettled: refresh,   // also after a refusal: it may be because a new file arrived
   })
 }

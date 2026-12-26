@@ -17,9 +17,10 @@ export async function uploadDealDocument(pid: string, docId: string, file: File)
   })
 }
 
+/** `seen`: when the file on screen arrived. The client may replace it until it is verified, so the answer must be about this one. */
 export const reviewDealDocument = (
-  pid: string, docId: string, action: 'verify' | 'reject' | 'waive', note?: string,
-) => portalApi.post<DealDocument>(`${base(pid)}/${docId}/${action}`, { note })
+  pid: string, docId: string, action: 'verify' | 'reject' | 'waive', note?: string, seen?: string | null,
+) => portalApi.post<DealDocument>(`${base(pid)}/${docId}/${action}`, { note, seen_uploaded_at: seen ?? undefined })
 
 export const dealDocumentFileUrl = (pid: string, docId: string) =>
   portalApi.get<{ url: string; file_name: string }>(`${base(pid)}/${docId}/file`)

@@ -56,6 +56,18 @@ describe('DealChecklist', () => {
     expect(buttons()).toEqual(expect.arrayContaining(['Verify', 'Reject', 'Replace file']))
   })
 
+  it('verifies the file on screen, and shows the new one when it was replaced meanwhile', async () => {
+    const at = '2026-12-26T09:30:00.123456+00:00'
+    await render([doc({ status: 'received', file_name: 'old.pdf', uploaded_at: at })])
+    get.mockResolvedValue([doc({ status: 'received', file_name: 'new.pdf', uploaded_at: '2026-12-26T10:00:00+00:00' })])
+    post.mockRejectedValue(new Error('A new file arrived since you opened this. Look at it first.'))
+    await act(async () => { [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Verify')!.click() })
+    for (let i = 0; i < 3; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    expect(post).toHaveBeenCalledWith('/pipelines/p1/documents/d1/verify', { note: undefined, seen_uploaded_at: at })
+    expect(host.textContent).toContain('A new file arrived')
+    expect(host.textContent).toContain('new.pdf')
+  })
+
   it('says when a document has left the workflow, and lets it be waived', async () => {
     await render([doc({ still_asked: false }), doc({ id: 'd2', name: 'Old', still_asked: false, status: 'verified' })])
     expect(host.textContent?.match(/No longer in this workflow/g)).toHaveLength(1)
