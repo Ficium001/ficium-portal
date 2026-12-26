@@ -41,4 +41,21 @@ describe("write-runtime-config", () => {
     const r = run({ ...ok, VITE_AUTH_URL: "https://auth-uat.ficium.net", VITE_AUTH_MODE: "keycloak" });
     expect(r.out).not.toContain("auth");
   });
+
+  const own = { ...ok, BANKS_OWN_API: "absa, mcb", BANK_API_URL: "https://{bank}-api-uat.ficium.net", BANK_HOST_SUFFIX: ".portal-uat.ficium.net" };
+  it("names the banks with their own copy, and writes nothing about it when there are none", () => {
+    expect(run(own).out).toContain('"banksOwnApi": [\n    "absa",\n    "mcb"\n  ]');
+    expect(run({ ...own, BANKS_OWN_API: "" }).out).not.toContain("bankApiUrl");
+  });
+
+  it.each([
+    ["somebody else's host", { BANK_API_URL: "https://{bank}-api.example.com" }],
+    ["one address for all", { BANK_API_URL: "https://api-uat.ficium.net" }],
+    ["no address", { BANK_API_URL: "" }],
+    ["http", { BANK_API_URL: "http://{bank}-api-uat.ficium.net" }],
+    ["no portal address", { BANK_HOST_SUFFIX: "" }],
+    ["a name that is not one", { BANKS_OWN_API: "absa,Big Bank" }],
+  ])("refuses %s", (_what, over) => {
+    expect(run({ ...own, ...over }).ok).toBe(false);
+  });
 });
