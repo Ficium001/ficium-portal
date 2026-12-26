@@ -17,6 +17,18 @@ const KEYS = {
   apiUrl: { env: "VITE_PORTAL_API_URL", kind: "url", required: true },
 };
 
+/** Banks with their own copy of the API (src/shared/lib/config.ts). All three, or none. */
+function ownCopies(env) {
+  const banks = (env.BANKS_OWN_API ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (!banks.length) return {};
+  const pattern = (env.BANK_API_URL ?? "").trim().replace(/\/$/, ""), suffix = (env.BANK_HOST_SUFFIX ?? "").trim();
+  for (const b of banks) if (!/^[a-z][a-z0-9-]{1,28}[a-z0-9]$/.test(b) || b === "shared") fail(`BANKS_OWN_API: "${b}" is not a bank`);
+  // Only our own hosts: the page's content security policy allows no others, and a sign-in goes with every call.
+  if (!/^https:\/\/\{bank\}[a-z0-9-]*\.ficium\.net$/.test(pattern)) fail("BANK_API_URL must be https://{bank}....ficium.net");
+  if (!/^\.[a-z0-9.-]+\.ficium\.net$/.test(suffix)) fail("BANK_HOST_SUFFIX must be .<something>.ficium.net");
+  return { banksOwnApi: [...new Set(banks)], bankApiUrl: pattern, bankHostSuffix: suffix };
+}
+
 function checkEnum(name, value, values) {
   if (!values.includes(value)) fail(`${name} must be one of ${values.join(", ")}`);
   return value;
@@ -65,6 +77,7 @@ for (const [key, spec] of Object.entries(KEYS)) {
     : spec.kind === "enum" ? checkEnum(spec.env, value, spec.values)
     : checkPublishableKey(spec.env, value);
 }
+Object.assign(out, ownCopies(process.env));
 
 const body =
   "// Generated at deploy by scripts/write-runtime-config.mjs. Public values only.\n" +
