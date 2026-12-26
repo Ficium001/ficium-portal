@@ -5,6 +5,7 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { SETUP_SECTIONS } from '@/app/registry/select'
 import { SETUP_NAV, visibleNav } from '@/app/registry/nav'
+import { useMyInstitution } from '@/institution/hooks/useInstitution'
 import { useModulesAccess } from '@/shared/hooks/useModuleAccess'
 import { PageFrame } from '@/shared/components/PageFrame'
 import { NavIcon } from '@/shared/shell/icons'
@@ -15,12 +16,13 @@ const KEYS = [...new Set(SETUP_SECTIONS.map((s) => s.moduleKey))]
 export default function InstitutionSetup() {
   const [params] = useSearchParams()
   const access = useModulesAccess(KEYS)
+  const { data: bank } = useMyInstitution()
   if (access.isLoading) return <PageFrame><SkeletonCard /></PageFrame>
 
   const section = SETUP_SECTIONS.find((s) => s.key === params.get('section') && access.allowed[s.moduleKey])
   if (section) return <div key={section.key}>{section.element}</div>
 
-  const groups = visibleNav(SETUP_NAV, access.allowed)
+  const groups = visibleNav(SETUP_NAV, access.allowed, bank?.deployment_model)
   return (
     <PageFrame>
       <SectionHeader title="Setup" subtitle="How your bank works on Ficium." />

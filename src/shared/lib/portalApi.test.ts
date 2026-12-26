@@ -1,7 +1,9 @@
 /** What a caller gets for an empty answer and for each kind of refusal. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+const noted = vi.hoisted(() => vi.fn<(headers: Headers) => void>())
 vi.mock('./ficiumAuth', () => ({ getValidAccessToken: async () => 'token', signOut: vi.fn() }))
+vi.mock('./bankData', () => ({ noteBankData: noted }))
 
 import { portalApi } from './portalApi'
 
@@ -25,6 +27,12 @@ describe('portalApi', () => {
     expect(await refusal()).toBe('Field required. Input should be a valid URL')
     answer(403, { detail: { code: 'module_not_licensed', message: 'Module is not licensed for this institution.' } })
     expect(await refusal()).toBe('Module is not licensed for this institution.')
+  })
+
+  it('passes on what an on-premise bank’s own database said, also with an error', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 503, headers: { 'Ficium-Bank-Data': 'not_reachable' } })))
+    await refusal()
+    expect(noted.mock.lastCall?.[0].get('Ficium-Bank-Data')).toBe('not_reachable')
   })
 
   it('gives the request id to quote when the fault is ours', async () => {

@@ -20,6 +20,7 @@ export const settingsModule: ModuleManifest = {
       { tab: 'api-keys', group: 'developers', label: 'API keys', iconKey: 'KeyRound', about: 'Let your own systems read requests, place bids and update deals.', words: 'developer token core banking' },
       { tab: 'webhooks', group: 'developers', label: 'Webhooks', iconKey: 'Webhook', about: 'Be told in your system when something happens here.', words: 'endpoint signing secret' },
       { tab: 'test-requests', group: 'developers', label: 'Test requests', iconKey: 'FlaskConical', about: 'Try your set-up from the request to the booking, without a client.', words: 'sandbox simulate demo trial training dummy' },
+      { tab: 'on-premise', group: 'developers', label: 'On-premise', iconKey: 'Database', only: 'on_prem', about: 'Connect the database of your own that your clients’ details are kept in.', words: 'connector oracle postgresql sql server mysql own data centre fingerprint' },
     ],
   }],
 }

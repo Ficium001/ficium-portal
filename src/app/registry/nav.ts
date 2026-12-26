@@ -40,7 +40,7 @@ const SETUP_GROUPS: { id: SetupGroup; label: string }[] = [
 const SETUP_PAGES = SETUP_SECTIONS.flatMap((s) => [
   { group: s.group, path: `/setup?section=${s.key}`, label: s.label, about: s.about, iconKey: s.iconKey, words: s.words, moduleKeys: [s.moduleKey] },
   ...(s.pages ?? []).map((p) => ({
-    group: p.group, path: `/setup?section=${s.key}&tab=${p.tab}`, label: p.label, about: p.about, iconKey: p.iconKey, words: p.words, moduleKeys: [s.moduleKey],
+    group: p.group, path: `/setup?section=${s.key}&tab=${p.tab}`, label: p.label, about: p.about, iconKey: p.iconKey, words: p.words, only: p.only, moduleKeys: [s.moduleKey],
   })),
 ])
 
@@ -58,9 +58,9 @@ export const NAV_BADGES: readonly Countable[] = MAIN_NAV.flatMap((g) => g.items)
   .filter((i): i is NavPage & { useBadge: (enabled: boolean) => number } => !!i.useBadge)
   .map((i) => ({ key: i.path, moduleKeys: i.moduleKeys, useCount: i.useBadge }))
 
-/** Only the pages this person may open. */
-export const visibleNav = (nav: readonly NavGroup[], allowed: Record<string, boolean>): NavGroup[] =>
-  nav.map((g) => ({ ...g, items: g.items.filter((i) => i.moduleKeys.some((k) => allowed[k])) })).filter((g) => g.items.length > 0)
+/** Only the pages this person may open, and that are of use to a bank that runs this way. */
+export const visibleNav = (nav: readonly NavGroup[], allowed: Record<string, boolean>, runs?: string): NavGroup[] =>
+  nav.map((g) => ({ ...g, items: g.items.filter((i) => i.moduleKeys.some((k) => allowed[k]) && (!i.only || i.only === runs)) })).filter((g) => g.items.length > 0)
 
 /** Which entry an address belongs to: the one that agrees with most of it. A record belongs to its list. */
 export function locate(nav: readonly NavGroup[], pathname: string, search: string): { group: string; page: NavPage } | null {

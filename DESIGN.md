@@ -161,8 +161,13 @@ Security decisions that the design must honour:
   set per environment in Vercel. No secrets in the bundle beyond the Supabase
   anon (publishable) key, which is designed to be public and is gated by RLS.
 - **Lift-and-shift.** Because the three backend URLs are injected at build time,
-  pointing the Portal at a client-cloud or on-prem deployment of ficium-auth /
-  ficium-portal-api is a configuration change, not a code change.
+  pointing the Portal at a client-cloud deployment of ficium-portal-api is a
+  configuration change, not a code change.
+- **On-premise banks use this same portal.** Only their clients' details and
+  documents are elsewhere, in the bank's own database (ficium-infra ADR 0010).
+  Setup › On-premise connects it (`settings/on-premise`). While it does not
+  answer, portal-api says so in the header `Ficium-Bank-Data` and every page
+  shows a notice (`shared/lib/bankData.ts`).
 
 ---
 

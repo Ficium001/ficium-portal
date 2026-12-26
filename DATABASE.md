@@ -182,9 +182,10 @@ identity spaces so RLS resolves correctly.
 
 ## 7. Portability (lift-and-shift)
 
-`ficium-portal-api` is built to run against three database substrates without a
-schema rewrite: Supabase (SaaS, current), the client's managed Postgres, or
-on-prem Postgres. The portability seam is **`db/000_auth_shim.sql`** (in the
+`ficium-portal-api` is built to run against Supabase (current) or any managed
+Postgres without a schema rewrite. An on-premise bank does not get this
+database: it keeps its clients in its own, whatever make that is, and
+references stand here (ficium-infra ADR 0010). The portability seam is **`db/000_auth_shim.sql`** (in the
 `ficium-portal-api` repo): on non-Supabase Postgres it recreates the
 `auth.uid()` / `auth.jwt()` helpers and the `authenticated` role that Supabase
 provides natively, so **every RLS policy and `SECURITY DEFINER` function in this

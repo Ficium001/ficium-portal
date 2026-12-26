@@ -28,6 +28,7 @@ const META: ActionMeta = {
   "webhook.create":             { label: "Webhook added",          risk: "high"   },
   "webhook.update":             { label: "Webhook changed",        risk: "high"   },
   "api_key.create":             { label: "API key created",        risk: "high"   },
+  "connector.approve":          { label: "Your database connected", risk: "high"  },
   "settings.update":            { label: "Settings updated",       risk: "medium" },
   "institution.modules_update": { label: "Modules updated",        risk: "high"   },
   // Products & benefits
@@ -118,6 +119,12 @@ export default function InstitutionDualControl() {
     <>
       <ApprovalQueue scope="internal" title="Team and setup" meta={META}
         subtitle="Changes to people, keys, webhooks and settings take effect only after a second person approves them."
+        extra={(a) => a.action_category === "connector.approve" && !a.is_mine && a.action_status === "pending" && (
+          <p className="text-[13.5px] text-ink">
+            Ask whoever runs the connector to read you the fingerprint from its own screen, by phone or in person. Approve only
+            if every character is the same: this program will receive your clients' details.
+          </p>
+        )}
         onApproved={(a) => { void followUp(a); }} />
       {outcome && <OutcomeModal outcome={outcome} onClose={() => setOutcome(null)} />}
     </>

@@ -41,6 +41,8 @@ interface PageWords {
   iconKey: string
   /** Other words people may look for it by. */
   words?:  string
+  /** Only for banks that run this way (Institution.deployment_model). */
+  only?:   'on_prem'
 }
 
 /** A menu item. Shown if the user holds ANY of moduleKeys. */

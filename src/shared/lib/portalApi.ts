@@ -4,6 +4,7 @@
 // Attaches the Keycloak access token from sessionStorage and
 // auto-refreshes the token if near expiry.
 // =============================================================
+import { noteBankData } from "./bankData"
 import { config } from "./config"
 import { getValidAccessToken, signOut } from "./ficiumAuth"
 
@@ -68,6 +69,7 @@ async function request<T>(
     throw new PortalApiError(401, "Session expired")
   }
 
+  noteBankData(res.headers)
   if (!res.ok) throw await errorFrom(res)
   if (res.status === 204) return undefined as T     // done, nothing to say (deletes)
   return res.json() as Promise<T>
@@ -93,6 +95,7 @@ export const portalApi = {
       body: form,
     })
     if (res.status === 401) { await signOut(); throw new PortalApiError(401, "Session expired") }
+    noteBankData(res.headers)
     if (!res.ok) throw await errorFrom(res)
     return res.json() as Promise<T>
   },
@@ -105,6 +108,7 @@ export const portalApi = {
       headers: { Authorization: `Bearer ${token}` },
     })
     if (res.status === 401) { await signOut(); throw new PortalApiError(401, "Session expired") }
+    noteBankData(res.headers)
     if (!res.ok) throw await errorFrom(res)
     return res.blob()
   },
