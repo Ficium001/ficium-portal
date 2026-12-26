@@ -101,7 +101,7 @@ function DocRow({ doc, pipelineId, readOnly, asked }: { doc: DealDocument; pipel
   async function act(action: 'verify' | 'reject' | 'waive', n?: string) {
     setError(null)
     try {
-      await review.mutateAsync({ docId: doc.id, action, note: n })
+      await review.mutateAsync({ docId: doc.id, action, note: n, seen: doc.uploaded_at })
       setNoteFor(null); setNote('')
     } catch (e) { fail(e) }
   }
