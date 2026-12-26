@@ -3,7 +3,7 @@
  * A row opens beside the list: why it failed, what to do, and the call to make again. No bodies and
  * no query values are kept, so none are shown.
  */
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ExternalLink, ListTree } from 'lucide-react'
 import { useApiKeys } from '@/institution/hooks/useInstitution'
@@ -71,7 +71,8 @@ export function ApiCalls() {
 
   // A request id finds one call: show it, not a list of one.
   const only = rows.length === 1 && rows[0]!.request_id === q ? rows[0]! : null
-  useEffect(() => { if (only) setOpen(only) }, [only?.id])
+  const [found, setFound] = useState<number | null>(null)
+  if ((only?.id ?? null) !== found) { setFound(only?.id ?? null); if (only) setOpen(only) }
 
   return (
     <div>

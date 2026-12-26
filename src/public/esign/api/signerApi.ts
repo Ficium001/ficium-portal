@@ -34,9 +34,10 @@ export interface CeremonyState {
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
+    signal: AbortSignal.timeout(60_000),
     ...init,
     headers: { 'Content-Type': 'application/json', ...init.headers },
-  })
+  }).catch(() => { throw new SignerApiError(0, 'We can’t reach Ficium. Check your connection and try again.') })
   if (!res.ok) {
     let message = `Request failed (${res.status})`
     try {

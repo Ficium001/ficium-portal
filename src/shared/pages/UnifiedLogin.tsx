@@ -52,15 +52,15 @@ async function detectUserType(): Promise<UserType> {
 // Page
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Errors the Worker reports on /login?error=… after a Keycloak sign-in.
+// Why somebody is back here, on /login?error=…: from the Worker after a Keycloak sign-in, or from PortalRoute (no_access).
 const SIGNIN_ERRORS: Record<string, string> = {
   signin_cancelled:   'Sign-in was cancelled.',
   signin_expired:     'Your sign-in took too long or was interrupted. Please try again.',
   signin_failed:      'Sign-in could not be completed. Please try again.',
   signin_unavailable: 'The sign-in service is unavailable. Please try again shortly.',
   mfa_required:       'Sign-in needs the code from your authenticator app. Please try again.',
+  no_access:          'Your account has not been provisioned for portal access. Contact your administrator.',
 }
-const NOT_PROVISIONED = 'Your account has not been provisioned for portal access. Contact your administrator.'
 
 export default function UnifiedLogin() {
   const navigate  = useNavigate()
@@ -69,12 +69,12 @@ export default function UnifiedLogin() {
 
   const [loading,      setLoading]     = useState(false)
   const [error,        setError]       = useState<string | null>(
-    () => SIGNIN_ERRORS[new URLSearchParams(window.location.search).get('error') ?? ''] ?? null,
+    () => SIGNIN_ERRORS[new URLSearchParams(location.search).get('error') ?? ''] ?? null,
   )
   // If already signed in, detect and redirect.
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    if (params.get('signedout') === '1') return
+    const params = new URLSearchParams(location.search)
+    if (params.get('signedout') === '1' || params.get('error') === 'no_access') return
 
     // The Worker's cookie may hold a session even with nothing in this tab.
     let cancelled = false
@@ -86,11 +86,11 @@ export default function UnifiedLogin() {
         navigate(from ?? '/dashboard', { replace: true })
       } else {
         await ficiumSignOut()
-        if (!cancelled) setError(NOT_PROVISIONED)
+        if (!cancelled) setError(SIGNIN_ERRORS.no_access!)
       }
-    })
+    }).catch(() => { if (!cancelled) setError(SIGNIN_ERRORS.signin_unavailable!) })
     return () => { cancelled = true }
-  }, [navigate, from])
+  }, [navigate, from, location.search])
 
   return (
     <main className="min-h-dvh grid lg:grid-cols-2 bg-white">

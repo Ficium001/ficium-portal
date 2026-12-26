@@ -21,8 +21,8 @@ import { OfferFields } from '../components/OfferFields'
 
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value)
-  const key = JSON.stringify(value)
-  useEffect(() => { const t = setTimeout(() => setV(value), ms); return () => clearTimeout(t) }, [key, ms])
+  const json = JSON.stringify(value)      // a new object with the same content is not a change
+  useEffect(() => { const t = setTimeout(() => setV(JSON.parse(json) as T), ms); return () => clearTimeout(t) }, [json, ms])
   return v
 }
 

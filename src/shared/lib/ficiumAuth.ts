@@ -22,29 +22,46 @@ export function startSignIn(returnTo = '/dashboard'): void {
   window.location.assign(`/auth/login?return=${encodeURIComponent(returnTo)}`)
 }
 
-function clearLocal(): void {
+/** Sent on `window` when the session ended by itself: PortalRoute then shows the sign-in page. */
+export const SIGNED_OUT = 'ficium:signed-out'
+
+function clearLocal(chosen = false): void {
+  const had = hasSession() && !chosen
   sessionStorage.removeItem('ficium_at')
   sessionStorage.removeItem('ficium_at_exp')
   sessionStorage.removeItem(SESSION_CONTEXT_KEY)
+  if (had) window.dispatchEvent(new Event(SIGNED_OUT))
 }
 
-/** The caller's bank, role and name as portal-api resolved them. */
-async function loadSession(token: string): Promise<void> {
+/** The sign-in service did not answer. That says nothing about the session, so nobody is signed out for it. */
+export class SignInUnreachable extends Error {
+  constructor() {
+    super('We can’t reach Ficium. Check your connection and try again.')
+    this.name = 'SignInUnreachable'
+  }
+}
+
+/** The caller's bank, role and name as portal-api resolved them. False when it did not answer and nothing is known
+ *  from before: without them somebody with an account would read that they have none. */
+async function loadSession(token: string): Promise<boolean> {
   try {
-    const res = await fetch(`${API_URL}/session`, { headers: { Authorization: `Bearer ${token}` } })
+    const res = await fetch(`${API_URL}/session`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) })
     if (res.ok) sessionStorage.setItem(SESSION_CONTEXT_KEY, JSON.stringify(await res.json()))
-    else sessionStorage.removeItem(SESSION_CONTEXT_KEY)
-  } catch { /* keep the previous context; the next refresh retries */ }
+    else if (res.status < 500) sessionStorage.removeItem(SESSION_CONTEXT_KEY)
+    if (res.status < 500) return true
+  } catch { /* the next refresh asks again */ }
+  return sessionStorage.getItem(SESSION_CONTEXT_KEY) !== null
 }
 
 // ── Logout ────────────────────────────────────────────────────
-export async function signOut(): Promise<void> {
+/** `chosen`: the person pressed Sign out, or was away too long. The caller decides where they go. */
+export async function signOut(chosen = false): Promise<void> {
   try {
     await fetch('/auth/logout', {
-      method: 'POST', credentials: 'same-origin', headers: { 'X-Ficium-Auth': '1' },
+      method: 'POST', credentials: 'same-origin', headers: { 'X-Ficium-Auth': '1' }, signal: AbortSignal.timeout(10_000),
     })
   } catch { /* best effort */ }
-  clearLocal()
+  clearLocal(chosen)
 }
 
 // ── Token refresh ─────────────────────────────────────────────
@@ -55,41 +72,47 @@ let _refreshInFlight: Promise<string | null> | null = null
 // Circuit breaker — once a refresh attempt fails, stop retrying for a
 // cooldown window so a dead/rejected refresh cookie can't flood the
 // auth server with concurrent 401s on every render.
-const REFRESH_COOLDOWN_MS = 10_000
-let _refreshFailedAt: number | null = null
+const COOLDOWN_MS = { refused: 10_000, unreachable: 2_000 }
+let _failed: { how: keyof typeof COOLDOWN_MS; at: number } | null = null
 
 /** Test-only: module state has no other reset hook between tests. */
 export function __resetRefreshCircuitForTests(): void {
-  _refreshFailedAt = null
+  _failed = null
 }
 
+/** A new token, or null when the session is over. Throws SignInUnreachable when nobody can say. */
 async function doRefresh(): Promise<string | null> {
+  let status: number
   try {
     const res = await fetch('/auth/refresh', {
-      method: 'POST', credentials: 'same-origin', headers: { 'X-Ficium-Auth': '1' },
+      method: 'POST', credentials: 'same-origin', headers: { 'X-Ficium-Auth': '1' }, signal: AbortSignal.timeout(15_000),
     })
-    if (!res.ok) {
-      _refreshFailedAt = Date.now()
-      clearLocal()
-      return null
+    status = res.status
+    if (res.ok) {
+      const data = await res.json()
+      if (!(await loadSession(data.access_token))) throw new SignInUnreachable()
+      sessionStorage.setItem('ficium_at', data.access_token)
+      sessionStorage.setItem('ficium_at_exp', String(Date.now() + data.expires_in * 1000))
+      _failed = null
+      return data.access_token
     }
-    const data = await res.json()
-    sessionStorage.setItem('ficium_at', data.access_token)
-    sessionStorage.setItem('ficium_at_exp', String(Date.now() + data.expires_in * 1000))
-    await loadSession(data.access_token)
-    _refreshFailedAt = null
-    return data.access_token
-  } catch {
-    _refreshFailedAt = Date.now()
-    return null
+  } catch { status = 0 }
+  // The Worker answers 401 when the session is over, and 502 when Keycloak did not answer.
+  if (status < 400 || status >= 500 || status === 408 || status === 429) {
+    _failed = { how: 'unreachable', at: Date.now() }
+    throw new SignInUnreachable()
   }
+  _failed = { how: 'refused', at: Date.now() }
+  clearLocal()
+  return null
 }
 
 export async function refreshToken(): Promise<string | null> {
   // Circuit open — a refresh just failed; don't hammer the auth server
   // again until the cooldown elapses. Concurrent callers fail fast.
-  if (_refreshFailedAt && Date.now() - _refreshFailedAt < REFRESH_COOLDOWN_MS) {
-    return null
+  if (_failed && Date.now() - _failed.at < COOLDOWN_MS[_failed.how]) {
+    if (_failed.how === 'refused') return null
+    throw new SignInUnreachable()
   }
   // Dedup concurrent callers onto a single in-flight request.
   if (!_refreshInFlight) {
@@ -109,9 +132,10 @@ export async function getValidAccessToken(): Promise<string | null> {
   // No token in this tab yet (new tab, reload, just back from sign-in):
   // the Worker's cookie may still hold a session.
   if (!token) return refreshToken()
-  // Refresh if less than 60s remaining
-  if (Date.now() > exp - 60_000) return refreshToken()
-  return token
+  if (Date.now() <= exp - 60_000) return token
+  // Less than a minute left: ask for a new one, and use up this one if nobody answers.
+  try { return await refreshToken() }
+  catch (e) { if (Date.now() < exp) return token; throw e }
 }
 
 // ── Check if session exists ───────────────────────────────────

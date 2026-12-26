@@ -97,3 +97,18 @@ describe("ficiumAuth in Keycloak mode", () => {
     expect(Object.keys(auth)).not.toContain("authMode")
   })
 })
+
+describe("when Ficium does not answer", () => {
+  it("a token without the person's bank and role is not kept: they would read that they have no access", async () => {
+    replies["/auth/refresh"] = () => new Response(JSON.stringify({ access_token: jwt({ sub: "u1" }), expires_in: 300 }))
+    replies["https://api.test/session"] = () => new Response("{}", { status: 503 })
+    const auth = await load()
+    await expect(auth.getValidAccessToken()).rejects.toThrow(auth.SignInUnreachable)
+    expect(sessionStorage.length).toBe(0)
+
+    replies["https://api.test/session"] = () => new Response(JSON.stringify(SESSION))
+    auth.__resetRefreshCircuitForTests()
+    expect(await auth.getValidAccessToken()).toBe(jwt({ sub: "u1" }))
+    expect(auth.getTokenPayload()!.user_role).toBe("institution_admin")
+  })
+})

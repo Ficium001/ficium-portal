@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { Navigate, Outlet, useLocation } from "react-router-dom"
-import { getTokenPayload, getValidAccessToken } from "@/shared/lib/ficiumAuth"
+import { getTokenPayload, getValidAccessToken, signOut, SIGNED_OUT } from "@/shared/lib/ficiumAuth"
 import { portalApi, PortalApiError } from "@/shared/lib/portalApi"
+import { Unreachable } from "@/shared/pages/Problem"
 
 // Shape returned by GET /institutions/me
 interface MeResponse {
@@ -12,7 +13,7 @@ interface MeResponse {
   suspension_reason:  string | null
 }
 
-type State = "loading" | "ok" | "unauthed" | "no_access" | "suspended"
+type State = "loading" | "ok" | "unauthed" | "no_access" | "suspended" | "unreachable"
 
 // Module-level cache — survives re-renders and route changes for the session.
 // Keyed by the JWT sub so a new login always re-checks.
@@ -37,100 +38,66 @@ function Spinner() {
   )
 }
 
+/** Who is signed in and what their bank may do. Throws when nobody can say. */
+async function check(): Promise<{ state: State; reason?: string }> {
+  if (!(await getValidAccessToken())) return { state: "unauthed" }
+  const role = getTokenPayload()?.user_role
+  if (role === "admin" || role === "super_admin") return { state: "ok" }
+  try {
+    const me = await portalApi.get<MeResponse>("/institutions/me")
+    if (me.user_type === "admin") return { state: "ok" }
+    if (!me.institution_id) return { state: "no_access" }
+    if (me.suspended_at) return { state: "suspended", reason: me.suspension_reason ?? "" }
+    // Not approved yet: the whole portal is open for setting up; the marketplace stays
+    // closed (portal-api db/086) and NotLiveBanner says so on every page.
+    return { state: "ok" }
+  } catch (err) {
+    if (err instanceof PortalApiError && err.status === 401) return { state: "unauthed" }
+    if (err instanceof PortalApiError && err.status === 403) return { state: "no_access" }
+    throw err
+  }
+}
+
 export default function PortalRoute() {
   const location   = useLocation()
-  const [state, setState]                 = useState<State>(_cachedState ?? "loading")
+  const [state, setState]                 = useState<State>(() => _cachedState ?? "loading")
   const [suspendReason, setSuspendReason] = useState(_cachedSuspendReason)
-  const checking = useRef(false)
+  const [attempt, setAttempt]             = useState(0)
+  const again = useCallback(() => { setState("loading"); setAttempt((n) => n + 1) }, [])
 
+  // Once per sign-in, not on every route change.
   useEffect(() => {
-    // Get current JWT sub to detect user switches
-    const payload = getTokenPayload()
-    const currentSub = payload?.sub as string | undefined ?? null
-
-    // Cache hit — same user, result already known, skip network call entirely
-    if (_cachedState && _cachedSub === currentSub) {
-      setState(_cachedState)
-      setSuspendReason(_cachedSuspendReason)
-      return
-    }
-
-    // Prevent duplicate in-flight checks on rapid navigation
-    if (checking.current) return
-    checking.current = true
-
+    const sub = (getTokenPayload()?.sub as string | undefined) ?? null
+    if (_cachedState && _cachedSub === sub) { setState(_cachedState); setSuspendReason(_cachedSuspendReason); return }
+    clearCache()
     let cancelled = false
-
-    async function check() {
-      // 1. Fast local check — no network if token is absent
-      const token = await getValidAccessToken()
-      if (!token) {
-        clearCache()
-        if (!cancelled) setState("unauthed")
-        checking.current = false
-        return
-      }
-
-      // 2. Try to resolve from JWT claims first — avoids network for clear cases
-      const p = getTokenPayload()
-      const role = p?.user_role as string | undefined
-          // For admin roles, no need to hit the network
-      if (role === "admin" || role === "super_admin") {
-        _cachedSub   = currentSub
-        _cachedState = "ok"
-        if (!cancelled) setState("ok")
-        checking.current = false
-        return
-      }
-
-      // 3. Institution users: must verify approval/suspension status once per session
-      try {
-        const me = await portalApi.get<MeResponse>("/institutions/me")
-        if (cancelled) { checking.current = false; return }
-
-        let resolved: State = "ok"
-        let reason = ""
-
-        if (me.user_type === "admin") {
-          resolved = "ok"
-        } else if (!me.institution_id) {
-          resolved = "no_access"
-        } else if (me.suspended_at) {
-          resolved = "suspended"
-          reason = me.suspension_reason ?? ""
-        }
-        // Not approved yet: the whole portal is open for setting up; the marketplace stays
-        // closed (portal-api db/086) and NotLiveBanner says so on every page.
-
-        // Cache the result for subsequent route changes
-        _cachedSub          = currentSub
-        _cachedState        = resolved
+    check().then(async ({ state: found, reason = "" }) => {
+      if (cancelled) return
+      if (found === "ok" || found === "suspended") {
+        _cachedSub = (getTokenPayload()?.sub as string | undefined) ?? null
+        _cachedState = found
         _cachedSuspendReason = reason
-
-        setSuspendReason(reason)
-        setState(resolved)
-      } catch (err) {
-        if (cancelled) { checking.current = false; return }
-        clearCache()
-        if (err instanceof PortalApiError && err.status === 401) {
-          setState("unauthed")
-        } else if (err instanceof PortalApiError && err.status === 403) {
-          setState("no_access")
-        } else {
-          setState("unauthed")
-        }
       }
-      checking.current = false
-    }
-
-    check()
+      // Without the session the sign-in page would send them straight back here.
+      if (found === "no_access") await signOut(true)
+      if (cancelled) return
+      setSuspendReason(reason)
+      setState(found)
+    }, () => { if (!cancelled) setState("unreachable") })
     return () => { cancelled = true }
-  // Only re-run when the JWT sub changes (new login), NOT on every route change
+  }, [attempt])
+
+  // The session ended while somebody was working: to the sign-in page, and back here afterwards.
+  useEffect(() => {
+    const on = () => { clearCache(); setState((s) => (s === "ok" ? "unauthed" : s)) }
+    window.addEventListener(SIGNED_OUT, on)
+    return () => window.removeEventListener(SIGNED_OUT, on)
   }, [])
 
-  if (state === "loading")   return <Spinner />
-  if (state === "unauthed")  return <Navigate to="/login" state={{ from: location }} replace />
-  if (state === "no_access") return <Navigate to="/login" replace />
+  if (state === "loading")     return <Spinner />
+  if (state === "unreachable") return <Unreachable onRetry={again} />
+  if (state === "unauthed")    return <Navigate to="/login" state={{ from: location }} replace />
+  if (state === "no_access")   return <Navigate to="/login?error=no_access" replace />
 
   if (state === "suspended") return (
     <div className="min-h-screen bg-white flex items-center justify-center p-6">
