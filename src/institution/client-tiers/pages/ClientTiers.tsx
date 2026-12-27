@@ -10,6 +10,7 @@ import { locale } from '@/shared/lib/market'
 import { portalApi } from '@/shared/lib/portalApi'
 import { conditionWords, productName, type Policy, type TiersVersion } from '../lib/tiers'
 import { TIERS_KEY, useClientTiers } from '../hooks'
+import { NetWorthRanges } from '../components/NetWorthRanges'
 import { TiersEditor } from '../components/TiersEditor'
 
 const day = (s: string) => new Date(s).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })
@@ -123,6 +124,8 @@ export default function ClientTiers() {
           <p className="mt-1.5 text-[13.5px] text-muted">When you change your tiers, these rules follow the new meaning of each letter. Check them first.</p>
         </section>
       )}
+
+      <NetWorthRanges />
 
       {open === 'history' && <History onClose={() => setOpen(null)} />}
       {open === 'back' && (

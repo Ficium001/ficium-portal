@@ -46,6 +46,8 @@ export interface Vocabulary {
   tier_names?: Record<string, string>
   /** The bank's sections by key, when it uses them. */
   sections?:  Record<string, string>
+  /** Where the bank's own net worth ranges start: the only amounts a rule can compare net worth with. */
+  net_worth_limits?: number[]
   grid?:       { max_bands: number; max_term_months: number }
   margin_pct?: { min: number; max: number }
   /** Catalogue product id for each product name ("mortgage" -> the Home Loan product). */

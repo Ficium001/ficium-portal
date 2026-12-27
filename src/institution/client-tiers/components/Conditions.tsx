@@ -2,7 +2,7 @@
  
 import { Trash2 } from 'lucide-react'
 import { inputCls } from '@/institution/components/primitives'
-import { currency } from '@/shared/lib/market'
+import { currency, locale } from '@/shared/lib/market'
 import { newCond, optionName, type DraftCond, type Field } from '../lib/tiers'
 
 /** The shared input without its full width, so a condition fits on one line. */
@@ -29,6 +29,17 @@ export function Chips({ all, on, label, name, onChange, off = [] }: {
   )
 }
 
+/** An amount to type, or one of a few to choose from. */
+export function Amount({ label, value, choices, onChange }: { label: string; value: string; choices?: number[]; onChange: (v: string) => void }) {
+  if (!choices) return <input className={`${small} w-28 tabular-nums`} inputMode="decimal" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} />
+  return (
+    <select className={small} aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="" disabled>Choose</option>
+      {[0, ...choices].map((x) => <option key={x} value={x}>{x.toLocaleString(locale())}</option>)}
+    </select>
+  )
+}
+
 export function ConditionRow({ c, fields, onChange, onRemove }: { c: DraftCond; fields: Field[]; onChange: (c: DraftCond) => void; onRemove: () => void }) {
   const f = fields.find((x) => x.field === c.field) ?? fields[0]!
   const unit = f.unit === 'pct' ? '%' : f.unit === 'years' || f.unit === 'months' ? f.unit : f.unit === 'money' ? currency() : ''
@@ -43,10 +54,9 @@ export function ConditionRow({ c, fields, onChange, onRemove }: { c: DraftCond; 
           <select className={small} aria-label="Comparison" value={c.op} onChange={(e) => onChange({ ...c, op: e.target.value as DraftCond['op'] })}>
             <option value="gte">at least</option><option value="lte">at most</option><option value="between">between</option>
           </select>
-          <input className={`${small} w-28 tabular-nums`} inputMode="decimal" aria-label={c.op === 'between' ? 'From' : 'Value'} value={c.a}
-                 onChange={(e) => onChange({ ...c, a: e.target.value })} />
+          <Amount label={c.op === 'between' ? 'From' : 'Value'} value={c.a} choices={f.choices} onChange={(a) => onChange({ ...c, a })} />
           {c.op === 'between' && <><span className="text-[13px] text-muted">and</span>
-            <input className={`${small} w-28 tabular-nums`} inputMode="decimal" aria-label="To" value={c.b} onChange={(e) => onChange({ ...c, b: e.target.value })} /></>}
+            <Amount label="To" value={c.b} choices={f.choices} onChange={(b) => onChange({ ...c, b })} /></>}
           <span className="text-[13px] text-muted">{unit}</span>
         </>
       )}

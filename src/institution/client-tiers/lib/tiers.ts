@@ -8,7 +8,9 @@ export interface Policy {
   /** One set of rules per group of products. A tier without an entry isn't used there; [] is "everyone else". */
   criteria: { products: string[]; rules: Record<string, Condition[]> }[]
 }
-export interface Field { field: string; kind: 'num' | 'str' | 'bool'; unit?: 'money' | 'pct' | 'years' | 'months'; label: string; options?: string[] }
+export interface Field { field: string; kind: 'num' | 'str' | 'bool'; unit?: 'money' | 'pct' | 'years' | 'months'; label: string; options?: string[]
+  /** The only amounts it can be compared with (net worth: the bank's own limits). */
+  choices?: number[] }
 
 export type Seen = Condition & { actual?: unknown }
 /** A client's tier for this bank, and why. code null: in none of the bank's tiers, or no tier for this product. */
@@ -63,7 +65,7 @@ const LABELS: Record<string, [string, Field['unit']?]> = {
   ltv_pct: ['Loan as a share of the property or vehicle', 'pct'], existing_monthly_repayment: ['Repays each month today', 'money'],
   employment_status: ['Work'], employment_type: ['Type of contract'], income_basis: ['Proof of income'], income_currency: ['Paid in'],
   product: ['Product'], amount: ['Amount asked for', 'money'], term_months: ['Length', 'months'], currency: ['Currency asked for'], tier: ['Client tier'],
-  net_worth_band: ['Net worth'], collateral_type: ['Security'], kyc_verified: ['Identity confirmed'], has_existing_loans: ['Has other loans'],
+  net_worth: ['Net worth', 'money'], collateral_type: ['Security'], kyc_verified: ['Identity confirmed'], has_existing_loans: ['Has other loans'],
 }
 const labelOf = (f: string) => LABELS[f]?.[0] ?? f.replace(/_/g, ' ')
 
@@ -122,7 +124,7 @@ export const letter = (i: number) => String.fromCharCode(65 + i)
 const LOWER_IS_BETTER = new Set(['dsr_post_pct', 'dsr_current_pct', 'ltv_pct', 'existing_monthly_repayment'])
 export const newCond = (f: Field): DraftCond => ({
   field: f.field, op: f.kind === 'num' ? (LOWER_IS_BETTER.has(f.field) ? 'lte' : 'gte') : f.kind === 'bool' ? 'eq' : 'in',
-  a: f.kind === 'bool' ? 'true' : '', b: '', many: [],
+  a: f.kind === 'bool' ? 'true' : f.choices?.length ? String(f.choices[f.choices.length - 1]) : '', b: '', many: [],
 })
 
 export function condDraft(c: Condition): DraftCond {

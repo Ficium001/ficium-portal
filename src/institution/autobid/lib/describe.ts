@@ -11,7 +11,7 @@ type Told = Pick<RuleVersion, 'predicate' | 'action' | 'guardrails'>
 interface Fact { key: string; label: string; value: string }
 export interface Row { field: string; before: string | null; after: string | null }
 
-const MONEY = new Set(['amount', 'gross_monthly_income', 'existing_monthly_repayment', 'target_amount', 'monthly_contribution'])
+const MONEY = new Set(['amount', 'gross_monthly_income', 'existing_monthly_repayment', 'target_amount', 'monthly_contribution', 'net_worth'])
 
 type Names = Record<string, string>
 function word(field: string, v: unknown, sections: Names): string {

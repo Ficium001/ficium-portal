@@ -22,7 +22,7 @@ export const FIELD_LABELS: Record<string, string> = {
   dsr_post_pct: 'Debt service ratio after, at this rule’s price (%)',
   has_existing_loans: 'Has existing loans',
   existing_monthly_repayment: 'Existing monthly repayment',
-  net_worth_band: 'Net worth band',
+  net_worth: 'Net worth',
   affordability_score: 'Affordability score',
   age: 'Age',
   collateral_type: 'Collateral type',
