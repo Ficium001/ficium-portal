@@ -44,6 +44,8 @@ export interface Vocabulary {
   /** The tiers this bank uses: its own if it set them (Setup › Client tiers), otherwise Ficium's A to D. */
   risk_tiers: string[]
   tier_names?: Record<string, string>
+  /** The bank's sections by key, when it uses them. */
+  sections?:  Record<string, string>
   grid?:       { max_bands: number; max_term_months: number }
   margin_pct?: { min: number; max: number }
   /** Catalogue product id for each product name ("mortgage" -> the Home Loan product). */

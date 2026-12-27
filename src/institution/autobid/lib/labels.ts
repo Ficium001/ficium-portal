@@ -8,6 +8,7 @@ export const FIELD_LABELS: Record<string, string> = {
   term_months: 'Term (months)',
   currency: 'Currency',
   risk_tier: 'Client tier',
+  section: 'Section of your bank',
   ficium_score: 'Ficium score',
   kyc_verified: 'Identity verified',
   income_verified: 'Income checked by Ficium',

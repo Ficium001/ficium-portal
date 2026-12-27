@@ -79,6 +79,7 @@ export default function BidDetail() {
               <p className="text-[13.5px] text-muted mt-1">
                 {b.client_name ?? `Client ${b.consumer_ref}`} asked for {money(b.requested_amount, b.currency)} over {b.requested_term_months} months
               </p>
+              {b.section_name && <p className="text-[13.5px] text-muted mt-0.5">{b.section_name}{b.looked_after_by && `, looked after by ${b.looked_after_by}`}</p>}
             </div>
             <div className="flex flex-wrap gap-2">
               {b.pipeline_id && canOpenDeal && <Btn onClick={() => navigate(`/deals/${b.pipeline_id}`)}>Open the deal</Btn>}

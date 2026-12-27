@@ -18,6 +18,7 @@ import { toFees, toRows, type FeeRow } from '@/institution/lib/fees'
 import { Btn, FormField, InlineAlert, Modal, inputCls } from '@/institution/components/primitives'
 import { PortalApiError } from '@/shared/lib/portalApi'
 import { useAutobidOverview, useCreateRule, useNewVersion, usePreview, useReferenceRateCodes, useRuleTemplate } from '../hooks/useAutobid'
+import { Chips } from '@/institution/client-tiers/components/Conditions'
 import { FIELD_LABELS, OP_LABELS, TIER_OP_LABELS, productLabel } from '../lib/labels'
 import { RulePreview } from './RulePreview'
 import { RateGridEditor, emptyGrid, fromGrid, toGrid, type GridDraft } from './RateGridEditor'
@@ -274,16 +275,16 @@ export function RuleBuilder({
                   <select className={`${inputCls} w-auto`} aria-label="Field" value={c.field}
                           onChange={(e) => {
                             const nf = fieldChoices.find((x) => x.field === e.target.value)!
-                            setCond(i, { field: nf.field, op: nf.ops[0], value: '', value2: '', values: [] })
+                            setCond(i, { field: nf.field, op: nf.field === 'section' ? 'in' : nf.ops[0], value: '', value2: '', values: [] })
                           }}>
                     {fieldChoices.map((x) => <option key={x.field} value={x.field}>{FIELD_LABELS[x.field] ?? x.field}</option>)}
                   </select>
-                  <select className={`${inputCls} w-auto`} aria-label="Operator" value={c.op}
+                  {c.field !== 'section' && <select className={`${inputCls} w-auto`} aria-label="Operator" value={c.op}
                           onChange={(e) => setCond(i, { op: e.target.value as Op, values: [] })}>
                     {f.ops.map((o) => (
                       <option key={o} value={o}>{(kind === 'tier' && TIER_OP_LABELS[o]) || OP_LABELS[o]}</option>
                     ))}
-                  </select>
+                  </select>}
                   {kind === 'tier' && c.op !== 'in' && (
                     <select className={`${inputCls} w-auto`} aria-label="Value" value={c.value}
                             onChange={(e) => setCond(i, { value: e.target.value })}>
@@ -297,7 +298,9 @@ export function RuleBuilder({
                       <option value="">—</option><option value="true">Yes</option><option value="false">No</option>
                     </select>
                   )}
-                  {(kind === 'num' || kind === 'str') && c.op !== 'in' && (
+                  {c.field === 'section' && <Chips all={Object.keys(vocabulary.sections ?? {})} on={c.op === 'in' ? c.values : [c.value]} label="Sections" name={(k) => vocabulary.sections?.[k] ?? k}
+                    onChange={(values) => setCond(i, { op: 'in', value: '', values })} />}
+                  {(kind === 'num' || kind === 'str') && c.op !== 'in' && c.field !== 'section' && (
                     <input className={`${inputCls} w-36`} aria-label="Value" value={c.value}
                            inputMode={kind === 'num' ? 'decimal' : undefined}
                            onChange={(e) => setCond(i, { value: e.target.value })} />
@@ -309,7 +312,7 @@ export function RuleBuilder({
                              onChange={(e) => setCond(i, { value2: e.target.value })} />
                     </>
                   )}
-                  {c.op === 'in' && (
+                  {c.op === 'in' && c.field !== 'section' && (
                     <input className={`${inputCls} flex-1 min-w-[12rem]`} aria-label="Values, comma separated"
                            placeholder={kind === 'tier' ? 'A, B' : 'comma separated'}
                            value={c.values.join(', ')}

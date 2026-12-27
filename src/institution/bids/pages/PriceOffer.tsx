@@ -17,6 +17,7 @@ import {
 } from '../lib/bids'
 import { formFromBid, startForm, toTerms, type OfferForm } from '../lib/form'
 import { CounterOffer } from '../components/CounterOffer'
+import { RequestSection } from '@/institution/sections/components/RequestSection'
 import { ClientView } from '../components/ClientView'
 import { OfferFields } from '../components/OfferFields'
 
@@ -135,7 +136,9 @@ export default function PriceOffer() {
   const { requestId, bidId } = useParams()
   const ws = useWorkspace()
   const bid = useBid(bidId)
+  const navigate = useNavigate()
   const request = ws.data?.to_price.find((r) => r.request_id === requestId)
+  const notMine = request?.section?.can_offer === false
   const basket = request?.product_code === 'mixed_portfolio'
   const { data: open = [], isLoading: openLoading } = useMarketplace(undefined, { enabled: basket })
   const loading = ws.isLoading || (!!bidId && bid.isLoading) || (basket && openLoading)
@@ -148,7 +151,7 @@ export default function PriceOffer() {
       summary: `${b.product_label} · client asked for ${money(b.requested_amount, b.currency)} over ${b.requested_term_months} months`,
       productId: (b as Bid & { product_id?: string }).product_id, start: formFromBid(b), before: b, split: [], asked: Number(b.requested_amount),
     }
-  } else if (request?.licensed && ws.data) {
+  } else if (request?.licensed && ws.data && !notMine) {
     const cap = request.max_rate ? Number(request.max_rate) : null
     const allocations = (open.find((o) => o.id === request.request_id)?.allocations ?? [])
     const start = startForm(request, ws.data.market?.default_validity_days ?? 30)
@@ -174,8 +177,14 @@ export default function PriceOffer() {
         <>
           <h1 className="font-display font-bold text-[24px] text-ink">{subject.title}</h1>
           <p className="text-[13.5px] text-muted mt-1 mb-5">{subject.summary}</p>
+          {request?.section && !bidId && <div className="mb-5"><RequestSection requestId={request.request_id} onGone={() => navigate('/bids?stage=to_price')} /></div>}
           <Editor key={requestId ?? bidId} s={subject} market={ws.data?.market ?? null} />
         </>
+      ) : request?.licensed && notMine ? (
+        <div className="space-y-4">
+          <InlineAlert variant="info">{request.section!.owner ? `${request.section!.owner} has this request` : 'Nobody has this request yet'}, and in {request.section!.name} only that person or the head makes the offer.</InlineAlert>
+          <RequestSection requestId={request.request_id} />
+        </div>
       ) : (
         <EmptyState icon={FileText}
           title={bidId ? 'This offer can’t be improved' : request ? 'Your bank isn’t licensed for this product' : 'This request isn’t waiting for a price'}

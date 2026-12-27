@@ -43,6 +43,8 @@ import { useUrlTab } from '@/shared/lib/useUrlTab'
 import { DataList, Sub } from '@/shared/ui/list/DataList'
 import { PortalApiError } from '@/shared/lib/portalApi'
 import { useTierChoices } from '@/institution/client-tiers/hooks'
+import { Chips } from '@/institution/client-tiers/components/Conditions'
+import { useSectionChoices } from '@/institution/sections/hooks'
 import { Refused, WaitingChanges } from './WaitingChanges'
 import type {
   Committee, StageDef, StageType, EntityType, DoaConditions, Delegation,
@@ -494,11 +496,12 @@ function TemplateBuilderModal({
 // Routing (DoA matrix + simulator)
 // ─────────────────────────────────────────────────────────────────────────────
 
-function conditionPills(c: DoaConditions): string[] {
+function conditionPills(c: DoaConditions, sections: { key: string; name: string }[]): string[] {
   const pills: string[] = []
   if (c.amount_min != null) pills.push(`≥ ${Number(c.amount_min).toLocaleString()}`)
   if (c.amount_max != null) pills.push(`≤ ${Number(c.amount_max).toLocaleString()}`)
   if (c.risk_tiers?.length) pills.push(`Tier ${c.risk_tiers.join('/')}`)
+  if (c.sections?.length) pills.push(c.sections.map((k) => sections.find((s) => s.key === k)?.name ?? 'A section that no longer exists').join(' or '))
   if (c.secured === true) pills.push('Secured')
   if (c.secured === false) pills.push('Unsecured')
   return pills.length ? pills : ['Catch-all']
@@ -517,6 +520,9 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
   const [templateId, setTemplateId] = useState('')
   const [tiers, setTiers] = useState<string[]>([])
   const choices = useTierChoices()
+  const sections = useSectionChoices()
+  const [inSections, setInSections] = useState<string[]>([])
+  const [simSection, setSimSection] = useState('')
 
   const [simAmount, setSimAmount] = useState('')
   const [simTier, setSimTier] = useState('')
@@ -547,7 +553,7 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
               <div className="flex items-center gap-3">
                 <span className="w-9 text-[13px] text-muted">#{r.priority}</span>
                 <div className="flex flex-wrap gap-1">
-                  {conditionPills(r.conditions).map((p, i) => (
+                  {conditionPills(r.conditions, sections).map((p, i) => (
                     <span key={i} className="rounded-full bg-ficium/8 text-ficium px-2 py-0.5 text-[13px]">{p}</span>
                   ))}
                 </div>
@@ -582,6 +588,11 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
                   })}
                 </div>
               </FormField>
+              {sections.length > 0 && (
+                <FormField label="Section" hint="None picked: any section.">
+                  <Chips all={sections.map((s) => s.key)} on={inSections} label="Section" name={(k) => sections.find((s) => s.key === k)!.name} onChange={setInSections} />
+                </FormField>
+              )}
               <FormField label="Route to">
                 <select className={inputCls + ' min-w-48'} value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
                   <option value="">Select template…</option>
@@ -595,9 +606,10 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
                   const conditions: DoaConditions = {}
                   if (amountMax) conditions.amount_max = Number(amountMax)
                   if (tiers.length) conditions.risk_tiers = tiers
+                  if (inSections.length) conditions.sections = inSections
                   if (secured !== 'any') conditions.secured = secured === 'yes'
                   createRule.mutate({ priority: Number(priority), conditions, template_id: templateId },
-                    { onSuccess: () => { setAmountMax(''); setSecured('any'); setTiers([]); setTemplateId('') } })
+                    { onSuccess: () => { setAmountMax(''); setSecured('any'); setTiers([]); setInSections([]); setTemplateId('') } })
                 }}
               >
                 Add
@@ -620,6 +632,13 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
               {choices.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}
             </select>
           </FormField>
+          {sections.length > 0 && (
+            <FormField label="Section">
+              <select className={inputCls} value={simSection} onChange={(e) => setSimSection(e.target.value)}>
+                <option value="">Not known</option>{sections.map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}
+              </select>
+            </FormField>
+          )}
           <FormField label="Secured">
             <select className={inputCls} value={simSecured} onChange={(e) => setSimSecured(e.target.value as typeof simSecured)}>
               <option value="no">Unsecured</option><option value="yes">Secured</option>
@@ -630,6 +649,7 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
               entity_type: entityType,
               amount: simAmount ? Number(simAmount) : undefined,
               risk_tier: simTier || undefined,
+              section: simSection || undefined,
               secured: simSecured === 'yes',
             })}
           >

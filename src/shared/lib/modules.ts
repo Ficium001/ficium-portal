@@ -177,6 +177,14 @@ const INSTITUTION_MODULES: PortalModule[] = [
     iconKey:     'Users',
   },
   {
+    key:         'inst:sections',
+    label:       'Sections',
+    description: 'Send each request to the right section and person (add-on)',
+    category:    'institution',
+    path:        '/setup?section=sections',
+    iconKey:     'GitBranch',
+  },
+  {
     key:         'inst:settings',
     label:       'Bank settings',
     description: 'Institution profile and configuration',
@@ -228,4 +236,5 @@ export const MODULE_ENTITLEMENT_KEY: Record<string, string> = {
   'inst:marketplace': 'marketplace',
   'inst:pipeline':     'pipeline',
   'inst:doctemplates': 'inst:doctemplates',
+  'inst:sections':     'inst:sections',
 }

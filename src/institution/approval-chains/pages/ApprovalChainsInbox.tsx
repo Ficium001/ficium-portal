@@ -21,11 +21,14 @@ const amount = (i: ApprovalInboxItem) => (i.entity_snapshot.amount == null ? nul
 /** The bank's name for the tier when it has its own (Setup › Client tiers). */
 const tier = (i: ApprovalInboxItem) => [text(i.entity_snapshot.risk_tier_name), text(i.entity_snapshot.risk_tier)].filter(Boolean).join(', ')
 
+const section = (i: ApprovalInboxItem) => text(i.entity_snapshot.section)
+
 const COLUMNS: Column<ApprovalInboxItem>[] = [
   { key: 'what', label: 'To decide', sort: product, cell: (i) => <>{product(i)}<Sub>{[plain(i.entity_type), text(i.entity_snapshot.borrower_name)].filter(Boolean).join(', ')}</Sub></> },
   { key: 'amount', label: 'Amount', num: true, sort: amount, cell: (i) => amount(i) === null ? '—' : <span className="font-semibold">{text(i.entity_snapshot.currency) || currency()} {amount(i)!.toLocaleString()}</span> },
   { key: 'terms', label: 'Terms', cell: (i) => [i.entity_snapshot.rate != null && `${i.entity_snapshot.rate}%`, i.entity_snapshot.term_months != null && `${i.entity_snapshot.term_months} months`].filter(Boolean).join(', ') || '—' },
   { key: 'tier', label: 'Client tier', sort: tier, cell: (i) => tier(i) || '—' },
+  { key: 'section', label: 'Section', sort: section, cell: (i) => section(i) || '—' },
   { key: 'step', label: 'Step', sort: (i) => i.stage_name, cell: (i) => <>{i.stage_name}{i.stage_type === 'committee' && i.quorum_value != null && <Sub>{i.approvals_in} of {i.quorum_value} votes</Sub>}</> },
   { key: 'due', label: 'Due', sort: (i) => i.due_at, cell: (i) => <SlaChip startedAt={i.started_at} dueAt={i.due_at} /> },
 ]
@@ -37,7 +40,7 @@ export default function ApprovalChainsInbox() {
     <PageFrame>
       <SectionHeader title="Credit decisions" subtitle="Facilities and offers your bank’s credit rules send to you or your committee." />
       {isError ? <InlineAlert variant="error">Your decisions could not be loaded. Try again shortly.</InlineAlert> : (
-        <DataList id="credit" label="Credit decisions" items={data} loading={isLoading} rowKey={(i) => i.stage_instance_id} columns={COLUMNS} onOpen={setSelected}
+        <DataList id="credit" label="Credit decisions" items={data} loading={isLoading} rowKey={(i) => i.stage_instance_id} columns={data.some(section) ? COLUMNS : COLUMNS.filter((c) => c.key !== 'section')} onOpen={setSelected}
           search={(i) => `${product(i)} ${i.stage_name} ${text(i.entity_snapshot.borrower_name)}`} searchHint="Search product, step or client"
           filters={[
             { key: 'type', label: 'Type', options: optionsFrom(data, (i) => i.entity_type, plain), test: (i, v) => i.entity_type === v },
