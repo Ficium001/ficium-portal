@@ -4,6 +4,8 @@ import { X, FileText, MessageSquare, Download, User, DollarSign, TrendingUp, Zap
 import RequestChat         from "@/shared/components/RequestChat";
 import type { MarketplaceRequest, LoanRecord } from "@/institution/types/institution";
 import { useBodyScrollLock } from "@/shared/hooks/useBodyScrollLock";
+import { tierName } from "@/institution/client-tiers/lib/tiers";
+import { TierReasons } from "@/institution/client-tiers/components/TierReasons";
 import { clientFacts } from "../lib/facts";
 import { SectionLabel, DetailStat, ProfileStat } from "./MarketplacePrimitives";
 import { useDisclosedIdentity } from "@/shared/hooks/useDisclosedIdentity";
@@ -37,7 +39,10 @@ function useFields(r: MarketplaceRequest) {
     healthScore:      m?.health_score       ?? r.client_health_score,
     affordScore:      m?.affordability_score ?? r.client_affordability_score,
     riskScore:        m?.risk_score         ?? r.client_risk_score,
-    riskTier:         m?.risk_tier,
+    // The bank's own tier if it set some, otherwise Ficium's.
+    tier:             r.client_tier ?? null,
+    riskTier:         r.client_tier ? r.client_tier.code : m?.risk_tier,
+    tierText:         r.client_tier ? tierName(r.client_tier) : m?.risk_tier,
     kycVerified:      m?.kyc_verified,
     facts:            clientFacts(r),
     age:              m?.age,
@@ -103,11 +108,11 @@ function buildPDFHtml(f: ReturnType<typeof useFields>, request: MarketplaceReque
     ? badge("Verified", c.greenBg, c.greenText)
     : badge("Pending", c.amberBg, c.amberText);
 
-  const tierBadge = f.riskTier
-    ? `<span style="display:inline-block;padding:4px 12px;border-radius:20px;font-size:13px;font-weight:800;background:${tierBg(f.riskTier)};color:${tierColor(f.riskTier)};">${f.riskTier}</span>`
-    : "—";
-
   const esc = (v: string) => v.replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`);
+
+  const tierBadge = f.riskTier
+    ? `<span style="display:inline-block;padding:4px 12px;border-radius:20px;font-size:13px;font-weight:800;background:${tierBg(f.riskTier)};color:${tierColor(f.riskTier)};">${esc(f.tierText ?? f.riskTier)}</span>`
+    : esc(f.tierText ?? "—");
 
   const section = (title: string, body: string) =>
     `<div style="margin-bottom:28px;">
@@ -433,6 +438,8 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
                 </section>
               )}
 
+              {isCredit && <TierReasons tier={f.tier} />}
+
               <div className={`grid gap-5 ${isCredit ? "grid-cols-2" : "grid-cols-3"}`}>
                 {/* Risk Profile */}
                 <div className="space-y-3">
@@ -442,7 +449,7 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <ProfileStat label="KYC" value={f.kycVerified != null ? (f.kycVerified ? "Verified" : "Pending") : "—"} accent={f.kycVerified ? "green" : f.kycVerified === false ? "red" : undefined} />
-                    <ProfileStat label="Risk tier" value={dash(f.riskTier)} accent={accentTier(f.riskTier)} />
+                    <ProfileStat label={f.tier?.source === "bank" ? "Your tier" : "Risk tier"} value={dash(f.tierText)} accent={accentTier(f.riskTier)} />
                     <ProfileStat label="Age" value={f.age != null ? `${f.age} yrs` : "—"} />
                     <ProfileStat label="Net worth" value={f.netWorthBand ? `${f.netWorthBand} ${currency()}` : "—"} />
                     {isCredit && (

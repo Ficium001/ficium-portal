@@ -1,7 +1,7 @@
 /**
  * RateGridEditor — a bank's rate card for one autobid rule.
  *
- * Rows: one table per risk tier (A best … D weakest), or a single "Any tier" table for
+ * Rows: one table per client tier (A best), or a single "Any tier" table for
  * deposits and investments, where the tier is not used. Inside each table, one row per
  * amount band and one column per term band. Bands are lower bounds and always start at 0,
  * so every request falls in exactly one cell.
@@ -89,11 +89,13 @@ const fmtBand = (bands: string[], i: number, unit: string) => {
 }
 
 export function RateGridEditor({
-  value, onChange, tiers, margin,
+  value, onChange, tiers, names = {}, margin,
 }: {
   value: GridDraft
   onChange: (d: GridDraft) => void
   tiers: string[]
+  /** The bank's own names for its tiers. */
+  names?: Record<string, string>
   /** Values are margins over a reference rate. */
   margin: boolean
 }) {
@@ -166,7 +168,7 @@ export function RateGridEditor({
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
         <span className="text-muted">Rows by</span>
         <div role="group" aria-label="Rows by" className="inline-flex rounded-full border border-line overflow-hidden">
-          {[{ on: false, label: 'Risk tier' }, { on: true, label: 'Any tier' }].map((o) => (
+          {[{ on: false, label: 'Client tier' }, { on: true, label: 'Any tier' }].map((o) => (
             <button key={o.label} type="button" aria-pressed={anyMode === o.on} onClick={() => setAnyMode(o.on)}
                     className={`px-3 py-1 ${anyMode === o.on ? 'bg-ficium text-white' : 'bg-white text-ink'}`}>
               {o.label}
@@ -176,7 +178,8 @@ export function RateGridEditor({
         {!anyMode && (
           <>
             <span className="text-muted ml-2">Tiers you bid on</span>
-            {tiers.map((t) => {
+            {/* A tier the bank no longer has can still be switched off here. */}
+            {[...tiers, ...d.rowKeys.filter((k) => !tiers.includes(k))].map((t) => {
               const on = d.rowKeys.includes(t)
               return (
                 <button key={t} type="button" aria-pressed={on} aria-label={`Bid on tier ${t}`}
@@ -241,7 +244,7 @@ export function RateGridEditor({
           <table className="text-[13px] border-separate border-spacing-1" aria-label={`Rates for ${k === ANY_TIER ? 'any tier' : `tier ${k}`}`}>
             <thead>
               <tr>
-                <th className="text-left font-bold text-ink pr-2">{k === ANY_TIER ? 'Any tier' : `Tier ${k}`}</th>
+                <th className="text-left font-bold text-ink pr-2">{k === ANY_TIER ? 'Any tier' : `Tier ${k}${names[k] ? `, ${names[k]}` : ''}`}</th>
                 {d.termBands.map((_, ti) => (
                   <th key={ti} className="font-medium text-muted whitespace-nowrap">{fmtBand(d.termBands, ti, 'mo')}</th>
                 ))}

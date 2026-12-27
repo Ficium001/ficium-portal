@@ -18,12 +18,14 @@ const text = (v: unknown) => (v == null ? '' : String(v))
 const plain = (v: string) => { const s = v.replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1) }
 const product = (i: ApprovalInboxItem) => text(i.entity_snapshot.product_label) || plain(text(i.entity_snapshot.product_type)) || plain(i.entity_type)
 const amount = (i: ApprovalInboxItem) => (i.entity_snapshot.amount == null ? null : Number(i.entity_snapshot.amount))
+/** The bank's name for the tier when it has its own (Setup › Client tiers). */
+const tier = (i: ApprovalInboxItem) => [text(i.entity_snapshot.risk_tier_name), text(i.entity_snapshot.risk_tier)].filter(Boolean).join(', ')
 
 const COLUMNS: Column<ApprovalInboxItem>[] = [
   { key: 'what', label: 'To decide', sort: product, cell: (i) => <>{product(i)}<Sub>{[plain(i.entity_type), text(i.entity_snapshot.borrower_name)].filter(Boolean).join(', ')}</Sub></> },
   { key: 'amount', label: 'Amount', num: true, sort: amount, cell: (i) => amount(i) === null ? '—' : <span className="font-semibold">{text(i.entity_snapshot.currency) || currency()} {amount(i)!.toLocaleString()}</span> },
   { key: 'terms', label: 'Terms', cell: (i) => [i.entity_snapshot.rate != null && `${i.entity_snapshot.rate}%`, i.entity_snapshot.term_months != null && `${i.entity_snapshot.term_months} months`].filter(Boolean).join(', ') || '—' },
-  { key: 'tier', label: 'Risk tier', sort: (i) => text(i.entity_snapshot.risk_tier), cell: (i) => text(i.entity_snapshot.risk_tier) || '—' },
+  { key: 'tier', label: 'Client tier', sort: tier, cell: (i) => tier(i) || '—' },
   { key: 'step', label: 'Step', sort: (i) => i.stage_name, cell: (i) => <>{i.stage_name}{i.stage_type === 'committee' && i.quorum_value != null && <Sub>{i.approvals_in} of {i.quorum_value} votes</Sub>}</> },
   { key: 'due', label: 'Due', sort: (i) => i.due_at, cell: (i) => <SlaChip startedAt={i.started_at} dueAt={i.due_at} /> },
 ]

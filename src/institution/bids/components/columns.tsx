@@ -1,6 +1,7 @@
 /** What each stage of the Bids page shows about an offer, and how it can be searched and filtered. */
 import { Link } from 'react-router-dom'
 import { Btn } from '@/institution/components/primitives'
+import { shownTier } from '@/institution/client-tiers/lib/tiers'
 import { formatRate } from '@/shared/lib/format'
 import { Sub, type Column } from '@/shared/ui/list/DataList'
 import { WHY_LOST, answerDay, dateTime, headline, isCounter, money, timeLeft, type Awaiting, type Bid, type ToPrice } from '../lib/bids'
@@ -24,7 +25,7 @@ export const TO_PRICE: Column<ToPrice>[] = [
   { key: 'amount', label: 'Wants', num: true, sort: (r) => Number(r.amount), cell: (r) => <span className="font-semibold">{money(r.amount, r.currency)}</span> },
   { key: 'term', label: 'Term', num: true, sort: (r) => r.term_months, cell: (r) => `${r.term_months} months` },
   { key: 'cap', label: 'Rate at most', num: true, sort: (r) => (r.max_rate ? Number(r.max_rate) : null), cell: (r) => { const n = r.max_rate ? Number(r.max_rate) : null; return n ? formatRate(n > 1 ? n / 100 : n) : '—' } },
-  { key: 'tier', label: 'Risk tier', sort: (r) => r.ficium_risk_tier, cell: (r) => r.ficium_risk_tier ?? '—' },
+  { key: 'tier', label: 'Client tier', sort: shownTier, cell: (r) => shownTier(r) ?? '—' },
   { key: 'closes', label: 'Closes', sort: (r) => time(r.bid_window_closes_at), cell: (r) => <Left at={r.bid_window_closes_at} /> },
 ]
 export const toPriceAction = (r: ToPrice, canPrice: boolean) => !r.licensed

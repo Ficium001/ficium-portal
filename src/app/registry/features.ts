@@ -22,6 +22,7 @@ import { notificationsModule } from '@/institution/notifications/manifest'
 import { settingsModule }      from '@/institution/settings/manifest'
 import { securityModule }      from '@/institution/security/manifest'
 import { productsModule }      from '@/institution/products/manifest'
+import { clientTiersModule }   from '@/institution/client-tiers/manifest'
 import { teamModule }          from '@/institution/team/manifest'
 import { auditModule }         from '@/institution/audit/manifest'
 import { autobidModule }       from '@/institution/autobid/manifest'
@@ -31,5 +32,5 @@ export const FEATURE_MODULES: readonly ModuleManifest[] = [
   bidApprovalModule, approvalChainsModule, dualControlModule,
   dealsModule, tasksModule, docTemplatesModule, esignModule, bookingModule,
   analyticsModule, notificationsModule,
-  settingsModule, securityModule, productsModule, teamModule, auditModule,
+  settingsModule, securityModule, productsModule, clientTiersModule, teamModule, auditModule,
 ]

@@ -10,12 +10,13 @@ import { Btn, EmptyState, InlineAlert, SkeletonCard, inputCls } from '@/institut
 import { poll30s } from '@/shared/lib/polling'
 import { portalApi } from '@/shared/lib/portalApi'
 import { locale } from '@/shared/lib/market'
+import { shownTier, type ClientTier } from '@/institution/client-tiers/lib/tiers'
 import { DataList, Sub, type Column } from '@/shared/ui/list/DataList'
 import { when } from './parts'
 
 export interface TestRequest {
   id: string; consumer_ref: string; product_label: string; amount: number; currency: string; term_months: number
-  ficium_risk_tier: string | null; created_at: string; bid_window_closes_at: string; status: string
+  ficium_risk_tier: string | null; client_tier?: ClientTier | null; created_at: string; bid_window_closes_at: string; status: string
   bid_id: string | null; bid_status: string | null; rate: number | null; submitted_via: string | null; bid_waiting: boolean
   loan_id: string | null; deal_status: string | null; core_reference: string | null
 }
@@ -25,9 +26,9 @@ type Answer = 'accept' | 'reject' | 'cancel'
 const KEY = ['test-requests'] as const
 
 const PROFILES = [
-  { value: 'strong', label: 'Strong: tier A, low debt' },
-  { value: 'average', label: 'Average: tier B, some debt' },
-  { value: 'weak', label: 'Weak: tier D, high debt' },
+  { value: 'strong', label: 'Strong: low debt' },
+  { value: 'average', label: 'Average: some debt' },
+  { value: 'weak', label: 'Weak: high debt' },
 ]
 const ANSWERS: Record<Answer, string> = { accept: 'Accept', reject: 'Reject', cancel: 'Cancel' }
 
@@ -54,7 +55,7 @@ const next = (r: TestRequest) => r.loan_id ? `/deals/${r.loan_id}` : r.bid_id ? 
 
 const columns: Column<TestRequest>[] = [
   { key: 'what', label: 'Request', sort: (r) => r.product_label,
-    cell: (r) => <>{r.product_label}<Sub>{r.consumer_ref} · {r.currency} {Number(r.amount).toLocaleString(locale())} · {r.term_months} months · tier {r.ficium_risk_tier ?? '—'}</Sub></> },
+    cell: (r) => <>{r.product_label}<Sub>{r.consumer_ref} · {r.currency} {Number(r.amount).toLocaleString(locale())} · {r.term_months} months · tier {shownTier(r) ?? '—'}</Sub></> },
   { key: 'state', label: 'Where it stands', sort: standing, cell: standing },
   { key: 'at', label: 'Made', sort: (r) => r.created_at, cell: (r) => <span className="whitespace-nowrap">{when(r.created_at)}</span> },
 ]

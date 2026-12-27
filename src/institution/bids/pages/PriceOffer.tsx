@@ -3,6 +3,7 @@
  * Left: the terms. Right: exactly what the client will see, worked out by the API as you type,
  * with anything that would stop the offer said before it is sent.
  */
+import { shownTier } from '@/institution/client-tiers/lib/tiers'
 import { PageFrame } from '@/shared/components/PageFrame'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -159,7 +160,7 @@ export default function PriceOffer() {
       summary: [
         request.product_label, `client asked for ${money(request.amount, request.currency)} over ${request.term_months} months`,
         cap ? `at most ${formatRate(cap > 1 ? cap / 100 : cap)}` : null,
-        request.ficium_risk_tier ? `risk tier ${request.ficium_risk_tier}` : null,
+        shownTier(request) ? `tier: ${shownTier(request)}` : null,
       ].filter(Boolean).join(' · '),
     }
   }
