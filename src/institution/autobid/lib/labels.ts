@@ -16,6 +16,7 @@ export const FIELD_LABELS: Record<string, string> = {
   employment_type: 'Employment type',
   years_employed: 'Years employed',
   gross_monthly_income: 'Gross monthly income',
+  income_currency: 'Currency of the pay',
   dsr_current_pct: 'Debt service ratio now (%)',
   dsr_post_pct: 'Debt service ratio after, at this rule’s price (%)',
   has_existing_loans: 'Has existing loans',
