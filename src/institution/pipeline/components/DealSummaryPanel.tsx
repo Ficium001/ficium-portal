@@ -1,16 +1,17 @@
-import { currency, locale } from '@/shared/lib/market'
-const fmtMoney = (v: number) =>
-  `${currency()} ${Number(v).toLocaleString(locale(), { maximumFractionDigits: 0 })}`;
+import { currency as homeCurrency, locale } from '@/shared/lib/market'
+const fmtMoney = (v: number, currency?: string | null) =>
+  `${currency ?? homeCurrency()} ${Number(v).toLocaleString(locale(), { maximumFractionDigits: 0 })}`;
 
 interface DealSummaryPanelProps {
   amount:     number;
+  currency?:  string | null;
   rate:       number;
   termMonths: number;
 }
 
-export function DealSummaryPanel({ amount, rate, termMonths }: DealSummaryPanelProps) {
+export function DealSummaryPanel({ amount, currency, rate, termMonths }: DealSummaryPanelProps) {
   const items = [
-    { label: "Deal amount", value: fmtMoney(amount) },
+    { label: "Deal amount", value: fmtMoney(amount, currency) },
     { label: "Rate",        value: `${(rate * 100).toFixed(2)}%` },
     { label: "Term",        value: `${termMonths}m` },
   ];

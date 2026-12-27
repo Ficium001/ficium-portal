@@ -17,7 +17,9 @@ interface Props {
   rejectError?: string;
 }
 
-const fmt     = (v: number) => v >= 1_000_000 ? `${currency()} ${(v / 1_000_000).toFixed(1)}M` : `${currency()} ${Number(v).toLocaleString()}`;
+const fmt     = (v: number, ccy = currency()) => v >= 1_000_000 ? `${ccy} ${(v / 1_000_000).toFixed(1)}M` : `${ccy} ${Number(v).toLocaleString()}`;
+/** The amount asked, and about how much that is at home when it is in another currency. */
+const inHome  = (r: MarketplaceRequest) => (r.home_rate && Number(r.home_rate) !== 1 ? `about ${fmt(Math.round(Number(r.amount) * Number(r.home_rate)))}` : "");
 const fmtDate = (s: string) => new Date(s).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const dash    = (v: string | number | null | undefined) => (v != null && v !== "") ? String(v) : "—";
 const fmtType = (s?: string | null) => s ? s.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()) : "—";
@@ -198,7 +200,7 @@ function buildPDFHtml(f: ReturnType<typeof useFields>, request: MarketplaceReque
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:24px;border-top:1px solid rgba(255,255,255,0.2);padding-top:20px;">
       ${[
         ["Product", f.productLabel],
-        ["Amount", fmt(Number(request.amount))],
+        ["Amount", [fmt(Number(request.amount), request.currency), inHome(request)].filter(Boolean).join(", ")],
         ["Term", request.term_months ? `${request.term_months} months` : "—"],
         ["Bid Window Closes", fmtDate(request.bid_window_closes_at)],
       ].map(([label, value]) => `
@@ -247,8 +249,8 @@ function buildPDFHtml(f: ReturnType<typeof useFields>, request: MarketplaceReque
       )}
       <div style="height:10px;"></div>
       ${grid(3,
-        statCard("Target Amount",         f.targetAmount != null ? fmt(f.targetAmount) : "—") +
-        statCard("Monthly Contribution",  f.monthlyContrib != null ? fmt(f.monthlyContrib) : "—") +
+        statCard("Target Amount",         f.targetAmount != null ? fmt(f.targetAmount, request.currency) : "—") +
+        statCard("Monthly Contribution",  f.monthlyContrib != null ? fmt(f.monthlyContrib, request.currency) : "—") +
         statCard("Objective",             dash(f.investmentObjective))
       )}
       ${f.investmentAnswers && Object.keys(f.investmentAnswers).length > 0 ? `
@@ -356,7 +358,7 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
                 <DetailStat label="Status"><span className="bg-green-50 text-green-700 border border-green-200 text-[13px] font-semibold px-2.5 py-1 rounded-full">Open</span></DetailStat>
                 <DetailStat label="Submitted" value={fmtDate(request.created_at)} />
                 <DetailStat label="Ref" value={`#${f.ref}`} />
-                <DetailStat label="Amount" value={fmt(Number(request.amount))} bold />
+                <DetailStat label="Amount" value={fmt(Number(request.amount), request.currency)} bold />
                 {request.term_months && <DetailStat label="Term" value={`${request.term_months} months`} bold />}
                 {request.bid_window_closes_at && <DetailStat label="Bid window closes" value={fmtDate(request.bid_window_closes_at)} accent={isUrgent ? "red" : undefined} />}
               </div>
@@ -405,7 +407,7 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
                       <div key={a.product_type} className="flex items-center justify-between px-4 py-2.5 bg-cream rounded-xl">
                         <span className="text-[14px] font-medium text-ink">{a.product_label}</span>
                         <span className="text-[14px] font-semibold text-ink">
-                          {a.amount != null ? fmt(a.amount) : <span className="text-muted font-normal">Not specified — propose in your bid</span>}
+                          {a.amount != null ? fmt(a.amount, request.currency) : <span className="text-muted font-normal">Not specified — propose in your bid</span>}
                         </span>
                       </div>
                     ))}
@@ -468,8 +470,8 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
                       <ProfileStat label="Investment horizon" value={dash(f.investmentHorizon)} />
                       <ProfileStat label="Liquidity needs"    value={dash(f.liquidityPref)} />
                       <ProfileStat label="Investment style"   value={dash(f.investmentStyle)} />
-                      <ProfileStat label="Target amount"      value={f.targetAmount != null ? fmt(f.targetAmount) : "—"} />
-                      <ProfileStat label="Monthly contribution" value={f.monthlyContrib != null ? fmt(f.monthlyContrib) : "—"} />
+                      <ProfileStat label="Target amount"      value={f.targetAmount != null ? fmt(f.targetAmount, request.currency) : "—"} />
+                      <ProfileStat label="Monthly contribution" value={f.monthlyContrib != null ? fmt(f.monthlyContrib, request.currency) : "—"} />
                       <ProfileStat label="Objective"          value={dash(f.investmentObjective)} />
                     </div>
                   </div>
@@ -480,7 +482,8 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
                   <div>
                     <SectionLabel icon={<DollarSign className="w-3.5 h-3.5" />} text="Requested Amount" />
                     <div className="bg-cream rounded-xl px-4 py-3">
-                      <div className="font-display font-bold text-[26px] text-ink">{fmt(Number(request.amount))}</div>
+                      <div className="font-display font-bold text-[26px] text-ink">{fmt(Number(request.amount), request.currency)}</div>
+                      {inHome(request) && <div className="text-[13px] text-muted mt-0.5">{inHome(request)} the day it was posted</div>}
                       {request.term_months && <div className="text-[13px] text-muted mt-0.5">over {request.term_months} months</div>}
                     </div>
                   </div>

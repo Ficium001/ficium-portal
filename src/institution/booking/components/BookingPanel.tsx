@@ -39,6 +39,7 @@ function BookingForm({
   existing: Booking | null
   onDone:   () => void
 }) {
+  const ccy = deal.currency ?? currency()
   const save = useSaveBooking(deal.id, existing != null)
   const { data: needs } = useBookingRequirements(deal.id)
   const askMonthly = !!needs?.monthly_amount || existing?.monthly_amount != null
@@ -99,8 +100,8 @@ function BookingForm({
           <input type="date" className={inputCls} aria-label="Booked on" value={bookedOn}
                  min={minDate} max={today()} onChange={(e) => setBookedOn(e.target.value)} />
         </FormField>
-        <FormField label={askMonthly ? `First amount paid in (${currency()})` : `Disbursed amount (${currency()})`} required
-                   hint={deal.deal_amount ? `Accepted amount ${formatAmount(deal.deal_amount)}` : undefined}>
+        <FormField label={askMonthly ? `First amount paid in (${ccy})` : `Disbursed amount (${ccy})`} required
+                   hint={deal.deal_amount ? `Accepted amount ${formatAmount(deal.deal_amount, ccy)}` : undefined}>
           <input type="number" inputMode="decimal" min={0} step="0.01" className={inputCls}
                  aria-label="Disbursed amount" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </FormField>
@@ -109,7 +110,7 @@ function BookingForm({
                  min={minDate} max={today()} onChange={(e) => setDisbOn(e.target.value)} />
         </FormField>
         {askMonthly && (
-          <FormField label={`Monthly amount committed (${currency()})`} required
+          <FormField label={`Monthly amount committed (${ccy})`} required
                      hint="The regular contribution the client signed up for. 0 if none.">
             <input type="number" inputMode="decimal" min={0} step="0.01" className={inputCls}
                    aria-label="Monthly amount" value={monthly} onChange={(e) => setMonthly(e.target.value)} />
@@ -180,16 +181,16 @@ function ClosureForm({ booking, dealId, onDone }: { booking: Booking; dealId: st
   )
 }
 
-function BookingRecord({ booking, dealId, onCorrect }: { booking: Booking; dealId: string; onCorrect: () => void }) {
+function BookingRecord({ booking, dealId, currency, onCorrect }: { booking: Booking; dealId: string; currency?: string | null; onCorrect: () => void }) {
   const [closing, setClosing] = useState(false)
   const closed = !!booking.closed_on
   const rows: [string, string][] = [
     ['Core banking reference', booking.core_reference],
     ['Booked on',              fmtDate(booking.booked_on)],
-    [booking.monthly_amount != null ? 'First amount' : 'Disbursed amount', formatAmount(booking.disbursed_amount)],
+    [booking.monthly_amount != null ? 'First amount' : 'Disbursed amount', formatAmount(booking.disbursed_amount, currency ?? undefined)],
     ['Disbursed on',           fmtDate(booking.disbursed_on)],
   ]
-  if (booking.monthly_amount != null) rows.push(['Monthly amount', formatAmount(booking.monthly_amount)])
+  if (booking.monthly_amount != null) rows.push(['Monthly amount', formatAmount(booking.monthly_amount, currency ?? undefined)])
   if (booking.term_months != null) rows.push(['Term', `${booking.term_months} months`])
   rows.push(['Recorded via', booking.source === 'api' ? 'Core banking API' : `Portal${booking.recorded_by_name ? `, ${booking.recorded_by_name}` : ''}`])
   if (booking.corrected_count > 0) rows.push(['Corrections', String(booking.corrected_count)])
@@ -241,7 +242,7 @@ export function BookingPanel({ deal }: { deal: PipelineDetail }) {
   if (isError) return <InlineAlert variant="error">The booking could not be loaded. Refresh to try again.</InlineAlert>
 
   if (booking && (!editing || booking.closed_on)) {
-    return <BookingRecord booking={booking} dealId={deal.id} onCorrect={() => setEditing(true)} />
+    return <BookingRecord currency={deal.currency} booking={booking} dealId={deal.id} onCorrect={() => setEditing(true)} />
   }
   return <BookingForm deal={deal} existing={booking ?? null} onDone={() => setEditing(false)} />
 }

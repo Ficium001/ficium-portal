@@ -29,7 +29,7 @@ function Due({ d }: { d: PipelineSummary }) {
 
 const COLUMNS: Column<PipelineSummary>[] = [
   { key: "deal", label: "Deal", sort: (d) => d.product_label, cell: (d) => <>{d.product_label}<Sub>Client {d.consumer_ref}</Sub></> },
-  { key: "amount", label: "Amount", num: true, sort: (d) => Number(d.deal_amount), cell: (d) => <><span className="font-semibold">{formatAmount(d.deal_amount)}</span><Sub>{formatRate(d.deal_rate)}, {d.deal_term_months} months</Sub></> },
+  { key: "amount", label: "Amount", num: true, sort: (d) => Number(d.deal_amount), cell: (d) => <><span className="font-semibold">{formatAmount(d.deal_amount, d.currency ?? undefined)}</span><Sub>{formatRate(d.deal_rate)}, {d.deal_term_months} months</Sub></> },
   { key: "stage", label: "Stage", sort: (d) => d.stages_completed / Math.max(1, d.stages_total), cell: (d) => <>{d.current_stage_label || "—"}<Sub>{d.stages_completed} of {d.stages_total} done</Sub></> },
   { key: "due", label: "Stage due", sort: due, cell: (d) => <Due d={d} /> },
   { key: "with", label: "With", sort: (d) => tasked(d)[0], cell: (d) => tasked(d).join(", ") || "—" },
