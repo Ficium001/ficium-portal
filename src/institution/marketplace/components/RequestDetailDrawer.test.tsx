@@ -58,6 +58,14 @@ describe("what we know, and who says so", () => {
     expect(t).toContain("PayslipProvidedNot checked by Ficium");
     expect(t).toContain("With this loanAbout 32% of payWorked out by Ficium, at 9%");
   });
+  it("says what a client is paid in, and whether the exchange rate can move the repayments", async () => {
+    const euro = { ...metadata, gross_monthly_income: 200000, income_currency: "EUR", income_amount: 4000 };
+    const inRupees = await text({ currency: "MUR", metadata: euro });
+    expect(inRupees).toMatch(/Pay before deductionsEUR 4,000 a month, about \S* 200,000/);
+    expect(inRupees).toContain("Paid in EUR, asks for MUR. Repayments move with the rate.");
+    expect(await text({ currency: "EUR", home_rate: 50, metadata: euro })).toContain("None on repayments: paid in EUR too");
+    expect(await text({ currency: "MUR", metadata: { ...metadata, income_currency: "MUR" } })).not.toContain("Exchange rate risk");
+  });
   it("leaves out a share that ignored interest, and an income that is not there", async () => {
     const t = await text({ metadata: { kyc_verified: true, dsr_post_pct: 20 } });
     expect(t).toContain("Identity");

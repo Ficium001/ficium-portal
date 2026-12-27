@@ -133,7 +133,11 @@ interface RequestMetadata {
   employment_status?: string | null
   employment_type?: string | null
   years_employed?: number | null
+  /** In the market's own currency, whatever the client is paid in. */
   gross_monthly_income?: number | null
+  /** Currency of the pay (contract 1.17.0); income_amount is the pay in it, when it isn't the market's own. */
+  income_currency?: string
+  income_amount?: number
   /** Who vouches for the income. income_verified is true only with 'checked'. */
   income_basis?: 'told' | 'payslip_provided' | 'checked'
   income_verified?: boolean
