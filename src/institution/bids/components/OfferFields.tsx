@@ -2,13 +2,16 @@
 import { FeeEditor } from '@/institution/components/FeeEditor'
 import { FormField, inputCls } from '@/institution/components/primitives'
 import { formatRate } from '@/shared/lib/format'
+import { currency as homeCurrency } from '@/shared/lib/market'
 import { money, type LimitRow, type Pricing, type ReferenceRate } from '../lib/bids'
 import { ratePct, typedAmount, type OfferForm } from '../lib/form'
 
 const range = (lo: string | null, hi: string | null) => (lo && hi ? `${lo} to ${hi}` : lo ? `from ${lo}` : hi ? `up to ${hi}` : null)
 
-function Limits({ limits, currency }: { limits: LimitRow | undefined; currency: string }) {
+/** The bank's limits are in its own currency, whatever the client asked in. */
+function Limits({ limits }: { limits: LimitRow | undefined }) {
   if (!limits) return null
+  const currency = homeCurrency()
   const parts = [
     range(limits.min_rate != null ? formatRate(limits.min_rate) : null, limits.max_rate != null ? formatRate(limits.max_rate) : null),
     range(limits.min_amount != null ? money(limits.min_amount, currency) : null, limits.max_amount != null ? money(limits.max_amount, currency) : null),
@@ -32,7 +35,7 @@ export function OfferFields({ form, set, refs, limits, pricing, currency, improv
   const radio = (on: boolean) => `flex-1 text-[12.5px] font-semibold px-3 py-2 rounded-lg transition-colors ${on ? 'bg-white text-ink ' : 'text-muted hover:text-ink'}`
   return (
     <div className="space-y-5">
-      <Limits limits={limits} currency={currency} />
+      <Limits limits={limits} />
 
       <fieldset className="space-y-3">
         <legend className="text-[13px] font-semibold text-ink mb-1.5">{loan ? 'Interest rate' : 'Rate you pay the client'}</legend>

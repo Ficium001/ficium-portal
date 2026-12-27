@@ -69,6 +69,8 @@ export interface PipelineSummary {
   status:                    PipelineStatus;
   consumer_ref:              string;
   product_label:             string;
+  /** The request's currency. Null for a deal without one: the bank's own. */
+  currency?:                 string | null;
   deal_amount:               number;
   deal_rate:                 number;
   deal_term_months:          number;
@@ -93,6 +95,7 @@ export interface PipelineDetail {
   request_id:       string;
   bid_id:           string;
   status:           PipelineStatus;
+  currency?:        string | null;
   deal_amount:      number;
   deal_rate:        number;
   deal_term_months: number;

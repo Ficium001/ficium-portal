@@ -206,7 +206,7 @@ function GenerateModal({ template, onClose }: { template: DocTemplate; onClose: 
                 <option value="">Select a deal…</option>
                 {pipelines!.map(p => (
                   <option key={p.id} value={p.id}>
-                    {p.consumer_ref} — {p.product_label} · {currency()} {Number(p.deal_amount).toLocaleString()} · {p.deal_term_months} mo
+                    {p.consumer_ref} — {p.product_label} · {p.currency ?? currency()} {Number(p.deal_amount).toLocaleString()} · {p.deal_term_months} mo
                   </option>
                 ))}
               </select>

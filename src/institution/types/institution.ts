@@ -184,6 +184,8 @@ export interface MarketplaceRequest {
   product_family_label?: string | null
   country?: string | null
   currency: string
+  /** One unit of currency in the bank's own, the day it was posted. 1: the bank's own currency. */
+  home_rate?: number | string
   amount: number
   term_months?: number
   params?: RequestParams | null

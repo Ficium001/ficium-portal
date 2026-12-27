@@ -20,7 +20,7 @@ export function DealOverview({ deal }: { deal: PipelineDetail }) {
     <div className="space-y-5">
       {!closed && <DealStanding deal={deal} />}
       <DealTasks pipelineId={deal.id} closed={closed} />
-      <DealSummaryPanel amount={deal.deal_amount} rate={deal.deal_rate} termMonths={deal.deal_term_months} />
+      <DealSummaryPanel amount={deal.deal_amount} currency={deal.currency} rate={deal.deal_rate} termMonths={deal.deal_term_months} />
       <BorrowerIdentityPanel
         name={deal.borrower_name}
         email={deal.borrower_email}
