@@ -24,7 +24,7 @@ const ranges = (l: number[]) => ['Below 0', ...l.map((x, i) => (i ? `${money(l[i
 
 function Edit({ s, onClose, onSent }: { s: State; onClose: () => void; onSent: (pending: boolean) => void }) {
   const qc = useQueryClient()
-  const [rows, setRows] = useState(() => s.limits.map(String))
+  const [rows, setRows] = useState(() => s.limits.map(money))
   const [reason, setReason] = useState('')
   const [wrong, setWrong] = useState<string | null>(null)
   const send = useMutation({
