@@ -9,7 +9,7 @@ import { Check, Eye, X } from 'lucide-react'
 import { Btn, ConfirmModal, InlineAlert } from '@/institution/components/primitives'
 import { ChangeRows } from '@/institution/components/ChangeTable'
 import { PortalApiError } from '@/shared/lib/portalApi'
-import { useDecideRule, usePreview, useRule } from '../hooks/useAutobid'
+import { useAutobidOverview, useDecideRule, usePreview, useRule } from '../hooks/useAutobid'
 import { changedCells, comparable, ruleRows, sameGrid } from '../lib/describe'
 import type { RuleDetail, RuleVersion } from '../types'
 import { RateGridView } from './RateGridView'
@@ -44,7 +44,8 @@ function Decide({ rule, version, onError }: { rule: RuleDetail['rule']; version:
 const gridTitle = (a: RuleVersion['action']) => (a.reference ? `margins over ${a.reference.code}, in points` : '% a year')
 
 function Told({ version: v, was }: { version: RuleVersion; was?: RuleVersion | null }) {
-  const rows = ruleRows(v, was)
+  const { data: autobid } = useAutobidOverview()
+  const rows = ruleRows(v, was, autobid?.licensed ? autobid.data?.vocabulary?.sections : undefined)
   const grid = v.action.grid
   const margin = !!v.action.reference
   const old = margin === !!was?.action.reference ? was?.action.grid : undefined

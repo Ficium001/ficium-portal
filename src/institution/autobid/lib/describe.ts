@@ -11,16 +11,18 @@ type Told = Pick<RuleVersion, 'predicate' | 'action' | 'guardrails'>
 interface Fact { key: string; label: string; value: string }
 export interface Row { field: string; before: string | null; after: string | null }
 
-const MONEY = new Set(['amount', 'gross_monthly_income', 'existing_monthly_repayment', 'target_amount', 'monthly_contribution'])
+const MONEY = new Set(['amount', 'gross_monthly_income', 'existing_monthly_repayment', 'target_amount', 'monthly_contribution', 'net_worth'])
 
-function word(field: string, v: unknown): string {
+type Names = Record<string, string>
+function word(field: string, v: unknown, sections: Names): string {
+  if (field === 'section') return sections[String(v)] ?? 'a section that no longer exists'
   if (typeof v === 'boolean') return v ? 'Yes' : 'No'
   if (typeof v === 'number') return MONEY.has(field) ? mur(v) : v.toLocaleString(locale())
   return field === 'product' ? productLabel(String(v)) : String(v).replace(/_/g, ' ')
 }
 
-function sayValue({ field, op, value }: Leaf): string {
-  const list = Array.isArray(value) ? value.map((v) => word(field, v)) : [word(field, value)]
+function sayValue({ field, op, value }: Leaf, names: Names): string {
+  const list = Array.isArray(value) ? value.map((v) => word(field, v, names)) : [word(field, value, names)]
   if (field === 'risk_tier' && op === 'lte') return `${list[0]} or better`
   if (field === 'risk_tier' && op === 'gte') return `${list[0]} or weaker`
   if (op === 'between') return `${list[0]} to ${list[1]}`
@@ -31,16 +33,16 @@ function sayValue({ field, op, value }: Leaf): string {
 const nameOf = (f: string) => FIELD_LABELS[f] ?? f
 
 /** A condition inside another one, as a sentence. */
-function say(p: Predicate): string {
-  if ('field' in p) return `${nameOf(p.field)}: ${sayValue(p)}`
-  if ('not' in p) return `NOT (${say(p.not)})`
-  return 'all' in p ? `(${p.all.map(say).join(') AND (')})` : `(${p.any.map(say).join(') OR (')})`
+function say(p: Predicate, names: Names): string {
+  if ('field' in p) return `${nameOf(p.field)}: ${sayValue(p, names)}`
+  if ('not' in p) return `NOT (${say(p.not, names)})`
+  return 'all' in p ? `(${p.all.map((x) => say(x, names)).join(') AND (')})` : `(${p.any.map((x) => say(x, names)).join(') OR (')})`
 }
 
 const pct = (v: number) => `${v}%`
 const signed = (v: number) => `${v < 0 ? '−' : '+'}${Math.abs(v)}`
 
-export function facts({ predicate, action: a, guardrails: g }: Told): Fact[] {
+export function facts({ predicate, action: a, guardrails: g }: Told, sections: Names = {}): Fact[] {
   const out: Fact[] = []
   const add = (key: string, label: string, value: string | null | undefined) => { if (value) out.push({ key, label, value }) }
 
@@ -51,7 +53,7 @@ export function facts({ predicate, action: a, guardrails: g }: Told): Fact[] {
     const field = 'field' in p ? p.field : 'also'
     const n = (seen[field] = (seen[field] ?? 0) + 1)
     const key = n === 1 ? field : `${field}:${n}`
-    if ('field' in p) add(key, nameOf(p.field), sayValue(p)); else add(key, 'And also', say(p))
+    if ('field' in p) add(key, nameOf(p.field), sayValue(p, sections)); else add(key, 'And also', say(p, sections))
   }
 
   const ref = a.reference?.code
@@ -74,10 +76,10 @@ export function facts({ predicate, action: a, guardrails: g }: Told): Fact[] {
 }
 
 /** Everything in the rule, or with `was` only what differs from it. */
-export function ruleRows(now: Told, was?: Told | null): Row[] {
-  const after = facts(now)
+export function ruleRows(now: Told, was?: Told | null, sections: Names = {}): Row[] {
+  const after = facts(now, sections)
   if (!was) return after.map((f) => ({ field: f.label, before: null, after: f.value }))
-  const before = new Map(facts(was).map((f) => [f.key, f]))
+  const before = new Map(facts(was, sections).map((f) => [f.key, f]))
   const rows: Row[] = []
   for (const f of after) {
     const b = before.get(f.key)

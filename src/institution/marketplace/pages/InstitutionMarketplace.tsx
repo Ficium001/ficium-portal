@@ -25,12 +25,16 @@ import { PageFrame } from '@/shared/components/PageFrame'
 import { useLive } from "@/institution/hooks/useLive";
 import { NotLiveNotice } from "@/shared/components/NotLiveBanner";
 import { useState, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { RefreshCw } from "lucide-react";
 import {
   useMarketplace, useProducts, useRejectRequest, useMyInstitution,
 } from "@/institution/hooks/useInstitution";
 import { shownTier } from "@/institution/client-tiers/lib/tiers";
+import { ImAway } from "@/institution/sections/components/ImAway";
+import { MyTeam } from "@/institution/sections/components/MyTeam";
+import { sectionColumns, sectionFilters } from "@/institution/sections/components/listParts";
+import { useMySections } from "@/institution/sections/hooks";
 import { useIntelligence } from "@/shared/lib/intelligence";
 import { RequestDetailDrawer }  from "@/institution/marketplace/components/RequestDetailDrawer";
 import type { MarketplaceRequest } from "@/institution/types/institution";
@@ -105,8 +109,18 @@ export default function InstitutionMarketplace() {
   const { data: products  = [] }                    = useProducts();
   const rejectRequest                                = useRejectRequest();
 
-  const [tab, setTab] = useUrlTab(["open", "rates"] as const);
-  const [detailRequest,  setDetailRequest]  = useState<MarketplaceRequest | null>(null);
+  const mine = useMySections();
+  const leads = mine.on && mine.sections.some((s) => s.head);
+  const [tab, setTab] = useUrlTab(["open", "team", "rates"] as const);
+  // The open request is in the address: a notification can lead straight to it.
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("request");
+  const detailRequest = requests.find((r) => r.id === asked) ?? null;
+  const setDetailRequest = useCallback((r: MarketplaceRequest | null) => setParams((now) => {
+    const next = new URLSearchParams(now);
+    if (r) next.set("request", r.id); else next.delete("request");
+    return next;
+  }, { replace: true }), [setParams]);
   const navigate = useNavigate();
   const [declineSuccessId, setDeclineSuccessId] = useState<string | null>(null);
 
@@ -114,6 +128,7 @@ export default function InstitutionMarketplace() {
   const canBid   = modules.includes("marketplace");
 
   const open = requests.filter((r) => msLeft(r) > 0).length;
+  const columns = requests.some((r) => r.bid_count === null) ? COLUMNS_OWN_COPY : COLUMNS;
 
   const handleReject = useCallback(async (reason: string) => {
     if (!detailRequest) return;
@@ -124,28 +139,33 @@ export default function InstitutionMarketplace() {
     } catch {
       /* error surfaced via rejectRequest.error in the drawer */
     }
-  }, [detailRequest, rejectRequest]);
+  }, [detailRequest, rejectRequest, setDetailRequest]);
 
   if (live === false) return <PageFrame><SectionHeader title="Requests" /><NotLiveNotice /></PageFrame>;
 
   return (
     <PageFrame>
       <SectionHeader title="Requests" subtitle="What clients are asking for now. New ones appear by themselves."
-        actions={<Btn variant="secondary" size="sm" icon={RefreshCw} onClick={() => refetch()}>Refresh</Btn>} />
+        actions={<>{mine.on && !mine.me?.away && <ImAway />}<Btn variant="secondary" size="sm" icon={RefreshCw} onClick={() => refetch()}>Refresh</Btn></>} />
+      {mine.on && mine.me?.away && <div className="mb-4"><ImAway /></div>}
       <SectionTabs idPrefix="requests" label="Requests" active={tab} onChange={setTab}
-        tabs={[{ key: "open", label: "Requests", badge: open || undefined }, { key: "rates", label: "Market rates" }]} />
+        tabs={[{ key: "open", label: "Requests", badge: open || undefined }, ...(leads ? [{ key: "team" as const, label: "My team" }] : []), { key: "rates", label: "Market rates" }]} />
       <div role="tabpanel" id={`requests-panel-${tab}`} aria-labelledby={`requests-tab-${tab}`} className="mt-5">
-        {tab === "rates" ? <MarketRates /> : (
-          <DataList id="requests" label="Requests" loading={isLoading} items={requests} rowKey={(r) => r.id} columns={requests.some((r) => r.bid_count === null) ? COLUMNS_OWN_COPY : COLUMNS}
+        {asked && !detailRequest && !isLoading && tab === "open" && (
+          <div className="mb-4"><InlineAlert variant="info" onDismiss={() => setDetailRequest(null)}>That request isn’t in your list any more. It closed, or a colleague has it now.</InlineAlert></div>
+        )}
+        {tab === "rates" ? <MarketRates /> : tab === "team" && leads ? <MyTeam /> : (
+          <DataList id="requests" label="Requests" loading={isLoading} items={requests} rowKey={(r) => r.id} columns={[...columns.slice(0, 1), ...sectionColumns(requests), ...columns.slice(1)]}
             search={(r) => `${nameOf(r)} ${r.client_name ?? ""} ${r.consumer_ref ?? r.client_ref ?? ""}`} searchHint="Search product or client"
             initialSort={{ key: "closes", dir: "asc" }} quiet={(r) => msLeft(r) <= 0} onOpen={setDetailRequest}
             filters={[
+              ...sectionFilters(requests),
               { key: "product", label: "Product", options: optionsFrom(requests, (r) => r.product_type, (v) => products.find((p) => p.code === v)?.label ?? formatProductType(v)), test: (r, v) => r.product_type === v },
               { key: "tier", label: "Tier", options: optionsFrom(requests, (r) => r.ficium_risk_tier), test: (r, v) => r.ficium_risk_tier === v },
               { key: "state", label: "Bidding", options: [{ value: "open", label: "Open" }, { value: "soon", label: "Closes today" }, { value: "closed", label: "Closed" }],
                 test: (r, v) => (v === "closed" ? msLeft(r) <= 0 : msLeft(r) > 0 && (v === "open" || msLeft(r) < 86_400_000)) },
             ]}
-            rowActions={(r) => canBid && msLeft(r) > 0 ? <Btn size="sm" variant="secondary" onClick={() => navigate(`/bids/new/${r.id}`)}>Price an offer</Btn> : null}
+            rowActions={(r) => canBid && msLeft(r) > 0 && r.section?.can_offer !== false ? <Btn size="sm" variant="secondary" onClick={() => navigate(`/bids/new/${r.id}`)}>Price an offer</Btn> : null}
             empty={<EmptyState title="No open requests right now" description="New requests in your products appear here as clients post them." />} />
         )}
       </div>

@@ -1,4 +1,5 @@
 import type { ClientTier } from '@/institution/client-tiers/lib/tiers'
+import type { RequestSection } from '@/institution/sections/lib/sections'
 // =============================================================
 // Ficium 3 — Institution Portal Types
 // All institution-schema types in one place.
@@ -217,6 +218,8 @@ export interface MarketplaceRequest {
   ficium_risk_tier?: 'A' | 'B' | 'C' | 'D' | null
   /** The client's tier for this bank (older APIs leave it out). */
   client_tier?: ClientTier | null
+  /** Where it is inside the bank, when the bank uses sections. */
+  section?: RequestSection | null
   ficium_score?: number | null
   /** The borrower agreed to be named to banks that bid with their name (contract 1.11.0). */
   named_bidder_consent?: boolean

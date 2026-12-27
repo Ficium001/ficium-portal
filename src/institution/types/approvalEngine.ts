@@ -69,6 +69,8 @@ export interface DoaConditions {
   currency?: string
   risk_tiers?: string[]
   product_types?: string[]
+  /** The bank's own sections, by key. */
+  sections?: string[]
   secured?: boolean
   tenor_months_max?: number
 }

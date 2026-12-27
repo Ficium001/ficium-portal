@@ -10,6 +10,7 @@ import { locale } from '@/shared/lib/market'
 import { portalApi } from '@/shared/lib/portalApi'
 import { conditionWords, productName, type Policy, type TiersVersion } from '../lib/tiers'
 import { TIERS_KEY, useClientTiers } from '../hooks'
+import { NetWorthRanges } from '../components/NetWorthRanges'
 import { TiersEditor } from '../components/TiersEditor'
 
 const day = (s: string) => new Date(s).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })
@@ -80,7 +81,7 @@ export default function ClientTiers() {
   if (editing) return <TiersEditor state={data} start={data.live?.policy ?? data.starter} onClose={() => setEditing(false)} onSent={sent} />
 
   const { live, pending } = data
-  const offers = data.used_by.filter((r) => r.kind === 'automatic_offer'), approvals = data.used_by.filter((r) => r.kind === 'approval')
+  const offers = data.used_by.filter((r) => r.kind === 'automatic_offer'), approvals = data.used_by.filter((r) => r.kind === 'approval'), routing = data.used_by.filter((r) => r.kind === 'routing')
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -117,11 +118,14 @@ export default function ClientTiers() {
           <h3 className="font-bold text-ink">Rules that name tiers</h3>
           <ul className="mt-1.5 space-y-1 text-ink/80">
             {offers.map((r) => <li key={`o${r.name}`}>Automatic offers: {r.name} ({r.tiers.join(', ')}){!r.live && ', not running'}</li>)}
+            {routing.map((r) => <li key={`s${r.name}`}>Sections: rule {r.name} ({r.tiers.join(', ')})</li>)}
             {approvals.map((r) => <li key={`a${r.name}`}>Credit approval: {r.name} ({r.tiers.join(', ')})</li>)}
           </ul>
           <p className="mt-1.5 text-[13.5px] text-muted">When you change your tiers, these rules follow the new meaning of each letter. Check them first.</p>
         </section>
       )}
+
+      <NetWorthRanges />
 
       {open === 'history' && <History onClose={() => setOpen(null)} />}
       {open === 'back' && (

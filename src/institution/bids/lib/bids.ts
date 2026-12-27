@@ -4,6 +4,7 @@
  * (POST /marketplace/quote); nothing here calculates it a second time.
  */
 import type { ClientTier } from '@/institution/client-tiers/lib/tiers'
+import type { RequestSection } from '@/institution/sections/lib/sections'
 import type { Fee } from '@/institution/lib/fees'
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { portalApi } from '@/shared/lib/portalApi'
@@ -69,11 +70,12 @@ export interface Bid {
   /** After the client accepts: by when this bank says yes or no, and what it said. */
   answer_due_at: string | null; answer: 'confirmed' | 'declined' | 'withdrawn' | null; answer_reason: AnswerReason | null
   money: 'arrived' | 'not_yet' | 'different' | null; money_amount: number | null
+  section_name?: string | null; looked_after_by?: string | null
 }
 export interface ToPrice {
   request_id: string; consumer_ref: string | null; client_name?: string | null; product_code: string; product_label: string; pricing: Pricing
   amount: number; currency: string; term_months: number; max_rate: string | null
-  ficium_risk_tier: string | null; client_tier?: ClientTier | null; bid_window_closes_at: string; licensed: boolean
+  ficium_risk_tier: string | null; client_tier?: ClientTier | null; section?: RequestSection | null; bid_window_closes_at: string; licensed: boolean
 }
 interface Change { field: string; before: string | null; after: string | null }
 export interface Awaiting {
