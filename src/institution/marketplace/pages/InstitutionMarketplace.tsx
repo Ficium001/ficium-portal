@@ -30,6 +30,7 @@ import { RefreshCw } from "lucide-react";
 import {
   useMarketplace, useProducts, useRejectRequest, useMyInstitution,
 } from "@/institution/hooks/useInstitution";
+import { shownTier } from "@/institution/client-tiers/lib/tiers";
 import { useIntelligence } from "@/shared/lib/intelligence";
 import { RequestDetailDrawer }  from "@/institution/marketplace/components/RequestDetailDrawer";
 import type { MarketplaceRequest } from "@/institution/types/institution";
@@ -59,7 +60,7 @@ const COLUMNS: Column<MarketplaceRequest>[] = [
   { key: "product", label: "Request", sort: nameOf, cell: (r) => <>{nameOf(r)}<Sub>{r.client_name ?? `Client ${(r.consumer_ref ?? r.client_ref)?.slice(0, 8) ?? ""}`}</Sub></> },
   { key: "amount", label: "Amount", num: true, sort: (r) => Number(r.amount), cell: (r) => <span className="font-semibold">{formatAmount(Number(r.amount), r.currency)}</span> },
   { key: "term", label: "Term", num: true, sort: (r) => r.term_months, cell: (r) => (r.term_months ? `${r.term_months} months` : "—") },
-  { key: "tier", label: "Risk tier", sort: (r) => r.ficium_risk_tier, cell: (r) => (r.ficium_risk_tier ? <>{r.ficium_risk_tier}{r.ficium_score ? <span className="text-muted">, {r.ficium_score}</span> : null}</> : "—") },
+  { key: "tier", label: "Client tier", sort: shownTier, cell: (r) => (shownTier(r) ? <>{shownTier(r)}{r.client_tier?.source !== "bank" && r.ficium_score ? <span className="text-muted">, {r.ficium_score}</span> : null}</> : "—") },
   { key: "bids", label: "Bids so far", num: true, sort: (r) => r.bid_count ?? 0, cell: (r) => r.bid_count ?? 0 },
   { key: "closes", label: "Closes in", sort: (r) => (msLeft(r) > 0 ? msLeft(r) : null), cell: (r) => <Closes r={r} /> },
 ];

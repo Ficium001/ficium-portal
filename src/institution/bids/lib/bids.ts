@@ -3,6 +3,7 @@
  * Everything a client would pay (repayment, fees, APR) is worked out by portal-api
  * (POST /marketplace/quote); nothing here calculates it a second time.
  */
+import type { ClientTier } from '@/institution/client-tiers/lib/tiers'
 import type { Fee } from '@/institution/lib/fees'
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { portalApi } from '@/shared/lib/portalApi'
@@ -72,7 +73,7 @@ export interface Bid {
 export interface ToPrice {
   request_id: string; consumer_ref: string | null; client_name?: string | null; product_code: string; product_label: string; pricing: Pricing
   amount: number; currency: string; term_months: number; max_rate: string | null
-  ficium_risk_tier: string | null; bid_window_closes_at: string; licensed: boolean
+  ficium_risk_tier: string | null; client_tier?: ClientTier | null; bid_window_closes_at: string; licensed: boolean
 }
 interface Change { field: string; before: string | null; after: string | null }
 export interface Awaiting {

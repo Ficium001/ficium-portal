@@ -42,6 +42,7 @@ import { SectionTabs } from '@/shared/components/SectionTabs'
 import { useUrlTab } from '@/shared/lib/useUrlTab'
 import { DataList, Sub } from '@/shared/ui/list/DataList'
 import { PortalApiError } from '@/shared/lib/portalApi'
+import { useTierChoices } from '@/institution/client-tiers/hooks'
 import { Refused, WaitingChanges } from './WaitingChanges'
 import type {
   Committee, StageDef, StageType, EntityType, DoaConditions, Delegation,
@@ -514,6 +515,8 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
   const [amountMax, setAmountMax] = useState('')
   const [secured, setSecured] = useState<'any' | 'yes' | 'no'>('any')
   const [templateId, setTemplateId] = useState('')
+  const [tiers, setTiers] = useState<string[]>([])
+  const choices = useTierChoices()
 
   const [simAmount, setSimAmount] = useState('')
   const [simTier, setSimTier] = useState('')
@@ -567,6 +570,18 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
                   <option value="any">Any</option><option value="yes">Secured</option><option value="no">Unsecured</option>
                 </select>
               </FormField>
+              <FormField label="Client tier" hint="None picked: any tier.">
+                <div role="group" aria-label="Client tier" className="flex flex-wrap gap-1.5">
+                  {choices.map((t) => {
+                    const on = tiers.includes(t.code)
+                    return (
+                      <button key={t.code} type="button" aria-pressed={on}
+                        onClick={() => setTiers(on ? tiers.filter((x) => x !== t.code) : [...tiers, t.code].sort())}
+                        className={`rounded-full border px-2.5 py-1 text-[13px] ${on ? 'border-ficium bg-ficium text-white' : 'border-line bg-white text-ink'}`}>{t.label}</button>
+                    )
+                  })}
+                </div>
+              </FormField>
               <FormField label="Route to">
                 <select className={inputCls + ' min-w-48'} value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
                   <option value="">Select template…</option>
@@ -579,9 +594,10 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
                 onClick={() => {
                   const conditions: DoaConditions = {}
                   if (amountMax) conditions.amount_max = Number(amountMax)
+                  if (tiers.length) conditions.risk_tiers = tiers
                   if (secured !== 'any') conditions.secured = secured === 'yes'
                   createRule.mutate({ priority: Number(priority), conditions, template_id: templateId },
-                    { onSuccess: () => { setAmountMax(''); setSecured('any'); setTemplateId('') } })
+                    { onSuccess: () => { setAmountMax(''); setSecured('any'); setTiers([]); setTemplateId('') } })
                 }}
               >
                 Add
@@ -598,8 +614,12 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
         <div className="mt-3 space-y-2.5">
           <FormField label={`Amount (${currency()})`}><input type="number" className={inputCls}
             value={simAmount} onChange={(e) => setSimAmount(e.target.value)} /></FormField>
-          <FormField label="Risk tier"><input className={inputCls}
-            value={simTier} onChange={(e) => setSimTier(e.target.value)} placeholder="A–E" /></FormField>
+          <FormField label="Client tier">
+            <select className={inputCls} value={simTier} onChange={(e) => setSimTier(e.target.value)}>
+              <option value="">Not known</option>
+              {choices.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}
+            </select>
+          </FormField>
           <FormField label="Secured">
             <select className={inputCls} value={simSecured} onChange={(e) => setSimSecured(e.target.value as typeof simSecured)}>
               <option value="no">Unsecured</option><option value="yes">Secured</option>

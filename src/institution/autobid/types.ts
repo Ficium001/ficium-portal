@@ -41,7 +41,9 @@ interface PendingChange {
 export interface Vocabulary {
   fields:     { field: string; kind: FieldKind; ops: Op[] }[]
   products:   string[]
+  /** The tiers this bank uses: its own if it set them (Setup › Client tiers), otherwise Ficium's A to D. */
   risk_tiers: string[]
+  tier_names?: Record<string, string>
   grid?:       { max_bands: number; max_term_months: number }
   margin_pct?: { min: number; max: number }
   /** Catalogue product id for each product name ("mortgage" -> the Home Loan product). */
@@ -63,7 +65,7 @@ export type Leaf = { field: string; op: Op; value: unknown }
 export type Predicate = Leaf | { all: Predicate[] } | { any: Predicate[] } | { not: Predicate }
 
 /**
- * A rate card: one row per risk tier (or one ANY row that ignores the tier), one row per
+ * A rate card: one row per client tier (or one ANY row that ignores the tier), one row per
  * amount band, one value per term band. Bands are lower bounds and start at 0.
  * null = don't bid in that cell; a tier not listed = don't bid for that tier.
  */
@@ -172,7 +174,7 @@ export interface PreviewResult {
   declined_by_grid?: number
   total_amount:     number
   sample: { request_id: string; product: string; amount: number; term_months: number
-            risk_tier: string | null; bid: PricedBid | null
+            risk_tier: string | null; tier_name?: string | null; bid: PricedBid | null
             pricing?: PricingTrace | null; reason?: string | null
             /** The client's own figures for this offer. */
             quote?: { apr?: number; apr_label?: string; monthly_total?: number } | null }[]

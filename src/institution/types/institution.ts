@@ -1,3 +1,4 @@
+import type { ClientTier } from '@/institution/client-tiers/lib/tiers'
 // =============================================================
 // Ficium 3 — Institution Portal Types
 // All institution-schema types in one place.
@@ -214,6 +215,8 @@ export interface MarketplaceRequest {
   client_employment_status?: string | null
   // Ficium risk assessment (surfaced from portal DB sync)
   ficium_risk_tier?: 'A' | 'B' | 'C' | 'D' | null
+  /** The client's tier for this bank (older APIs leave it out). */
+  client_tier?: ClientTier | null
   ficium_score?: number | null
   /** The borrower agreed to be named to banks that bid with their name (contract 1.11.0). */
   named_bidder_consent?: boolean

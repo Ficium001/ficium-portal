@@ -11,7 +11,7 @@ const told = (r: ReturnType<typeof rule>) => Object.fromEntries(facts(r).map((f)
 describe('a rule in plain words', () => {
   it('says who it bids on and what it offers', () => {
     expect(told(rule(loans))).toMatchObject({
-      Product: 'Personal loan or Mortgage', 'Ficium risk tier': 'B or better', Age: 'At least 21',
+      Product: 'Personal loan or Mortgage', 'Client tier': 'B or better', Age: 'At least 21',
       'Rate a year': '9.5%', Fees: 'No fees', 'Amount offered': 'What was asked', 'Most bids a day': '20' })
   })
 
@@ -20,7 +20,7 @@ describe('a rule in plain words', () => {
       { any: [{ field: 'kyc_verified', op: 'eq', value: true }, { not: { field: 'risk_tier', op: 'eq', value: 'D' } }] }] }))
     expect(t.Product).toBe('Any product')
     expect(t['Amount requested']).toMatch(/1,000 to .*5,000/)
-    expect(t['And also']).toBe('(Identity verified: Yes) OR (NOT (Ficium risk tier: D))')
+    expect(t['And also']).toBe('(Identity verified: Yes) OR (NOT (Client tier: D))')
     expect(told(rule({ not: { field: 'product', op: 'eq', value: 'mortgage' } }))['And also']).toBe('NOT (Product: Mortgage)')
   })
 
@@ -32,7 +32,7 @@ describe('a rule in plain words', () => {
   it('shows only what differs, and what is no longer checked', () => {
     const now = rule({ all: [{ field: 'product', op: 'in', value: ['personal_loan', 'mortgage'] }, { field: 'risk_tier', op: 'lte', value: 'C' }] }, { late_charges: '2% a year' })
     expect(ruleRows(now, rule(loans))).toEqual([
-      { field: 'Ficium risk tier', before: 'B or better', after: 'C or better' },
+      { field: 'Client tier', before: 'B or better', after: 'C or better' },
       { field: 'Late payment', before: 'Not set', after: '2% a year' },
       { field: 'Age', before: 'At least 21', after: 'Removed' },
     ])

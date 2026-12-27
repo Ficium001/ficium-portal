@@ -14,7 +14,7 @@ export function RulePreview({ preview }: { preview: PreviewResult }) {
         <ul className="mt-2 space-y-0.5 text-[13px]">
           {preview.sample.slice(0, 5).map((s) => (
             <li key={s.request_id}>
-              {productLabel(s.product)} · {mur(s.amount)} · {s.term_months} mo · tier {s.risk_tier ?? '—'}
+              {productLabel(s.product)} · {mur(s.amount)} · {s.term_months} mo · tier {s.tier_name ?? s.risk_tier ?? '—'}
               {s.bid ? ` → ${s.bid.rate_pct}% on ${mur(s.bid.amount)} for ${s.bid.term_months} mo` : ` → no bid${s.reason ? `: ${s.reason}` : ''}`}
               {s.quote?.apr != null && <>, {s.quote.apr_label ?? 'APR'} {formatRate(s.quote.apr)}, {mur(s.quote.monthly_total ?? 0)} a month</>}
               {s.bid && pricingWhy(s.pricing) && <span className="text-muted"> ({pricingWhy(s.pricing)})</span>}

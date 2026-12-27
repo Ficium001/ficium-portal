@@ -1,7 +1,7 @@
 /**
  * RuleBuilder — create a rule, or a new version of one. A rule is:
  *   which requests (products + conditions, all must be true),
- *   the bid it makes: one rate, a rate per risk tier, or a full rate grid (tier × amount
+ *   the bid it makes: one rate, a rate per client tier, or a full rate grid (tier × amount
  *   band × term band), each either a fixed rate or a margin over one of the bank's
  *   reference rates; plus amount, term, validity, fees and late charges,
  *   its own daily limits.
@@ -25,7 +25,7 @@ import { RateGridEditor, emptyGrid, fromGrid, toGrid, type GridDraft } from './R
 type PricingMode = 'single' | 'tier' | 'grid'
 const PRICING_MODES: { key: PricingMode; label: string }[] = [
   { key: 'single', label: 'One rate' },
-  { key: 'tier',   label: 'Rate by risk tier' },
+  { key: 'tier',   label: 'Rate by client tier' },
   { key: 'grid',   label: 'Rate grid' },
 ]
 import type { Leaf, Op, Predicate, PreviewResult, RuleAction, RuleDetail, RuleGuardrails, Vocabulary } from '../types'
@@ -138,6 +138,7 @@ export function RuleBuilder({
       setError(e instanceof PortalApiError ? e.message : 'The starter grid could not be loaded. Please retry.')
     }
   }
+  const tierLabel = (t: string) => (vocabulary.tier_names?.[t] ? `${t}, ${vocabulary.tier_names[t]}` : t)
   const kindOf = (f: string) => vocabulary.fields.find((x) => x.field === f)?.kind ?? 'str'
   const fieldChoices = vocabulary.fields.filter((f) => f.field !== 'product')
 
@@ -287,7 +288,7 @@ export function RuleBuilder({
                     <select className={`${inputCls} w-auto`} aria-label="Value" value={c.value}
                             onChange={(e) => setCond(i, { value: e.target.value })}>
                       <option value="">—</option>
-                      {vocabulary.risk_tiers.map((t) => <option key={t} value={t}>{t}</option>)}
+                      {vocabulary.risk_tiers.map((t) => <option key={t} value={t}>{tierLabel(t)}</option>)}
                     </select>
                   )}
                   {kind === 'bool' && (
@@ -365,7 +366,7 @@ export function RuleBuilder({
           </div>
           {mode === 'grid' ? (
             <div className="mt-3">
-              <RateGridEditor value={grid} onChange={setGrid} tiers={vocabulary.risk_tiers} margin={margin} />
+              <RateGridEditor value={grid} onChange={setGrid} tiers={vocabulary.risk_tiers} names={vocabulary.tier_names} margin={margin} />
             </div>
           ) : (
             <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -377,12 +378,12 @@ export function RuleBuilder({
           )}
           {mode === 'tier' && (
             <div className="mt-3">
-              <FormField label={margin ? 'Margin by risk tier' : 'Rate by risk tier'}
+              <FormField label={margin ? 'Margin by client tier' : 'Rate by client tier'}
                          hint="Overrides the value above for that tier. Leave empty to use it.">
                 <div className="flex flex-wrap gap-2">
                   {vocabulary.risk_tiers.map((t) => (
                     <label key={t} className="flex items-center gap-1 text-[13px] text-muted">
-                      {t}
+                      {tierLabel(t)}
                       <input type="number" step="0.01" className={`${inputCls} w-20`} aria-label={`Rate for tier ${t}`}
                              value={tierRates[t] ?? ''} onChange={(e) => setTierRates((r) => ({ ...r, [t]: e.target.value }))} />
                     </label>
