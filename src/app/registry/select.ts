@@ -4,7 +4,7 @@
  */
 import { FEATURE_MODULES } from './features'
 import type {
-  DealStepContribution, DealTabContribution, InboxQueueContribution, ProductPanelContribution,
+  DealTabContribution, InboxQueueContribution, ProductPanelContribution,
   SetupSectionContribution,
 } from './types'
 
@@ -18,9 +18,6 @@ export const SETUP_SECTIONS: readonly SetupSectionContribution[] =
 
 export const DEAL_TABS: readonly DealTabContribution[] =
   FEATURE_MODULES.flatMap((m) => m.dealTabs ?? []).sort(byOrder)
-
-export const DEAL_STEPS: readonly DealStepContribution[] =
-  FEATURE_MODULES.flatMap((m) => m.dealSteps ?? []).sort(byOrder)
 
 export const PRODUCT_PANELS: readonly ProductPanelContribution[] =
   FEATURE_MODULES.flatMap((m) => m.productPanels ?? []).sort(byOrder)

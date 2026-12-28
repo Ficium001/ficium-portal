@@ -7,7 +7,7 @@ import { describe, it, expect } from 'vitest'
 import { MODULE_CATALOGUE } from '@/shared/lib/modules'
 import { MODULES, ROUTES, USED_MODULE_KEYS } from '.'
 import { MAIN_NAV, SETUP_HOME, SETUP_NAV, findPages, locate, visibleNav } from './nav'
-import { DEAL_STEPS, DEAL_TABS, INBOX_QUEUES, PRODUCT_PANELS, SETUP_SECTIONS } from './select'
+import { DEAL_TABS, INBOX_QUEUES, PRODUCT_PANELS, SETUP_SECTIONS } from './select'
 import { NAV_ICONS } from '@/shared/shell/icons'
 
 const INSTITUTION_KEYS = new Set(
@@ -42,7 +42,6 @@ describe('module registry', () => {
     expect(dupes(INBOX_QUEUES.map((q) => q.key))).toEqual([])
     expect(dupes(SETUP_SECTIONS.map((s) => s.key))).toEqual([])
     expect(dupes(DEAL_TABS.map((t) => t.key))).toEqual([])
-    expect(dupes(DEAL_STEPS.map((s) => s.key))).toEqual([])
     expect(dupes(PRODUCT_PANELS.map((p) => p.key))).toEqual([])
   })
 
@@ -60,11 +59,6 @@ describe('module registry', () => {
     }
     expect(dupes(pages.map((p) => p.path))).toEqual([])
     expect(dupes(pages.map((p) => p.label))).toEqual([])
-  })
-
-  it('deal steps only open tabs that exist', () => {
-    const tabs = new Set(DEAL_TABS.map((t) => t.key))
-    for (const s of DEAL_STEPS) if (s.tab) expect(tabs.has(s.tab)).toBe(true)
   })
 
   it('catalogue hub paths match a real tab for the same key', () => {
@@ -85,7 +79,7 @@ describe('module registry', () => {
       'Insights: Analytics',
     ])
     expect(SETUP_NAV.map((g) => `${g.label}: ${g.items.map((i) => i.label).join(', ')}`)).toEqual([
-      'People and access: Team and groups, Sections, Sign-in security',
+      'People and access: Team and groups, Sections, Departments, Sign-in security',
       'Developers: API overview, API calls, Events, API keys, Webhooks, Test requests',
       'What you offer: Products and pricing, Client tiers, Document templates',
       'Rules and approvals: Deal workflows, Credit approval, Four-eyes controls',

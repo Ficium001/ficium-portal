@@ -185,6 +185,14 @@ const INSTITUTION_MODULES: PortalModule[] = [
     iconKey:     'GitBranch',
   },
   {
+    key:         'inst:departments',
+    label:       'Departments',
+    description: 'Give each step of a deal to a department and a person (add-on)',
+    category:    'institution',
+    path:        '/setup?section=departments',
+    iconKey:     'Users',
+  },
+  {
     key:         'inst:settings',
     label:       'Bank settings',
     description: 'Institution profile and configuration',
@@ -237,4 +245,5 @@ export const MODULE_ENTITLEMENT_KEY: Record<string, string> = {
   'inst:pipeline':     'pipeline',
   'inst:doctemplates': 'inst:doctemplates',
   'inst:sections':     'inst:sections',
+  'inst:departments':  'inst:departments',
 }

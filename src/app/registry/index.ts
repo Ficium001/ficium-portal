@@ -16,7 +16,6 @@ export const USED_MODULE_KEYS: ReadonlySet<string> = new Set(
     ...(m.routes ?? []).flatMap((r) => (r.moduleKey ? [r.moduleKey] : [])),
     ...(m.nav ?? []).flatMap((n) => n.moduleKeys),
     ...(m.dealTabs ?? []).map((t) => t.moduleKey),
-    ...(m.dealSteps ?? []).map((t) => t.moduleKey),
     ...(m.inboxQueues ?? []).map((q) => q.moduleKey),
     ...(m.setupSections ?? []).map((s) => s.moduleKey),
     ...(m.productPanels ?? []).map((p) => p.moduleKey),

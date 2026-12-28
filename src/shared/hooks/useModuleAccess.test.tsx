@@ -8,7 +8,7 @@ vi.mock('@/institution/hooks/useInstitution', () => ({ useMyInstitution: () => (
 import { useModulesAccess } from './useModuleAccess'
 
 const KEYS = INSTITUTION_MODULE_LIST.map((m) => m.key)
-const useOpen = (perms: string[], type: 'institution' | 'admin' = 'institution', modules = ['marketplace', 'pipeline', 'inst:doctemplates', 'inst:sections']) => {
+const useOpen = (perms: string[], type: 'institution' | 'admin' = 'institution', modules = ['marketplace', 'pipeline', 'inst:doctemplates', 'inst:sections', 'inst:departments']) => {
   s.group = { module_permissions: perms, user_type: type }; s.bank = { modules }
   const { allowed } = useModulesAccess(KEYS)
   return KEYS.filter((k) => allowed[k])

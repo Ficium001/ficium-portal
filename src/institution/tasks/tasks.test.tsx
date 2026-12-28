@@ -31,7 +31,7 @@ vi.mock('@/shared/hooks/useModuleAccess', () => ({ useModuleAccess: () => ({ all
 const task = (over: Partial<DealTask> = {}): DealTask => ({
   id: 't1', pipeline_id: 'd1', stage_id: null, document_id: null, what: 'Call the client', due_on: null, late: false, status: 'open', answer: null,
   about: 'deal', about_label: null, assignee_name: 'Sha', assignee_can_act: true, asked_by_name: 'Nam', consumer_ref: '1A2B3C4D', product_label: 'Home Loan',
-  borrower_name: 'Zoë', is_mine: false, asked_by_me: true, can_finish: false, can_cancel: true, can_pass: true, ...over,
+  borrower_name: 'Zoë', is_mine: false, asked_by_me: true, can_finish: false, can_cancel: true, can_pass: true, question: false, turn: null, messages: [], can_reply: false, waits_for_me: over.is_mine ?? false, ...over,
 })
 const PEOPLE = [{ id: 'm1', name: 'Kis', team: 'Legal', is_me: false }, { id: 'm2', name: 'Nam', team: 'Sales', is_me: true }, { id: 'm3', name: 'Sha', team: null, is_me: false }]
 
@@ -135,7 +135,7 @@ describe("a deal's tasks", () => {
     expect(text()).toContain('Finished tasks (2)')
     expect(text()).toContain('Valued at 4.2 million')
     expect(text()).toContain('Closed, no longer needed')
-    expect(buttons()).toEqual(['Assign a task', 'Pass on', 'Cancel', 'Done', 'Pass on'])
+    expect(buttons()).toEqual(['Ask', 'Assign a task', 'Pass on', 'Cancel', 'Done', 'Pass on'])
   })
 
   it('points out somebody who can no longer do it', async () => {
@@ -181,7 +181,7 @@ describe('my tasks', () => {
 
 describe('where a deal stands', () => {
   const STANDING = { headline: 'Client documents: under way since 21 Dec.', tone: 'going', stage: 'Client documents', number: 1, of: 6, since: '2026-12-21', due: null, waiting_for: 'the client', holding: ['Payslips: not received yet.'], then: 'Credit decision' }
-  const deal = (stage: object) => ({ id: 'd1', status: 'active', stages: [{ id: 's1', label: 'Client documents', status: 'active', approval_route: false, sla_due_at: null, ...stage }] }) as unknown as PipelineDetail
+  const deal = (stage: object) => ({ id: 'd1', status: 'active', stages: [{ id: 's1', label: 'Client documents', status: 'active', approval_route: false, sla_due_at: null, work: { department_key: null }, ...stage }] }) as unknown as PipelineDetail
 
   it('says it in words, and lets somebody be given the stage', async () => {
     api.replies['/pipelines/d1/standing'] = STANDING
@@ -210,7 +210,7 @@ describe('where a deal stands', () => {
 
 describe('the deals list', () => {
   const summary = (over: object) => ({ id: 'd1', status: 'active', product_label: 'Home Loan', consumer_ref: 'AAA', deal_amount: 1, deal_rate: 0.1, deal_term_months: 12, current_stage_label: 'Docs', current_stage_status: 'active',
-    current_sla_due_at: null, stages_completed: 0, stages_total: 6, sla_breached: false, started_at: '2026-12-21T00:00:00Z', ...over })
+    current_sla_due_at: null, stages_completed: 0, stages_total: 6, sla_breached: false, started_at: '2026-12-21T00:00:00Z', open_stages: [], ...over })
   it('shows who has something to do on each, and only mine when asked', async () => {
     api.replies['/pipelines?status=active'] = [summary({ tasked: ['Nam', 'Sha'], tasked_me: true }), summary({ id: 'd2', consumer_ref: 'BBB', tasked: ['Sha'], tasked_me: false }), summary({ id: 'd3', consumer_ref: 'CCC' })]
     await render(<InstitutionPipelines />)

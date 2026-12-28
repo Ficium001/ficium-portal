@@ -39,6 +39,7 @@ export function CreditDecisionHistory({ decisions }: { decisions: CreditDecision
                   {o.label}
                 </span>
                 <span className="text-[13px] text-ink">{fmt(d.decided_at)}</span>
+                {d.superseded_at && <span className="text-[13px] text-amber-800">No longer counts: the deal went back on {fmt(d.superseded_at)}</span>}
                 {d.external_reference && (
                   <span className="text-[13px] text-muted">Ref {d.external_reference}</span>
                 )}

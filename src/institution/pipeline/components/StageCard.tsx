@@ -4,8 +4,14 @@ import { CheckCircle2, Clock, AlertTriangle, Lock, FileText, Landmark, XCircle }
 import { Link } from "react-router-dom";
 import { Button }              from "@/shared/ui";
 import { useAdvanceStage, useApproveStage } from "@/institution/pipeline/hooks/usePipeline";
-import type { StageInstance, StageStatus } from "@/institution/pipeline/types/pipeline";
+import type { PipelineDetail, StageInstance, StageStatus } from "@/institution/pipeline/types/pipeline";
+import { failedWords } from "@/institution/client-tiers/lib/tiers";
+import { dateTime } from "@/institution/bids/lib/bids";
+import { clockWords, eventWords, waitingWords, withWhom } from "../lib/steps";
 import { CreditDecisionForm } from "./CreditDecisionForm";
+import { SendBack, StageOwner } from "./StageOwner";
+import { WaitsFor } from "./WaitsFor";
+import { AskQuestion } from "@/institution/tasks/components/AssignTask";
 
 /* ── Helpers ─────────────────────────────────────────────────────────────── */
 const fmtDate = (s: string | null) =>
@@ -28,34 +34,32 @@ function stageColour(status: StageStatus, breached: boolean) {
 }
 
 function stageSubtitle(stage: StageInstance): string {
+  if (stage.left_out) return "Not needed for this deal";
   if (stage.status === "completed" && stage.completed_at)
     return `Completed ${fmtDate(stage.completed_at)}`;
   if (stage.status === "awaiting_approval")
     return stage.approval_route
       ? "In credit approval"
-      : "Submitted — awaiting checker approval";
+      : `Waiting for ${stage.work.department ? `a checker in ${stage.work.department}` : "a second person"} to check it`;
   if (stage.status === "blocked")
     return stage.decision_source === "external" ? "Credit declined" : "Credit approval rejected";
   if (stage.status === "active" && stage.approval_route && stage.decision_source === "external")
     return stage.rejection_reason ? "Referred back by credit" : "Awaiting the credit decision";
   if (stage.status === "active")
-    return stage.sla_breached
-      ? "⚠ SLA breached"
-      : stage.sla_due_at
-      ? `SLA: ${fmtDate(stage.sla_due_at)}`
-      : "In progress";
-  return "Not started";
+    return [waitingWords(stage.waiting) ?? withWhom(stage), clockWords({ due: stage.sla_due_at, waiting: stage.waiting })?.text.replace("Stopped", "time stopped")].filter(Boolean).join(", ") || "In progress";
+  return stage.department ? `${stage.department}, not started` : "Not started";
 }
 
 /* ── Props ───────────────────────────────────────────────────────────────── */
 interface StageCardProps {
   stage:      StageInstance;
-  pipelineId: string;
+  deal:       PipelineDetail;
   isActive:   boolean;
 }
 
 /* ── Component ───────────────────────────────────────────────────────────── */
-export function StageCard({ stage, pipelineId, isActive }: StageCardProps) {
+export function StageCard({ stage, deal, isActive }: StageCardProps) {
+  const pipelineId = deal.id;
   const [notes, setNotes]       = useState("");
   const [expanded, setExpanded] = useState(isActive);
 
@@ -67,7 +71,10 @@ export function StageCard({ stage, pipelineId, isActive }: StageCardProps) {
     setActionError(e instanceof Error ? e.message : "That didn't go through. Try again.");
 
   const col    = stageColour(stage.status, stage.sla_breached);
-  const canAct = stage.status === "active" || stage.status === "awaiting_approval";
+  // In a department only the person who has it does it, and its checkers sign it off. The server asks again.
+  const canAct = stage.status === "active" ? stage.work.can_do : stage.status === "awaiting_approval" && stage.work.checker;
+  const open   = stage.status === "active" || stage.status === "awaiting_approval";
+  const history = (deal.history ?? []).filter((h) => h.stage_id === stage.id);
   // A credit-routed stage waiting on the approval engine is decided in Approvals › Credit.
   const creditPending = stage.approval_route && stage.status === "awaiting_approval";
   // Decided in the institution's own credit system: recorded here, never submitted.
@@ -126,6 +133,20 @@ export function StageCard({ stage, pipelineId, isActive }: StageCardProps) {
             <p className="text-[13px] text-muted leading-relaxed">{stage.description}</p>
           )}
 
+          {stage.left_out && (
+            <p className="text-[13px] text-ink/80">Your workflow skips it: {stage.left_out.map(failedWords).join("; ")}.</p>
+          )}
+
+          {open && <StageOwner stage={stage} pipelineId={pipelineId} />}
+          {open && stage.waiting && <WaitsFor stage={stage} pipelineId={pipelineId} />}
+
+          {stage.status === "active" && stage.rejection_reason && !stage.approval_route && (
+            <div className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[13px] text-amber-900">
+              <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+              <div><span className="font-semibold">Sent back:</span> {stage.rejection_reason}</div>
+            </div>
+          )}
+
           {stage.notes && (
             <div className="bg-white/70 rounded-xl px-3 py-2 text-[13px] text-ink/80">
               <span className="font-semibold text-muted text-[13px] block mb-1">
@@ -136,6 +157,10 @@ export function StageCard({ stage, pipelineId, isActive }: StageCardProps) {
           )}
 
           {stage.approval_route && <CreditApprovalStatus stage={stage} />}
+
+          {stage.status === "awaiting_approval" && stage.work.department_key && stage.work.worked && !stage.approval_route && (
+            <p className="text-[13px] text-muted">You worked on it, so someone else has to check it.</p>
+          )}
 
           {externalCredit && stage.status === "active" && (
             <CreditDecisionForm pipelineId={pipelineId} />
@@ -154,7 +179,7 @@ export function StageCard({ stage, pipelineId, isActive }: StageCardProps) {
                            resize-none outline-hidden focus:border-ficium/40
                            focus:ring-2 focus:ring-ficium/15 transition-all bg-white"
               />
-              {stage.status === "active" && docsOutstanding > 0 && (
+              {stage.status === "active" && docsOutstanding > 0 && !stage.waiting?.client && (
                 <p className="text-[13px] text-amber-800">
                   {docsOutstanding} required document{docsOutstanding > 1 ? "s" : ""} still to verify or waive.{" "}
                   <Link to="?tab=documents" className="font-semibold underline underline-offset-2">Open Documents</Link>
@@ -177,10 +202,10 @@ export function StageCard({ stage, pipelineId, isActive }: StageCardProps) {
                   >
                     {stage.approval_route
                       ? "Submit for credit approval"
-                      : stage.requires_maker_checker ? "Submit for approval" : "Mark complete"}
+                      : stage.requires_maker_checker ? "Send to be checked" : "Mark complete"}
                   </Button>
                 )}
-                {stage.status === "awaiting_approval" && !stage.approval_route && (
+                {stage.status === "awaiting_approval" && !stage.approval_route && !(stage.work.department_key && stage.work.worked) && (
                   <Button
                     size="sm"
                     loading={approving}
@@ -190,11 +215,25 @@ export function StageCard({ stage, pipelineId, isActive }: StageCardProps) {
                     )}
                     className="flex-1"
                   >
-                    Approve &amp; advance
+                    Approve
                   </Button>
                 )}
               </div>
             </div>
+          )}
+
+          {open && (
+            <div className="-ml-3 flex flex-wrap">
+              {!creditPending && <AskQuestion pipelineId={pipelineId} about={{ label: stage.label, stageId: stage.id }} />}
+              <SendBack stage={stage} deal={deal} />
+            </div>
+          )}
+
+          {history.length > 0 && (
+            <details className="text-[13px]">
+              <summary className="cursor-pointer text-muted">History</summary>
+              <ol className="mt-1.5 space-y-1">{history.map((h, i) => <li key={i}><span className="text-muted">{dateTime(h.at)}</span> {eventWords(h)}</li>)}</ol>
+            </details>
           )}
         </div>
       )}

@@ -10,7 +10,9 @@ export interface Policy {
 }
 export interface Field { field: string; kind: 'num' | 'str' | 'bool'; unit?: 'money' | 'pct' | 'years' | 'months'; label: string; options?: string[]
   /** The only amounts it can be compared with (net worth: the bank's own limits). */
-  choices?: number[] }
+  choices?: number[]
+  /** What its options are called, when they are keys of the bank's own. */
+  names?: Record<string, string> }
 
 export type Seen = Condition & { actual?: unknown }
 /** A client's tier for this bank, and why. code null: in none of the bank's tiers, or no tier for this product. */
@@ -65,7 +67,7 @@ const LABELS: Record<string, [string, Field['unit']?]> = {
   ltv_pct: ['Loan as a share of the property or vehicle', 'pct'], existing_monthly_repayment: ['Repays each month today', 'money'],
   employment_status: ['Work'], employment_type: ['Type of contract'], income_basis: ['Proof of income'], income_currency: ['Paid in'],
   product: ['Product'], amount: ['Amount asked for', 'money'], term_months: ['Length', 'months'], currency: ['Currency asked for'], tier: ['Client tier'],
-  net_worth: ['Net worth', 'money'], collateral_type: ['Security'], kyc_verified: ['Identity confirmed'], has_existing_loans: ['Has other loans'],
+  net_worth: ['Net worth', 'money'], secured: ['Has security'], section: ['Section'], collateral_type: ['Security'], kyc_verified: ['Identity confirmed'], has_existing_loans: ['Has other loans'],
 }
 const labelOf = (f: string) => LABELS[f]?.[0] ?? f.replace(/_/g, ' ')
 
@@ -89,7 +91,7 @@ export function conditionWords(c: Condition): string {
 }
 
 /** "Monthly income is MUR 60,000, needs at least MUR 85,000" */
-function failedWords(c: Seen): string {
+export function failedWords(c: Seen): string {
   const needs = conditionWords(c).slice(labelOf(c.field).length + 2)
   return c.actual == null ? `${labelOf(c.field)} is not known, needs ${needs}` : `${labelOf(c.field)} is ${show(c.field, c.actual)}, needs ${needs}`
 }

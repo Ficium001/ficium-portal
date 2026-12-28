@@ -1,30 +1,16 @@
 /** For heads and administrators: who is here and who is away, how each section and person does. */
 import { useState } from 'react'
-import { Btn, InlineAlert } from '@/institution/components/primitives'
 import { small } from '@/institution/client-tiers/components/Conditions'
-import { locale } from '@/shared/lib/market'
-import { useAway, useMySections, useResults } from '../hooks'
-import type { Results, Staff } from '../lib/sections'
+import { useMySections, useResults } from '../hooks'
+import type { Results } from '../lib/sections'
+import { TeamMember } from './TeamMember'
 
-const day = (s: string) => new Date(s).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })
 const hours = (h: number | string | null) => (h == null ? '—' : `${Number(h)} h`)
 type Score = Omit<Results['sections'][number], 'people' | 'key' | 'name'>
 
 const Cells = ({ r }: { r: Score }) => (
   <>{[r.received, r.waiting, r.offered, r.won, r.declined, r.late, hours(r.hours_to_offer)].map((v, i) => <td key={i} className={`py-2 px-3 text-right tabular-nums ${i === 5 && r.late ? 'text-red-700 font-semibold' : ''}`}>{v}</td>)}</>
 )
-
-function Person({ p }: { p: Staff }) {
-  const away = useAway()
-  return (
-    <li className="flex flex-wrap items-center gap-2 py-1.5 text-[14px]">
-      <span className="text-ink">{p.name}{p.head && <span className="text-muted">, head</span>}</span>
-      <span className="text-muted">{p.waiting} waiting{p.away ? `, away${p.until ? ` until ${day(p.until)}` : ''}` : ''}</span>
-      <Btn size="sm" variant="ghost" className="ml-auto" loading={away.isPending} onClick={() => away.mutate({ member_id: p.id, away: !p.away, pass_on: !p.away })}>{p.away ? 'Is back' : 'Is away'}</Btn>
-      {away.isError && <InlineAlert variant="error">{away.error.message}</InlineAlert>}
-    </li>
-  )
-}
 
 export function MyTeam() {
   const mine = useMySections()
@@ -56,7 +42,7 @@ export function MyTeam() {
         <h2 className="font-bold text-ink text-[14px]">Who is here</h2>
         <p className="text-[13.5px] text-muted max-w-[68ch]">Someone away gets nothing new, and what waits for them goes to a colleague.</p>
         <div className="grid sm:grid-cols-2 gap-4">
-          {led.map((s) => <div key={s.key} className="rounded-xl border border-line bg-white px-4 py-3"><h3 className="font-semibold text-ink text-[14px]">{s.name}</h3><ul className="divide-y divide-line">{s.people.map((p) => <Person key={p.id} p={p} />)}</ul></div>)}
+          {led.map((s) => <div key={s.key} className="rounded-xl border border-line bg-white px-4 py-3"><h3 className="font-semibold text-ink text-[14px]">{s.name}</h3><ul className="divide-y divide-line">{s.people.map((p) => <TeamMember key={p.id} p={p} />)}</ul></div>)}
         </div>
       </section>
     </div>

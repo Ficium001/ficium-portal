@@ -65,7 +65,7 @@ export function ConditionRow({ c, fields, onChange, onRemove }: { c: DraftCond; 
           <option value="true">Yes</option><option value="false">No</option>
         </select>
       )}
-      {f.kind === 'str' && <Chips all={f.options ?? []} on={c.many} label={f.label} name={optionName} onChange={(many) => onChange({ ...c, many })} />}
+      {f.kind === 'str' && <Chips all={f.options ?? []} on={c.many} label={f.label} name={(x) => f.names?.[x] ?? optionName(x)} onChange={(many) => onChange({ ...c, many })} />}
       <button type="button" aria-label={`Remove ${f.label.toLowerCase()}`} className="ml-auto p-1.5 text-muted hover:text-red-600" onClick={onRemove}>
         <Trash2 className="w-4 h-4" />
       </button>

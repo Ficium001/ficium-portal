@@ -1,9 +1,11 @@
 /** Choose people from the bank: the ones chosen, each with a way out, and a list to add from. */
 import { X } from 'lucide-react'
 import { inputCls } from '@/institution/components/primitives'
-import type { Person } from '../lib/sections'
 
-export function PeoplePicker({ label, people, on, onChange }: { label: string; people: Person[]; on: string[]; onChange: (next: string[]) => void }) {
+/** can: whether they may do this work. */
+interface Choice { id: string; name: string; team: string | null; can: boolean }
+
+export function PeoplePicker({ label, people, on, onChange, cannot }: { label: string; cannot: string; people: Choice[]; on: string[]; onChange: (next: string[]) => void }) {
   const name = (id: string) => people.find((p) => p.id === id)?.name ?? 'Someone who has left'
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -15,7 +17,7 @@ export function PeoplePicker({ label, people, on, onChange }: { label: string; p
       ))}
       <select aria-label={`Add to ${label.toLowerCase()}`} value="" className={`${inputCls.replace('w-full ', '')} max-w-[14rem] text-[13px]`} onChange={(e) => onChange([...on, e.target.value])}>
         <option value="" disabled>Add a person</option>
-        {people.filter((p) => !on.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}{p.team ? `, ${p.team}` : ''}{p.prices ? '' : ' (can’t price offers)'}</option>)}
+        {people.filter((p) => !on.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}{p.team ? `, ${p.team}` : ''}{p.can ? '' : ` (${cannot})`}</option>)}
       </select>
     </div>
   )

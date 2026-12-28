@@ -13,7 +13,7 @@ export function TaskActions({ task }: { task: DealTask }) {
   const TITLE: Record<Doing, string> = { done: 'Mark as done', pass: 'Pass it on', cancel: 'Cancel this task' }
   return (
     <>
-      {task.can_finish && <Btn size="sm" variant="secondary" onClick={() => setDoing('done')}>Done</Btn>}
+      {task.can_finish && !task.question && <Btn size="sm" variant="secondary" onClick={() => setDoing('done')}>Done</Btn>}
       {task.can_pass && <Btn size="sm" variant="ghost" onClick={() => setDoing('pass')}>Pass on</Btn>}
       {task.can_cancel && <Btn size="sm" variant="ghost" onClick={() => setDoing('cancel')}>Cancel</Btn>}
       {doing && (

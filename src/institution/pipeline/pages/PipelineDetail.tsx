@@ -20,7 +20,7 @@ import { ReportButton } from "@/institution/pipeline/components/ReportButton";
 import { SectionTabs, type SectionTab } from "@/shared/components/SectionTabs";
 import { usePipeline }      from "@/institution/pipeline/hooks/usePipeline";
 import { useModulesAccess } from "@/shared/hooks/useModuleAccess";
-import { DealLifecycle }    from "@/institution/pipeline/components/DealLifecycle";
+import { DealProgress }     from "@/institution/pipeline/components/DealProgress";
 import { DEAL_TABS }        from "@/app/registry/select";
 
 const TAB_KEYS = DEAL_TABS.map((t) => t.moduleKey);
@@ -69,7 +69,7 @@ export function PipelineDetail() {
             <StatusBadge status={deal.status} />
           </div>
           <p className="text-[13px] text-muted">
-            {deal.borrower_name ?? "Borrower"}, ref {deal.consumer_ref}, started {fmtDate(deal.started_at)}
+            {deal.borrower_name ?? "Client"}, ref {deal.consumer_ref}, started {fmtDate(deal.started_at)}
           </p>
         </div>
         <div className="flex flex-wrap items-start gap-2 max-sm:pl-8">
@@ -85,7 +85,7 @@ export function PipelineDetail() {
           <XCircle size={18} className="mt-0.5 shrink-0 text-red-600" />
           <div>
             <div className="font-semibold">
-              {deal.status === "declined" ? "Deal declined" : "Withdrawn by the borrower"}
+              {deal.status === "declined" ? "Deal declined" : "Withdrawn by the client"}
               {deal.closed_at && <span className="font-normal text-red-800"> on {fmtDate(deal.closed_at)}</span>}
             </div>
             {deal.closed_reason && <div className="mt-0.5 text-[13px]">{deal.closed_reason}</div>}
@@ -95,7 +95,7 @@ export function PipelineDetail() {
 
       {closing && <CloseDealModal pipelineId={deal.id} onClose={() => setClosing(false)} />}
 
-      <DealLifecycle deal={deal} onOpenTab={setTab} availableTabs={visible.map((t) => t.key)} />
+      <DealProgress deal={deal} />
 
       {active && (
         <>

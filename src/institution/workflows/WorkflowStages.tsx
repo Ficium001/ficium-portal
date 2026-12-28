@@ -1,8 +1,8 @@
 /** The stages of a workflow in order, each with the documents it needs. Read-only unless `edit` is given. */
-import { ArrowDown, ArrowUp, CheckCircle2, Clock, Eye, EyeOff, FileText, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, CheckCircle2, Clock, Columns2, Eye, EyeOff, FileText, GitFork, Pencil, Plus, Trash2, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { ProvidedBy } from '@/institution/checklist/types'
-import { timeAllowed, type Workflow, type WorkflowDocument, type WorkflowStage } from './workflow'
+import { onlyWhenWords, timeAllowed, useChoices, type Choices, type Workflow, type WorkflowDocument, type WorkflowStage } from './workflow'
 
 /** Where something is: a stage by its place, or null for the documents of the whole deal. */
 export interface EditStages {
@@ -15,6 +15,7 @@ export interface EditStages {
 
 export function WorkflowStages({ workflow, edit }: { workflow: Workflow; edit?: EditStages }) {
   const { stages, documents } = workflow
+  const choices = useChoices()
   return (
     <>
       {stages.length === 0 && <p className="px-4 py-4 text-[13px] text-muted">No stages yet. A deal needs at least one.</p>}
@@ -34,7 +35,7 @@ export function WorkflowStages({ workflow, edit }: { workflow: Workflow; edit?: 
                   </div>
                 )}
               </div>
-              <Facts stage={s} />
+              <Facts stage={s} choices={choices} first={i === 0} />
               {s.description && <p className="text-[13px] text-muted mt-1">{s.description}</p>}
               <Documents of={s.label} list={s.documents} edit={edit && {
                 open: (at) => edit.document(i, at), remove: (at) => edit.removeDocument(i, at) }} />
@@ -54,11 +55,14 @@ export function WorkflowStages({ workflow, edit }: { workflow: Workflow; edit?: 
   )
 }
 
-function Facts({ stage: s }: { stage: WorkflowStage }) {
+function Facts({ stage: s, choices, first }: { stage: WorkflowStage; choices: Choices; first: boolean }) {
   const line = 'flex items-center gap-1 text-[13px]'
   return (
     <div className="flex items-center gap-x-3 gap-y-0.5 mt-1 flex-wrap">
+      {s.department && <span className={`${line} text-ink`}><Users size={12} aria-hidden /> {choices.departments.find((d) => d.key === s.department)?.name ?? 'A department'}</span>}
       <span className={`${line} text-muted`}><Clock size={12} aria-hidden /> {timeAllowed(s.sla_hours)}</span>
+      {s.alongside && <span className={`${line} ${first ? 'text-red-700' : 'text-ficium'}`}><Columns2 size={12} aria-hidden /> {first ? 'There is no stage before it to run with' : 'At the same time as the stage before'}</span>}
+      {s.only_when && <span className={`${line} text-ficium`}><GitFork size={12} aria-hidden className="shrink-0" /> Only when {onlyWhenWords(s.only_when, choices)}</span>}
       {s.approval_route
         ? <span className={`${line} text-amber-700`}><CheckCircle2 size={12} aria-hidden /> {s.decision_source === 'external' ? 'Credit decided in your credit system' : 'Credit decided by your approvers here'}</span>
         : s.requires_maker_checker && <span className={`${line} text-purple-700`}><CheckCircle2 size={12} aria-hidden /> Second person signs off</span>}
