@@ -18,6 +18,10 @@ export interface DealTask {
   /** closed: by itself, because its stage, document or deal was settled. */
   status: 'open' | 'done' | 'cancelled' | 'closed'
   answer: string | null
+  /** Goes back and forth until who asked says it is answered. turn: whose move. */
+  question: boolean
+  turn: 'asked' | 'asker' | null
+  messages: { by: string; body: string; at: string }[]
   about: 'deal' | 'stage' | 'document' | 'condition'
   about_label: string | null
   assignee_name: string
@@ -30,13 +34,15 @@ export interface DealTask {
   is_mine: boolean
   asked_by_me: boolean
   can_finish: boolean
+  can_reply: boolean
+  waits_for_me: boolean
   can_cancel: boolean
   can_pass: boolean
 }
 
 export interface Person { id: string; name: string; team: string | null; is_me: boolean }
 
-export interface NewTask { what: string; people: string[]; due_on?: string; stage_id?: string; document_id?: string }
+export interface NewTask { what: string; people: string[]; due_on?: string; stage_id?: string; document_id?: string; question?: boolean }
 
 const TASKS = ['tasks'] as const
 
@@ -63,5 +69,6 @@ function useChange<T>(send: (v: T) => Promise<unknown>) {
 
 export const useAsk = (pipelineId: string) => useChange((t: NewTask) => portalApi.post(`/pipelines/${pipelineId}/tasks`, t))
 export const useFinishTask = () => useChange((t: { id: string; answer?: string }) => portalApi.post(`/tasks/${t.id}/done`, { answer: t.answer }))
+export const useReply = () => useChange((t: { id: string; body: string }) => portalApi.post(`/tasks/${t.id}/reply`, { body: t.body }))
 export const useCancelTask = () => useChange((id: string) => portalApi.post(`/tasks/${id}/cancel`, {}))
 export const usePassTask = () => useChange((t: { id: string; to: string }) => portalApi.post(`/tasks/${t.id}/pass`, { to: t.to }))

@@ -4,7 +4,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  advanceStage, approveStage, closeDeal, recordCreditDecision, fetchPipeline, fetchPipelines, fetchStagePeople, sendStageBack, setStageOwner,
+  advanceStage, approveStage, closeDeal, recordCreditDecision, fetchPipeline, fetchPipelines, fetchStagePeople, remindClient, sendStageBack, setStageOwner,
   type BackStep, type OwnerStep,
 } from "@/institution/pipeline/api/pipeline";
 import type {
@@ -69,6 +69,10 @@ export const useStagePeople = (pipelineId: string, stageId: string, enabled: boo
 export function useStageOwner(pipelineId: string, stageId: string) {
   const qc = useQueryClient();
   return useMutation({ mutationFn: (step: OwnerStep) => setStageOwner(pipelineId, stageId, step), onSuccess: () => qc.invalidateQueries() });
+}
+export function useRemindClient(pipelineId: string, stageId: string) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: () => remindClient(pipelineId, stageId), onSuccess: () => qc.invalidateQueries({ queryKey: PK.all }) });
 }
 export function useSendBack(pipelineId: string, stageId: string) {
   const qc = useQueryClient();

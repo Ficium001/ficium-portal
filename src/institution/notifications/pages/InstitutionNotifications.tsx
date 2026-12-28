@@ -17,9 +17,10 @@ const ABOUT: Record<PortalNotificationKind, string> = {
   pipeline_advanced: 'Deals', pipeline_approved: 'Deals', approval_needed: 'Approvals', compliance_expiring: 'Compliance', system: 'Ficium',
   task_assigned: 'Tasks', task_done: 'Tasks', task_late: 'Tasks', answer_due: 'Offers', client_update: 'Offers',
   request_given: 'Requests', request_late: 'Requests', step_given: 'Deals', step_to_check: 'Deals', step_back: 'Deals', step_late: 'Deals',
+  client_paper: 'Deals', client_done: 'Deals', client_slow: 'Deals', task_reply: 'Tasks',
 }
 const about = (n: PortalNotification) => ABOUT[n.kind] ?? 'Ficium'
-const NEEDS_ACTION: PortalNotificationKind[] = ['approval_needed', 'compliance_expiring', 'task_assigned', 'task_late', 'answer_due', 'request_given', 'request_late', 'step_given', 'step_to_check', 'step_back', 'step_late']
+const NEEDS_ACTION: PortalNotificationKind[] = ['approval_needed', 'compliance_expiring', 'task_assigned', 'task_late', 'answer_due', 'request_given', 'request_late', 'step_given', 'step_to_check', 'step_back', 'step_late', 'client_done', 'client_slow', 'task_reply']
 const needsAction = (n: PortalNotification) => NEEDS_ACTION.includes(n.kind) && !n.read_at
 
 export default function InstitutionNotifications() {

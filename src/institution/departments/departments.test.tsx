@@ -15,6 +15,8 @@ import { deal, step } from '@/institution/pipeline/components/fixtures'
 import { doneAgain, eventWords, timeLeft, together } from '@/institution/pipeline/lib/steps'
 import { InstitutionPipelines } from '@/institution/pipeline/pages/InstitutionPipelines'
 import type { StageInstance } from '@/institution/pipeline/types/pipeline'
+import { DealTasks } from '@/institution/tasks/components/DealTasks'
+import { ClientWait } from '@/institution/workflows/ClientWait'
 import { StageModal } from '@/institution/workflows/StageModal'
 import Departments from './Departments'
 import { newDepartment, problem, type Department, type Policy } from './departments'
@@ -160,6 +162,61 @@ describe('sending back', () => {
     expect(together([step('a'), step('b', { left_out: [] , alongside: true }), step('c', { alongside: true })]).map((g) => g.map((s) => s.label))).toEqual([['a', 'c']])
     const e = { stage_id: '', stage: '', owner: 'Ravi', by: 'Anna', reason: 'On leave', at: '' }
     expect([eventWords({ ...e, what: 'given' }), eventWords({ ...e, what: 'done', reason: null })]).toEqual(['Given to Ravi, by Anna: On leave', 'Finished by Anna'])
+  })
+})
+
+describe('waiting for the client', () => {
+  const client = { since: new Date(Date.now() - 3 * 86_400_000).toISOString(), papers: ['Payslips', 'Bank statement'], paused: true, reminders: 0 }
+  const waits = (over = {}, work = {}) => step('File', { status: 'active', department: 'Sales', sla_due_at: new Date(Date.now() + 5 * 3_600_000).toISOString(), documents_required: 2, waiting: { client: { ...client, ...over } }, work: { department_key: 'sales', department: 'Sales', owner: 'Sam', can_do: true, ...work } })
+  it('the bar says so, and who keeps the step', async () => {
+    const h = await show(<DealProgress deal={deal(waits())} />)
+    expect(h.textContent).toContain('Sales, SamWith the client, 3 days'); expect(h.textContent).not.toContain('h left')
+  })
+  it('one press reminds them, and not again the same day', async () => {
+    await show(<StageCard stage={waits()} deal={deal()} isActive />)
+    expect(page()).toContain('Payslips, Bank statement'); expect(page()).toContain('has stopped')
+    await click('Remind the client')
+    expect(post).toHaveBeenCalledWith('/pipelines/d1/stages/File/remind', {})
+    document.body.innerHTML = ''
+    await show(<StageCard stage={waits({ reminded_at: new Date().toISOString(), paused: false })} deal={deal()} isActive />)
+    expect(button('Reminded')!.disabled).toBe(true); expect(page()).toContain('Your time for this step goes on.'); expect(page()).toContain('Last reminded today')
+  })
+  it('only who has the step, or the head, can remind them', async () => {
+    await show(<StageCard stage={waits({}, { can_do: false })} deal={deal()} isActive />)
+    expect(button('Remind the client')).toBeUndefined()
+  })
+  it('the bank chooses the clock, who is told and the reminders', async () => {
+    const now = { pause: true, tell_days: 3, remind_days: null, remind_times: 2 }
+    get.mockResolvedValue({ now, pending: null }); put.mockResolvedValue({ now, pending: { ...now, remind_days: 4 } })
+    await show(<ClientWait />)
+    expect(page()).toContain('The client is reminded only when someone at the bank does it.')
+    await click('Change'); await set('Remind the client by itself', '4'); await click('Send for approval')
+    expect(put).toHaveBeenCalledWith('/institution/client-wait', { ...now, remind_days: 4 })
+    expect(page()).toContain('Waiting for a second person'); expect(page()).toContain('every 4 days, at most 2 times'); expect(button('Change')).toBeUndefined()
+  })
+})
+
+describe('a question to a colleague', () => {
+  const q = { id: 't1', pipeline_id: 'd1', stage_id: 's', document_id: null, what: 'Is it signed?', due_on: null, late: false, status: 'open', answer: null, about: 'stage', about_label: 'File', question: true, turn: 'asker',
+    messages: [{ by: 'Ravi', body: 'Yes, on page 2', at: '2027-01-04T08:00:00Z' }], assignee_name: 'Ravi', assignee_can_act: true, asked_by_name: 'Sam', consumer_ref: 'x', product_label: null, borrower_name: null,
+    is_mine: false, asked_by_me: true, can_finish: true, can_cancel: true, can_pass: true, can_reply: true, waits_for_me: true }
+  it('is asked about a step, and the step says whose answer it waits for', async () => {
+    get.mockImplementation(async (p: string) => (p === '/tasks/people' ? [{ id: 'p3', name: 'Ravi', team: null, is_me: false }] : []))
+    const h = await show(<StageCard stage={step('File', { status: 'active', waiting: { question: { id: 't1', who: 'Ravi', since: '' } }, work: { can_do: true } })} deal={deal()} isActive />)
+    expect(h.textContent).toContain('Waiting for Ravi’s answer')
+    await click('Ask for clarification')
+    expect(page()).toContain('The step stays with who has it')
+  })
+  it('goes back and forth until who asked is satisfied', async () => {
+    get.mockResolvedValue([q])
+    await show(<DealTasks pipelineId="d1" closed={false} />)
+    expect(page()).toContain('Waiting for you'); expect(page()).toContain('Yes, on page 2'); expect(button('Done')).toBeUndefined()
+    const box = document.querySelector('textarea')!
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(box, ' And dated? '); box.dispatchEvent(new Event('input', { bubbles: true })) })
+    await click('Reply')
+    expect(post).toHaveBeenCalledWith('/tasks/t1/reply', { body: 'And dated?' })
+    await click('That answers it')
+    expect(post).toHaveBeenLastCalledWith('/tasks/t1/done', { answer: undefined })
   })
 })
 

@@ -12,7 +12,7 @@ export function DealTeam() {
   const [days, setDays] = useState(90)
   const { data } = useDepartmentResults(days)
   const cells = (r: NonNullable<typeof data>['departments'][number]['people'][number] | NonNullable<typeof data>['departments'][number]) =>
-    [r.started, r.open, r.done, took(r.hours), r.late, r.sent_back].map((v, i) => <td key={i} className={`py-2 px-3 text-right tabular-nums ${i === 4 && r.late ? 'text-red-700 font-semibold' : ''}`}>{v}</td>)
+    [r.started, r.open, r.done, took(r.hours), r.late, r.sent_back, took(r.client_hours)].map((v, i) => <td key={i} className={`py-2 px-3 text-right tabular-nums ${i === 4 && r.late ? 'text-red-700 font-semibold' : ''}`}>{v}</td>)
   return (
     <div className="space-y-6">
       <section aria-label="Results">
@@ -21,9 +21,9 @@ export function DealTeam() {
           <select className={small} aria-label="Period" value={days} onChange={(e) => setDays(Number(e.target.value))}>{[7, 30, 90, 365].map((d) => <option key={d} value={d}>Last {d} days</option>)}</select>
         </div>
         <div className="overflow-x-auto rounded-xl border border-line bg-white">
-          <table className="w-full min-w-[40rem] text-[14px]">
+          <table className="w-full min-w-[46rem] text-[14px]">
             <thead><tr className="text-[13px] text-muted border-b border-line"><th scope="col" className="py-2 px-3 text-left font-semibold">Department</th>
-              {['Steps', 'Open', 'Done', 'Time taken', 'Late', 'Sent back'].map((x) => <th key={x} scope="col" className="py-2 px-3 text-right font-semibold">{x}</th>)}</tr></thead>
+              {['Steps', 'Open', 'Done', 'Time taken', 'Late', 'Sent back', 'With the client'].map((x) => <th key={x} scope="col" className="py-2 px-3 text-right font-semibold">{x}</th>)}</tr></thead>
             {data?.departments.map((d) => (
               <tbody key={d.key} className="border-b border-line last:border-0">
                 <tr className="font-semibold"><th scope="row" className="py-2 px-3 text-left">{d.name}</th>{cells(d)}</tr>
@@ -32,7 +32,7 @@ export function DealTeam() {
             ))}
           </table>
         </div>
-        <p className="mt-1.5 text-[13px] text-muted">Steps that started in this time. Time taken is the middle one: half were faster.</p>
+        <p className="mt-1.5 text-[13px] text-muted">Steps that started in this time. Time taken is the middle one: half were faster. It leaves out the time the client took, which is the last column, on average per step.</p>
       </section>
       <section aria-label="People" className="space-y-3">
         <h2 className="font-bold text-ink text-[14px]">Who is here</h2>

@@ -36,6 +36,10 @@ export interface BackStep { to: string | null; reason: string; redo_all: boolean
 export const sendStageBack = (pipelineId: string, stageId: string, step: BackStep) =>
   portalApi.post<{ stage_id: string; again: number }>(`/pipelines/${pipelineId}/stages/${stageId}/send-back`, step);
 
+/** A message to the client in the chat, naming the papers still to come. */
+export const remindClient = (pipelineId: string, stageId: string) =>
+  portalApi.post(`/pipelines/${pipelineId}/stages/${stageId}/remind`, {});
+
 /** Decline (bank) or withdraw (borrower) a deal. Reason is mandatory. */
 export const closeDeal = (
   pipelineId: string,

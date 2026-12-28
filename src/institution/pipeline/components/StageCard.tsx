@@ -7,9 +7,11 @@ import { useAdvanceStage, useApproveStage } from "@/institution/pipeline/hooks/u
 import type { PipelineDetail, StageInstance, StageStatus } from "@/institution/pipeline/types/pipeline";
 import { failedWords } from "@/institution/client-tiers/lib/tiers";
 import { dateTime } from "@/institution/bids/lib/bids";
-import { eventWords, timeLeft, withWhom } from "../lib/steps";
+import { clockWords, eventWords, waitingWords, withWhom } from "../lib/steps";
 import { CreditDecisionForm } from "./CreditDecisionForm";
 import { SendBack, StageOwner } from "./StageOwner";
+import { WaitsFor } from "./WaitsFor";
+import { AskQuestion } from "@/institution/tasks/components/AssignTask";
 
 /* ── Helpers ─────────────────────────────────────────────────────────────── */
 const fmtDate = (s: string | null) =>
@@ -44,7 +46,7 @@ function stageSubtitle(stage: StageInstance): string {
   if (stage.status === "active" && stage.approval_route && stage.decision_source === "external")
     return stage.rejection_reason ? "Referred back by credit" : "Awaiting the credit decision";
   if (stage.status === "active")
-    return [withWhom(stage), timeLeft(stage.sla_due_at)?.text].filter(Boolean).join(", ") || "In progress";
+    return [waitingWords(stage.waiting) ?? withWhom(stage), clockWords({ due: stage.sla_due_at, waiting: stage.waiting })?.text.replace("Stopped", "time stopped")].filter(Boolean).join(", ") || "In progress";
   return stage.department ? `${stage.department}, not started` : "Not started";
 }
 
@@ -136,6 +138,7 @@ export function StageCard({ stage, deal, isActive }: StageCardProps) {
           )}
 
           {open && <StageOwner stage={stage} pipelineId={pipelineId} />}
+          {open && stage.waiting && <WaitsFor stage={stage} pipelineId={pipelineId} />}
 
           {stage.status === "active" && stage.rejection_reason && !stage.approval_route && (
             <div className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[13px] text-amber-900">
@@ -176,7 +179,7 @@ export function StageCard({ stage, deal, isActive }: StageCardProps) {
                            resize-none outline-hidden focus:border-ficium/40
                            focus:ring-2 focus:ring-ficium/15 transition-all bg-white"
               />
-              {stage.status === "active" && docsOutstanding > 0 && (
+              {stage.status === "active" && docsOutstanding > 0 && !stage.waiting?.client && (
                 <p className="text-[13px] text-amber-800">
                   {docsOutstanding} required document{docsOutstanding > 1 ? "s" : ""} still to verify or waive.{" "}
                   <Link to="?tab=documents" className="font-semibold underline underline-offset-2">Open Documents</Link>
@@ -219,7 +222,12 @@ export function StageCard({ stage, deal, isActive }: StageCardProps) {
             </div>
           )}
 
-          {open && <div className="-ml-3"><SendBack stage={stage} deal={deal} /></div>}
+          {open && (
+            <div className="-ml-3 flex flex-wrap">
+              {!creditPending && <AskQuestion pipelineId={pipelineId} about={{ label: stage.label, stageId: stage.id }} />}
+              <SendBack stage={stage} deal={deal} />
+            </div>
+          )}
 
           {history.length > 0 && (
             <details className="text-[13px]">

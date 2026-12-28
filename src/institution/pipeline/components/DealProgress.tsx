@@ -4,14 +4,14 @@
  * On a phone: a thin bar, the step it is at, and the rest on request.
  */
 import { useState } from 'react'
-import { AlertTriangle, Check, Clock, X } from 'lucide-react'
+import { AlertTriangle, Check, Clock, User, X } from 'lucide-react'
 import { locale } from '@/shared/lib/market'
 import type { PipelineDetail, StageInstance } from '@/institution/pipeline/types/pipeline'
-import { isOpen, needed, timeLeft, together, toneOf, withWhom, type Tone } from '../lib/steps'
+import { isOpen, needed, timeLeft, together, toneOf, waitingWords, withWhom, type Tone } from '../lib/steps'
 
-const BAR: Record<Tone, string> = { done: 'bg-ficium', open: 'bg-ficium/45', checking: 'bg-amber-500', late: 'bg-red-600', stopped: 'bg-red-600', ahead: 'bg-ink/12' }
+const BAR: Record<Tone, string> = { client: 'bg-sky-500', done: 'bg-ficium', open: 'bg-ficium/45', checking: 'bg-amber-500', late: 'bg-red-600', stopped: 'bg-red-600', ahead: 'bg-ink/12' }
 const DOT: Record<Tone, string> = {
-  done: 'bg-ficium text-white', open: 'bg-white text-ficium border-2 border-ficium', checking: 'bg-amber-500 text-white',
+  client: 'bg-sky-600 text-white', done: 'bg-ficium text-white', open: 'bg-white text-ficium border-2 border-ficium', checking: 'bg-amber-500 text-white',
   late: 'bg-red-600 text-white', stopped: 'bg-red-600 text-white', ahead: 'bg-white text-muted border border-ink/25',
 }
 const day = (s: string) => new Date(s).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })
@@ -22,7 +22,9 @@ function words(s: StageInstance): string {
   if (s.status === 'blocked') return 'Declined'
   if (s.status === 'skipped') return 'Not done'
   if (!isOpen(s)) return s.department ?? 'Not started'
-  return [withWhom(s), timeLeft(s.sla_due_at)?.text].filter(Boolean).join(', ') || 'Under way'
+  const left = timeLeft(s.sla_due_at)
+  if (s.waiting) return [waitingWords(s.waiting), left?.late && left.text].filter(Boolean).join(', ')
+  return [withWhom(s), left?.text].filter(Boolean).join(', ') || 'Under way'
 }
 
 function Step({ s, n }: { s: StageInstance; n: number }) {
@@ -30,12 +32,12 @@ function Step({ s, n }: { s: StageInstance; n: number }) {
   return (
     <div className="flex items-start gap-2 min-w-0" aria-current={isOpen(s) ? 'step' : undefined}>
       <span aria-hidden className={`mt-px w-5.5 h-5.5 rounded-full grid place-items-center text-[12px] font-bold shrink-0 ${DOT[tone]}`}>
-        {tone === 'done' ? <Check size={13} strokeWidth={3} /> : tone === 'stopped' ? <X size={13} strokeWidth={3} /> : tone === 'late' ? <AlertTriangle size={12} /> : tone === 'checking' ? <Clock size={12} /> : n}
+        {tone === 'done' ? <Check size={13} strokeWidth={3} /> : tone === 'stopped' ? <X size={13} strokeWidth={3} /> : tone === 'late' ? <AlertTriangle size={12} /> : tone === 'checking' ? <Clock size={12} /> : tone === 'client' ? <User size={12} /> : n}
       </span>
       <span className="min-w-0">
         <span className={`block text-[13.5px] leading-snug wrap-break-word ${tone === 'ahead' ? 'text-muted' : 'text-ink'} ${isOpen(s) ? 'font-bold' : 'font-medium'}`}>{s.label}</span>
-        <span className={`block text-[13px] leading-snug ${tone === 'late' ? 'text-red-700 font-semibold' : tone === 'checking' ? 'text-amber-800' : 'text-muted'}`}>
-          {s.status === 'active' && s.department && <span className="block text-ink/70 font-normal">{s.department}</span>}{words(s)}
+        <span className={`block text-[13px] leading-snug ${tone === 'late' ? 'text-red-700 font-semibold' : tone === 'checking' ? 'text-amber-800' : tone === 'client' ? 'text-sky-800 font-semibold' : 'text-muted'}`}>
+          {s.status === 'active' && s.department && <span className="block text-ink/70 font-normal">{s.department}{s.waiting && s.work.owner && `, ${s.work.mine ? 'you' : s.work.owner}`}</span>}{words(s)}
         </span>
       </span>
     </div>
@@ -49,7 +51,7 @@ export function DealProgress({ deal }: { deal: PipelineDetail }) {
   const at = steps.findIndex(isOpen)
   const open = steps.filter(isOpen)
   const number = new Map(steps.map((s, i) => [s.id, i + 1]))
-  const worst = (g: StageInstance[]): Tone => (['stopped', 'late', 'checking', 'open', 'ahead', 'done'] as const).find((t) => g.some((s) => toneOf(s) === t)) ?? 'ahead'
+  const worst = (g: StageInstance[]): Tone => (['stopped', 'late', 'client', 'checking', 'open', 'ahead', 'done'] as const).find((t) => g.some((s) => toneOf(s) === t)) ?? 'ahead'
   const said = at >= 0 ? `Step ${at + 1} of ${steps.length}` : deal.status === 'completed' ? `All ${steps.length} steps done` : `${steps.filter((s) => s.status === 'completed').length} of ${steps.length} steps done`
 
   return (

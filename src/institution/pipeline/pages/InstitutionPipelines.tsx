@@ -3,7 +3,7 @@ import { useState } from "react";
 import { GitBranch } from "lucide-react";
 import { EmptyState, SectionHeader, StatusBadge } from "@/institution/components/primitives";
 import { usePipelines } from "@/institution/pipeline/hooks/usePipeline";
-import { timeLeft } from "@/institution/pipeline/lib/steps";
+import { clockWords, waitingWords } from "@/institution/pipeline/lib/steps";
 import type { OpenStage, PipelineSummary } from "@/institution/pipeline/types/pipeline";
 import { useMyDepartments } from "@/institution/departments/departments";
 import { DealTeam } from "@/institution/departments/DealTeam";
@@ -25,12 +25,15 @@ const people = (d: PipelineSummary) => [...new Set([...d.open_stages.flatMap((s)
 const forMe = (d: PipelineSummary) => !!d.tasked_me || d.open_stages.some((s) => s.for_me);
 /** In a department, and nobody has taken it. */
 const free = (s: OpenStage) => s.department !== null && s.owner === null && s.status === "active";
-const ME = "@me", NOBODY = "@nobody";
+const withClient = (d: PipelineSummary) => d.open_stages.some((s) => s.waiting?.client);
+const ME = "@me", NOBODY = "@nobody", CLIENT = "@client";
 /** The step that is due first says how the deal is doing. */
-const first = (d: PipelineSummary) => d.open_stages.flatMap((s) => (s.due_at ? [s.due_at] : [])).sort()[0] ?? (d.status === "active" ? d.current_sla_due_at : null);
+const next = (d: PipelineSummary) => d.open_stages.filter((s) => s.due_at).sort((a, b) => a.due_at!.localeCompare(b.due_at!))[0];
+const first = (d: PipelineSummary) => next(d)?.due_at ?? (d.status === "active" ? d.current_sla_due_at : null);
+const clock = (d: PipelineSummary) => clockWords({ due: first(d), waiting: next(d)?.waiting });
 
 function Due({ d }: { d: PipelineSummary }) {
-  const t = timeLeft(first(d));
+  const t = clock(d);
   return !t ? <>—</> : <span className={t.late ? "font-semibold text-red-700" : t.soon ? "font-semibold text-amber-800" : ""}>{t.text}</span>;
 }
 
@@ -43,7 +46,8 @@ const COLUMNS: Column<PipelineSummary>[] = [
       <Sub>{d.stages_completed} of {d.stages_total} done</Sub></>) },
   { key: "with", label: "With", sort: (d) => people(d)[0], cell: (d) => {
     const departments = [...new Set(d.open_stages.flatMap((s) => (s.department ? [s.department] : [])))];
-    return <>{people(d).join(", ") || (d.open_stages.some(free) ? <span className="text-amber-800 font-semibold">Nobody yet</span> : "—")}{departments.length > 0 && <Sub>{departments.join(", ")}</Sub>}</>;
+    const waits = [...new Set(d.open_stages.flatMap((s) => { const w = waitingWords(s.waiting); return w ? [w] : []; }))];
+    return <>{waits.length > 0 && <span className="block font-semibold text-sky-800">{waits.join(", ")}</span>}{people(d).join(", ") || (d.open_stages.some(free) ? <span className="text-amber-800 font-semibold">Nobody yet</span> : "—")}{departments.length > 0 && <Sub>{departments.join(", ")}</Sub>}</>;
   } },
   { key: "due", label: "Time", sort: first, cell: (d) => <Due d={d} /> },
   { key: "state", label: "Status", sort: (d) => state(d).label, cell: (d) => <StatusBadge {...state(d)} /> },
@@ -59,13 +63,13 @@ export function InstitutionPipelines() {
     <DataList id="deals" label="Deals" items={deals} loading={isLoading} rowKey={(d) => d.id} columns={COLUMNS} href={(d) => `/deals/${d.id}`}
       search={(d) => `${d.product_label} ${d.consumer_ref} ${d.current_stage_label} ${people(d).join(" ")}`} searchHint="Search deals or people"
       filters={[
-        { key: "with", label: "With", options: [{ value: ME, label: "Me" }, ...(deals.some((d) => d.open_stages.some(free)) ? [{ value: NOBODY, label: "Nobody yet" }] : []), ...optionsFrom(deals.flatMap(people), (name) => name)],
-          test: (d, v) => (v === ME ? forMe(d) : v === NOBODY ? d.open_stages.some(free) : people(d).includes(v)) },
+        { key: "with", label: "With", options: [{ value: ME, label: "Me" }, ...(deals.some(withClient) ? [{ value: CLIENT, label: "The client" }] : []), ...(deals.some((d) => d.open_stages.some(free)) ? [{ value: NOBODY, label: "Nobody yet" }] : []), ...optionsFrom(deals.flatMap(people), (name) => name)],
+          test: (d, v) => (v === ME ? forMe(d) : v === CLIENT ? withClient(d) : v === NOBODY ? d.open_stages.some(free) : people(d).includes(v)) },
         ...(mine.on ? [{ key: "department", label: "Department", options: optionsFrom(deals.flatMap((d) => d.open_stages), (s) => s.department), test: (d: PipelineSummary, v: string) => d.open_stages.some((s) => s.department === v) }] : []),
         { key: "stage", label: "Stage", options: optionsFrom(deals.flatMap((d) => d.open_stages), (s) => s.label), test: (d, v) => d.open_stages.some((s) => s.label === v) },
         { key: "state", label: "Status", options: optionsFrom(deals, (d) => state(d).label), test: (d, v) => state(d).label === v },
         { key: "due", label: "Time", options: [{ value: "late", label: "Late" }, { value: "day", label: "Within a day" }],
-          test: (d, v) => { const t = timeLeft(first(d)); return !!t && (v === "late" ? t.late : t.soon); } },
+          test: (d, v) => { const t = clock(d); return !!t && (v === "late" ? t.late : t.soon); } },
       ]}
       empty={<EmptyState icon={GitBranch} title="No deals yet" description="A deal opens here when a client accepts one of your offers." />} />
   );

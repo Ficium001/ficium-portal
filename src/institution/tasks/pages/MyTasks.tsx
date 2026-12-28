@@ -6,7 +6,7 @@ import { Btn, EmptyState, FilterPills, InlineAlert, SectionHeader } from '@/inst
 import { PageFrame } from '@/shared/components/PageFrame'
 import { DataList, Sub, optionsFrom, type Column } from '@/shared/ui/list/DataList'
 import { usePipelines } from '@/institution/pipeline/hooks/usePipeline'
-import { timeLeft } from '@/institution/pipeline/lib/steps'
+import { timeLeft, waitingWords } from '@/institution/pipeline/lib/steps'
 import type { OpenStage, PipelineSummary } from '@/institution/pipeline/types/pipeline'
 import { useTasks, type DealTask } from '../api'
 import { TaskActions } from '../components/TaskActions'
@@ -23,9 +23,9 @@ const client = (t: DealTask) => t.borrower_name ?? `Ref ${t.consumer_ref}`
 
 function columns(view: View, state: 'open' | 'closed'): Column<DealTask>[] {
   return [
-    { key: 'what', label: 'What', cell: (t) => <span className="whitespace-pre-line">{t.what}{t.about_label && <Sub>About {t.about_label}</Sub>}{t.answer && <Sub>Answer: {t.answer}</Sub>}</span> },
+    { key: 'what', label: 'What', cell: (t) => <span className="whitespace-pre-line">{t.what}{t.about_label && <Sub>About {t.about_label}</Sub>}{t.answer && <Sub>Answer: {t.answer}</Sub>}{t.messages.length > 0 && <Sub>{t.messages[t.messages.length - 1]!.by}: {t.messages[t.messages.length - 1]!.body}</Sub>}</span> },
     { key: 'deal', label: 'Deal', sort: client, cell: (t) => <><Link to={`/deals/${t.pipeline_id}`} className="font-semibold text-ficium hover:underline">{client(t)}</Link>{t.product_label && <Sub>{t.product_label}</Sub>}</> },
-    view === 'mine' ? { key: 'who', label: 'Asked by', sort: (t) => t.asked_by_name, cell: (t) => (t.asked_by_me ? 'Me' : t.asked_by_name) }
+    view === 'mine' ? { key: 'who', label: 'Asked by', sort: (t) => t.asked_by_name, cell: (t) => (t.turn === 'asker' ? <>{t.assignee_name}<Sub>Replied to you</Sub></> : t.asked_by_me ? 'Me' : t.asked_by_name) }
       : { key: 'who', label: 'With', sort: (t) => t.assignee_name, cell: (t) => <>{t.assignee_name}{!t.assignee_can_act && t.status === 'open' && <Sub>No longer works on deals</Sub>}</> },
     state === 'open' ? { key: 'due', label: 'Due', sort: (t) => t.due_on, cell: (t) => (t.due_on ? <span className={`whitespace-nowrap ${t.late ? 'font-semibold text-red-700' : ''}`}>{day(t.due_on)}{t.late && ', late'}</span> : '—') }
       : { key: 'state', label: 'State', sort: (t) => STATE[t.status], cell: (t) => STATE[t.status] },
@@ -40,7 +40,7 @@ function Tasks({ view, state }: { view: View; state: 'open' | 'closed' }) {
       search={(t) => `${t.what} ${t.product_label ?? ''} ${client(t)} ${t.consumer_ref} ${t.asked_by_name} ${t.assignee_name}`} searchHint="Search tasks, deals or people"
       filters={state === 'open' ? [{ key: 'late', label: 'Due', options: [{ value: 'late', label: 'Late' }], test: (t) => t.late }]
         : [{ key: 'state', label: 'State', options: optionsFrom(data, (t) => STATE[t.status]), test: (t, v) => STATE[t.status] === v }]}
-      rowActions={state === 'open' ? (t) => <TaskActions task={t} /> : undefined}
+      rowActions={state === 'open' ? (t) => (t.question ? <Link to={`/deals/${t.pipeline_id}`} className="text-[13px] font-semibold text-ficium hover:underline">{t.waits_for_me ? 'Reply' : 'Open'}</Link> : <TaskActions task={t} />) : undefined}
       empty={state === 'open' ? <EmptyState icon={ListTodo} {...EMPTY[view]} /> : <p className="text-[14px] text-muted">Nothing finished yet.</p>} />
   )
 }
@@ -49,7 +49,7 @@ interface Step extends OpenStage { deal: PipelineSummary }
 const STEP_COLUMNS: Column<Step>[] = [
   { key: 'step', label: 'Step', sort: (s) => s.label, cell: (s) => <>{s.label}<Sub>{s.status === 'active' ? 'To do' : 'To check'}{s.department && `, ${s.department}`}</Sub></> },
   { key: 'deal', label: 'Deal', sort: (s) => s.deal.product_label, cell: (s) => <>{s.deal.product_label}<Sub>Client {s.deal.consumer_ref}</Sub></> },
-  { key: 'due', label: 'Time', sort: (s) => s.due_at, cell: (s) => { const t = timeLeft(s.due_at); return t ? <span className={t.late ? 'font-semibold text-red-700' : t.soon ? 'font-semibold text-amber-800' : ''}>{t.text}</span> : '—' } },
+  { key: 'due', label: 'Time', sort: (s) => s.due_at, cell: (s) => { const w = waitingWords(s.waiting); if (w) return <span className="text-sky-800">{w}</span>; const t = timeLeft(s.due_at); return t ? <span className={t.late ? 'font-semibold text-red-700' : t.soon ? 'font-semibold text-amber-800' : ''}>{t.text}</span> : '—' } },
 ]
 
 /** Steps of deals I have, or have to check. Nothing here for a bank without departments. */

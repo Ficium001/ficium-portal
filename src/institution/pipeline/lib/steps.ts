@@ -1,5 +1,5 @@
 /** The steps of a deal in words: where each stands, who has it, how long is left (portal-api, db/143). */
-import type { PipelineDetail, StageInstance, StepEvent } from '../types/pipeline'
+import type { PipelineDetail, StageInstance, StepEvent, Waiting } from '../types/pipeline'
 
 /** The steps this deal goes through, without those its workflow leaves out. */
 export const needed = (stages: StageInstance[]) => stages.filter((s) => !s.left_out)
@@ -24,6 +24,12 @@ export function timeLeft(iso: string | null, now = Date.now()): { text: string; 
   return { text: min < 0 ? `${n} late` : `${n} left`, late: min < 0, soon: min >= 0 && h < 24 }
 }
 
+/** The time left on a step, or that it has stopped while the client has it. */
+export function clockWords(s: { due: string | null; waiting: Waiting | null | undefined }): ReturnType<typeof timeLeft> {
+  const t = timeLeft(s.due)
+  return t && !t.late && s.waiting?.client?.paused ? { text: 'Stopped', late: false, soon: false } : t
+}
+
 /** Who a step waits for, as the reader should see it. Null: nobody in particular. */
 export function withWhom(s: StageInstance): string | null {
   const w = s.work
@@ -31,12 +37,24 @@ export function withWhom(s: StageInstance): string | null {
   return w.mine ? 'You' : w.owner ?? (w.department ? 'Nobody yet' : null)
 }
 
-export type Tone = 'done' | 'open' | 'checking' | 'late' | 'stopped' | 'ahead'
+/** "today", "1 day", "5 days" */
+export function daysSince(iso: string, now = Date.now()): string {
+  const n = Math.floor((now - new Date(iso).getTime()) / 86_400_000)
+  return n < 1 ? 'today' : n === 1 ? '1 day' : `${n} days`
+}
+/** "With the client, 3 days", "Waiting for Ravi’s answer", or null: the step's owner has it. */
+export function waitingWords(w: Waiting | null | undefined, now = Date.now()): string | null {
+  if (w?.client) { const d = daysSince(w.client.since, now); return `With the client${d === 'today' ? ' since today' : `, ${d}`}` }
+  return w?.question ? `Waiting for ${w.question.who}’s answer` : null
+}
+
+export type Tone = 'client' | 'done' | 'open' | 'checking' | 'late' | 'stopped' | 'ahead'
 export function toneOf(s: StageInstance): Tone {
   if (s.status === 'completed') return 'done'
   if (s.status === 'blocked') return 'stopped'
   if (!isOpen(s)) return 'ahead'
   if (timeLeft(s.sla_due_at)?.late) return 'late'
+  if (s.waiting?.client) return 'client'
   return s.status === 'awaiting_approval' ? 'checking' : 'open'
 }
 
@@ -44,11 +62,12 @@ const WHAT: Record<StepEvent['what'], (e: StepEvent) => string> = {
   started: () => 'Started', given: (e) => `Given to ${e.owner ?? 'a colleague who has left'}`, taken: (e) => `${e.by ?? 'A colleague'} took it`,
   put_back: () => 'Put back', submitted: (e) => `${e.by ?? 'Your own system'} sent it to be checked`, refused: () => 'Sent back to be corrected',
   done: (e) => (e.by ? `Finished by ${e.by}` : 'Finished'), sent_back: () => 'Sent the deal back', reopened: () => 'Opened again', skipped: () => 'Left out: this deal doesn’t need it',
-  late: () => 'Late: its owner and the head were told',
+  late: () => 'Late: its owner and the head were told', with_client: () => 'With the client', from_client: () => 'Back with the bank',
+  reminded: (e) => (e.by ? `${e.by} reminded the client` : 'The client was reminded'),
 }
 /** "Given to Ravi, by Anna: knows the client" */
 export const eventWords = (e: StepEvent) =>
-  `${WHAT[e.what](e)}${e.by && !['taken', 'submitted', 'done'].includes(e.what) ? `, by ${e.by}` : ''}${e.reason ? `: ${e.reason}` : ''}`
+  `${WHAT[e.what](e)}${e.by && !['taken', 'submitted', 'done', 'reminded'].includes(e.what) ? `, by ${e.by}` : ''}${e.reason ? `: ${e.reason}` : ''}`
 
 /** The finished steps an open one can be sent back to, nearest first. */
 export function canGoBackTo(deal: PipelineDetail, from: StageInstance): StageInstance[] {

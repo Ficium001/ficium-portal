@@ -35,9 +35,14 @@ export interface StepWork {
   /** May sign it off now. worked: they did the work, so they can't. */
   checker: boolean; worked: boolean; can_send_back: boolean
 }
+/** What a step waits for outside its owner's hands: papers from the client, or a colleague's answer. */
+export interface Waiting {
+  client?: { since: string; papers: string[]; /** The deadline stops meanwhile. */ paused: boolean; reminded_at?: string; reminders: number };
+  question?: { id: string; who: string; since: string };
+}
 export interface StepEvent {
   stage_id: string; stage: string; owner: string | null; by: string | null; reason: string | null; at: string
-  what: "started" | "given" | "taken" | "put_back" | "submitted" | "refused" | "done" | "sent_back" | "reopened" | "skipped" | "late"
+  what: "started" | "given" | "taken" | "put_back" | "submitted" | "refused" | "done" | "sent_back" | "reopened" | "skipped" | "late" | "with_client" | "from_client" | "reminded"
 }
 export interface StagePerson { id: string; name: string; has_it: boolean; away: boolean; can: boolean; waiting: number }
 
@@ -74,6 +79,7 @@ export interface StageInstance {
   left_out:               Seen[] | null;
   department:             string | null;
   work:                   StepWork;
+  waiting:                Waiting | null;
   submitted_by:           string | null;
   submitted_at:           string | null;
   approved_by:            string | null;
@@ -85,7 +91,7 @@ export interface StageInstance {
 
 export interface OpenStage {
   id: string; label: string; status: StageStatus; due_at: string | null; late: boolean
-  department_key: string | null; department: string | null; owner: string | null; for_me: boolean
+  department_key: string | null; department: string | null; owner: string | null; for_me: boolean; waiting: Waiting | null
 }
 
 export interface PipelineSummary {

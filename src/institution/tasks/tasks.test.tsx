@@ -31,7 +31,7 @@ vi.mock('@/shared/hooks/useModuleAccess', () => ({ useModuleAccess: () => ({ all
 const task = (over: Partial<DealTask> = {}): DealTask => ({
   id: 't1', pipeline_id: 'd1', stage_id: null, document_id: null, what: 'Call the client', due_on: null, late: false, status: 'open', answer: null,
   about: 'deal', about_label: null, assignee_name: 'Sha', assignee_can_act: true, asked_by_name: 'Nam', consumer_ref: '1A2B3C4D', product_label: 'Home Loan',
-  borrower_name: 'Zoë', is_mine: false, asked_by_me: true, can_finish: false, can_cancel: true, can_pass: true, ...over,
+  borrower_name: 'Zoë', is_mine: false, asked_by_me: true, can_finish: false, can_cancel: true, can_pass: true, question: false, turn: null, messages: [], can_reply: false, waits_for_me: over.is_mine ?? false, ...over,
 })
 const PEOPLE = [{ id: 'm1', name: 'Kis', team: 'Legal', is_me: false }, { id: 'm2', name: 'Nam', team: 'Sales', is_me: true }, { id: 'm3', name: 'Sha', team: null, is_me: false }]
 
@@ -135,7 +135,7 @@ describe("a deal's tasks", () => {
     expect(text()).toContain('Finished tasks (2)')
     expect(text()).toContain('Valued at 4.2 million')
     expect(text()).toContain('Closed, no longer needed')
-    expect(buttons()).toEqual(['Assign a task', 'Pass on', 'Cancel', 'Done', 'Pass on'])
+    expect(buttons()).toEqual(['Ask', 'Assign a task', 'Pass on', 'Cancel', 'Done', 'Pass on'])
   })
 
   it('points out somebody who can no longer do it', async () => {

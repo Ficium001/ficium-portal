@@ -109,7 +109,7 @@ describe('credit decided in the institution\'s own system', () => {
     act(() => { setter.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })) })
   }
   const pick = (v: string) => act(() => { host.querySelector<HTMLInputElement>(`input[value="${v}"]`)!.click() })
-  const action = () => [...host.querySelectorAll('button')].at(-1)!
+  const action = () => [...host.querySelectorAll('button')].filter((b) => /^(Record|Decline|Refer)/.test(b.textContent ?? '')).at(-1)!
 
   it('is recorded, never submitted to Ficium approval', () => {
     render(<StageCard stage={ext()} deal={DEAL} isActive />)

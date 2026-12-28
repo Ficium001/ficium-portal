@@ -23,7 +23,7 @@ interface Mine {
   on: boolean; me: { away: boolean; until: string | null } | null
   departments: { key: string; name: string; member: boolean; head: boolean; give: Give; people: Staff[] }[]
 }
-interface Score { started: number; done: number; open: number; late: number; sent_back: number; hours: number | string | null }
+interface Score { started: number; done: number; open: number; late: number; sent_back: number; hours: number | string | null; client_hours: number | string | null }
 interface Results { days: number; departments: (Score & { key: string; name: string; people: (Score & { name: string | null })[] })[] }
 
 export const GIVE: Record<Give, string> = {
