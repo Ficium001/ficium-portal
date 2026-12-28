@@ -6,18 +6,23 @@ export interface Calendar {
   /** Monday is 1. */
   days: number[]
   from: string; to: string
-  /** "2027-02-06" is one day off, "12-25" is every year. */
+  /** The public holidays of its country are days off. */
+  public: boolean
+  /** Public holidays this bank takes on another day, or works (null). */
+  changes: Record<string, string | null>
+  /** Its own days off. "2027-08-13" is one day, "12-24" is every year. */
   closed: Record<string, string>
 }
 /** Null: day and night. */
 export type Hours = Calendar | null
-export interface CalendarState { calendar: Hours; timezone: string; pending: { calendar: Hours } | null }
+interface HolidayYear { year: number; days: Record<string, string>; /** By Ficium, against the official list. */ checked: boolean }
+export interface CalendarState { calendar: Hours; timezone: string; country: string | null; holidays: HolidayYear[]; pending: { calendar: Hours } | null }
 
 export const CALENDAR_URL = '/institution/work-calendar'
 export const CALENDAR_KEY = ['institution', 'work-calendar'] as const
 export const HOURS_PAGE = '/setup?section=institution&tab=hours'
 export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-export const USUAL: Calendar = { days: [1, 2, 3, 4, 5], from: '08:30', to: '16:30', closed: {} }
+export const USUAL: Calendar = { days: [1, 2, 3, 4, 5], from: '08:30', to: '16:30', public: true, changes: {}, closed: {} }
 
 export const useCalendarState = () => useQuery({ queryKey: CALENDAR_KEY, queryFn: () => portalApi.get<CalendarState>(CALENDAR_URL), staleTime: 300_000 })
 /** Null too while it loads: nothing is said about working time before it is known. */
@@ -38,6 +43,10 @@ export function dayOffWords(key: string): string {
   return yearly ? `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })}, every year`
     : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(',', '')
 }
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+/** The public holidays still to come, by date. */
+export const comingHolidays = (s: Pick<CalendarState, 'holidays'>, from = today()): [string, string][] =>
+  s.holidays.flatMap((y) => Object.entries(y.days)).filter(([day]) => day >= from).sort(([a], [b]) => a.localeCompare(b))
 /** Every year first, then by date. */
 export const daysOff = (c: Calendar) => Object.entries(c.closed).sort(([a], [b]) => a.length - b.length || a.localeCompare(b))
 

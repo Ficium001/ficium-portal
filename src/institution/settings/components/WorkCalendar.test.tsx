@@ -11,7 +11,8 @@ vi.mock('@/shared/lib/ficiumAuth', () => ({ getTokenPayload: () => ({ user_role:
 import { WorkCalendar } from './WorkCalendar'
 import { dayOffWords, daysWords, timeAllowed, timeSpent, type Calendar } from '../lib/workCalendar'
 
-const WEEK: Calendar = { days: [1, 2, 3, 4, 5], from: '08:30', to: '16:30', closed: { '2027-02-06': 'Chinese New Year' } }
+const WEEK: Calendar = { days: [1, 2, 3, 4, 5], from: '08:30', to: '16:30', public: true, changes: {}, closed: { '2027-02-06': 'Staff day' } }
+const REST = { timezone: 'Indian/Mauritius', country: 'Mauritius', pending: null, holidays: [{ year: 2099, checked: true, days: { '2099-03-12': 'National Day', '2099-04-08': 'Eid-Ul-Fitr' } }, { year: 2100, checked: false, days: { '2100-01-01': 'New Year' } }] }
 let root: Root; let el: HTMLDivElement
 beforeEach(() => { who.role = 'institution_admin'; el = document.body.appendChild(document.createElement('div')); root = createRoot(el) })
 afterEach(() => { act(() => root.unmount()); el.remove(); vi.resetAllMocks() })
@@ -45,28 +46,45 @@ describe('in words', () => {
 
 describe('Working hours', () => {
   it('sets them with a day off every year, and waits for a second person', async () => {
-    await render({ calendar: null, timezone: 'Indian/Mauritius', pending: null })
+    await render({ calendar: null, ...REST })
     expect(el.textContent).toContain('Day and night, every day')
     await click('Set working hours'); await click('Sat'); await type('To', '17:00')
     await type('Date', '2027-12-25'); await type('Name of the day off', ' Christmas ')
-    await act(async () => { el.querySelector<HTMLInputElement>('input[type=checkbox]')!.click() }); await click('Add')
-    const calendar = { days: [1, 2, 3, 4, 5, 6], from: '08:30', to: '17:00', closed: { '12-25': 'Christmas' } }
-    api.put.mockResolvedValue({ calendar: null, timezone: 'Indian/Mauritius', pending: { calendar } })
+    await act(async () => { el.querySelector<HTMLInputElement>('input[aria-label="Every year"]')!.click() }); await click('Add')
+    const calendar = { days: [1, 2, 3, 4, 5, 6], from: '08:30', to: '17:00', public: true, changes: {}, closed: { '12-25': 'Christmas' } }
+    api.put.mockResolvedValue({ calendar: null, ...REST, pending: { calendar } })
     await click('Send for approval')
     expect(api.put).toHaveBeenCalledWith('/institution/work-calendar', { calendar })
-    expect(el.textContent).toContain('second person to approve: Mon to Sat, 08:30 to 17:00, with 1 day off')
+    expect(el.textContent).toContain('second person to approve: Mon to Sat, 08:30 to 17:00, public holidays off, 1 day off of your own')
     expect(button('Set working hours')).toBeUndefined()
   })
   it('sends nothing unchanged or impossible', async () => {
-    await render({ calendar: WEEK, timezone: 'Indian/Mauritius', pending: null })
+    await render({ calendar: WEEK, ...REST })
     await click('Change')
     expect(button('Send for approval')!.disabled).toBe(true)
     await type('To', '08:00'); expect(el.textContent).toContain('an hour or more after it starts'); expect(button('Send for approval')!.disabled).toBe(true)
-    await type('To', '16:30'); await click('Remove Chinese New Year'); expect(button('Send for approval')!.disabled).toBe(false)
+    await type('To', '16:30'); await click('Remove Staff day'); expect(button('Send for approval')!.disabled).toBe(false)
+  })
+  it('has the public holidays by itself, and the bank moves or works the ones it wants', async () => {
+    await render({ calendar: WEEK, ...REST })
+    expect(el.textContent).toContain('Public holidays in Mauritius'); expect(el.textContent).toContain('2100: not yet checked')
+    await click('Change')
+    const pick = async (label: string, v: string) => {
+      const s = [...el.querySelectorAll('select')].find((x) => x.getAttribute('aria-label')!.startsWith(label))!
+      await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(s, v); s.dispatchEvent(new Event('change', { bubbles: true })) })
+    }
+    await pick('National Day', 'work'); await pick('Eid-Ul-Fitr', 'move')
+    expect(button('Send for approval')!.disabled).toBe(true); expect(el.textContent).toContain('Choose the other day')
+    await type('Eid-Ul-Fitr: the other day', '2099-04-10')
+    const calendar = { ...WEEK, changes: { '2099-03-12': null, '2099-04-08': '2099-04-10' } }
+    api.put.mockResolvedValue({ calendar, ...REST })
+    await click('Send for approval')
+    expect(api.put).toHaveBeenCalledWith('/institution/work-calendar', { calendar })
+    expect(el.textContent).toContain('You work that day'); expect(el.textContent).toContain('Taken on Fri 10 April 2099')
   })
   it('is read-only for everyone but an administrator', async () => {
     who.role = 'member'
-    await render({ calendar: WEEK, timezone: 'Indian/Mauritius', pending: null })
-    expect(el.textContent).toContain('Mon to Fri, 08:30 to 16:30'); expect(el.textContent).toContain('Chinese New Year'); expect(button('Change')).toBeUndefined()
+    await render({ calendar: WEEK, ...REST })
+    expect(el.textContent).toContain('Mon to Fri, 08:30 to 16:30'); expect(el.textContent).toContain('Staff day'); expect(button('Change')).toBeUndefined()
   })
 })
