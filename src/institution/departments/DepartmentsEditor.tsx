@@ -6,13 +6,13 @@ import { swap } from '@/institution/client-tiers/components/Conditions'
 import { PeoplePicker } from '@/institution/sections/components/PeoplePicker'
 import { GIVE, REASSIGN, SEE, newDepartment, problem, useSendDepartments, type Department, type Give, type Policy, type SetUp } from './departments'
 
-function Pick<T extends string>({ label, value, choices, onChange, hint, off }: {
-  label: string; value: T; choices: Record<T, string>; onChange: (v: T) => void; hint?: string; off?: T[]
+function Pick<T extends string>({ label, value, choices, onChange, hint }: {
+  label: string; value: T; choices: Record<T, string>; onChange: (v: T) => void; hint?: string
 }) {
   return (
     <FormField label={label} hint={hint}>
       <select className={inputCls} aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)}>
-        {(Object.entries(choices) as [T, string][]).map(([k, words]) => <option key={k} value={k} disabled={off?.includes(k)}>{words}</option>)}
+        {(Object.entries(choices) as [T, string][]).map(([k, words]) => <option key={k} value={k}>{words}</option>)}
       </select>
     </FormField>
   )
@@ -41,8 +41,8 @@ function Card({ d, state, onChange, onRemove }: { d: Department; state: SetUp; o
         {who('Heads', 'heads', 'They give out the work, can check it, and hear when a step is late.')}
         {who('People', 'people', 'They do the steps.')}
         {who('Checkers', 'checkers', 'They sign off steps that need two people. Nobody checks a step they worked on.')}
-        <div className="max-w-md"><Pick label="How work is shared" value={d.give} choices={GIVE} onChange={(give: Give) => set({ give })} off={state.sharing ? [] : ['turn', 'least']}
-          hint={state.sharing ? 'Someone who already worked on the deal keeps it.' : 'Sharing by itself is part of Sections and routing. Ask Ficium to add it.'} /></div>
+        <div className="max-w-md"><Pick label="How work is shared" value={d.give} choices={GIVE} onChange={(give: Give) => set({ give })}
+          hint="Someone who already worked on the deal keeps it." /></div>
       </div>
     </details>
   )

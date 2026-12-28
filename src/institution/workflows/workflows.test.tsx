@@ -12,6 +12,7 @@ vi.mock('@/shared/lib/ficiumAuth', () => ({ getTokenPayload: () => ({ user_role:
 vi.mock('@/institution/hooks/useInstitution', () => ({
   useProducts: () => ({ data: [{ code: 'home_loan', label: 'Home Loan' }, { code: 'deposit', label: 'Deposit' }] }),
 }))
+vi.mock('@/shared/hooks/useModuleAccess', () => ({ useModuleAccess: () => ({ allowed: false, isLoading: false }) }))
 import { Workflows } from './Workflows'
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true

@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const get = vi.fn(); const post = vi.fn(); const put = vi.fn()
-const who = vi.hoisted(() => ({ role: 'institution_admin' }))
+const who = vi.hoisted(() => ({ role: 'institution_admin', addOn: true }))
 vi.mock('@/shared/lib/portalApi', () => ({ portalApi: { get: (p: string) => get(p), post: (p: string, b: unknown) => post(p, b), put: (p: string, b: unknown) => put(p, b) }, PortalApiError: class extends Error {} }))
 vi.mock('@/shared/lib/ficiumAuth', () => ({ getTokenPayload: () => ({ user_role: who.role }) }))
 import { DealProgress } from '@/institution/pipeline/components/DealProgress'
@@ -18,6 +18,7 @@ import type { StageInstance } from '@/institution/pipeline/types/pipeline'
 import { DealTasks } from '@/institution/tasks/components/DealTasks'
 import { ClientWait } from '@/institution/workflows/ClientWait'
 import { StageModal } from '@/institution/workflows/StageModal'
+vi.mock('@/shared/hooks/useModuleAccess', () => ({ useModuleAccess: () => ({ allowed: who.addOn, isLoading: false }) }))
 import Departments from './Departments'
 import { newDepartment, problem, type Department, type Policy } from './departments'
 
@@ -26,7 +27,7 @@ const dept = (key: string, name: string, over: Partial<Department> = {}): Depart
 const policy: Policy = { departments: [dept('sales', 'Sales'), dept('legal', 'Legal')], reassign: 'heads', see: 'theirs' }
 const people = [{ id: 'p1', name: 'Rita', email: '', team: null, works: true }, { id: 'p2', name: 'Anna', email: '', team: null, works: false }]
 const used = [{ key: 'legal', workflow: 'Home Loan', stage: 'Mortgage deed', two_people: true }]
-const setUp = (over = {}) => ({ live: { version_no: 2, policy, live_from: '2027-01-02T00:00:00Z', approved_by: 'Asha' }, pending: null, people, starter: policy, used_by: used, sharing: true, ...over })
+const setUp = (over = {}) => ({ live: { version_no: 2, policy, live_from: '2027-01-02T00:00:00Z', approved_by: 'Asha' }, pending: null, people, starter: policy, used_by: used, ...over })
 
 const wait = () => act(async () => { await new Promise((r) => setTimeout(r, 0)) })
 async function show(ui: ReactNode) {
@@ -59,12 +60,8 @@ describe('setting departments up', () => {
     expect(put).toHaveBeenCalledWith('/institution/departments', { policy: { ...policy, reassign: 'checkers' }, reason: 'Faster' })
     expect(page()).toContain('when a second person approves it')
   })
-  it('is for administrators, and sharing by itself for banks with the add-on', async () => {
-    get.mockResolvedValue(setUp({ live: null, sharing: false }))
-    await show(<Departments />)
-    await click('Set up departments')
-    expect([...document.querySelectorAll<HTMLOptionElement>('[aria-label="How work is shared"] option')].slice(0, 4).map((o) => o.disabled)).toEqual([false, false, true, true])
-    document.body.innerHTML = ''; who.role = 'maker'; get.mockReset()
+  it('is for administrators', async () => {
+    who.role = 'maker'
     await show(<Departments />)
     expect(page()).toContain('Only an administrator'); expect(get).not.toHaveBeenCalled()
   })
@@ -229,6 +226,16 @@ it('the list shows who has each deal, and finds those nobody has', async () => {
   const pick = [...h.querySelectorAll('label')].find((l) => l.textContent?.startsWith('With'))!.querySelector('select')!
   await act(async () => { pick.value = '@nobody'; pick.dispatchEvent(new Event('change', { bubbles: true })) })
   expect(h.textContent).toContain('BBB'); expect(h.textContent).not.toContain('AAA')
+})
+
+it('a bank without the add-on reads how to get it, one with it where to start', async () => {
+  get.mockResolvedValue({ departments: [], sections: [], fields: [] })
+  who.addOn = false
+  await show(<StageModal stage={null} first onSave={() => {}} onClose={() => {}} />)
+  expect(page()).toContain('Departments are an add-on. Ask Ficium'); expect(document.querySelector('a[href*="departments"]')).toBeNull()
+  document.body.innerHTML = ''; who.addOn = true
+  await show(<StageModal stage={null} first onSave={() => {}} onClose={() => {}} />)
+  expect(document.querySelector('a[href="/setup?section=departments"]')).not.toBeNull()
 })
 
 it('a stage of a workflow gets a department, runs beside the one before, and only for some deals', async () => {

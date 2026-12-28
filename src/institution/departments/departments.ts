@@ -11,8 +11,6 @@ export interface SetUp {
   pending: { action_id: string; reason: string | null; maker_name: string | null; created_at: string } | null
   people: Person[]; starter: Policy
   used_by: { key: string; workflow: string; stage: string; two_people: boolean }[]
-  /** Work can be shared by itself: part of the Sections add-on. */
-  sharing: boolean
 }
 export interface Version {
   version_no: number; is_live: boolean; live_from: string; none: boolean; asked_by: string | null; approved_by: string | null

@@ -6,6 +6,7 @@ import { Btn, FormField, InlineAlert, Modal, inputCls } from '@/institution/comp
 import type { StageKey } from '@/institution/pipeline/types/pipeline'
 import { ConditionRow, swap } from '@/institution/client-tiers/components/Conditions'
 import { condDraft, condFrom, newCond, type Condition, type DraftCond } from '@/institution/client-tiers/lib/tiers'
+import { useModuleAccess } from '@/shared/hooks/useModuleAccess'
 import { useChoices, type WorkflowStage } from './workflow'
 
 const KINDS: Record<StageKey, string> = {
@@ -27,6 +28,7 @@ export function StageModal({ stage, first, onSave, onClose }: {
   const [time, setTime] = useState(String(inDays ? s.sla_hours / 24 : s.sla_hours))
   const hours = /^\d+$/.test(time.trim()) ? Number(time) * (inDays ? 24 : 1) : 0
   const choices = useChoices()
+  const addOn = useModuleAccess('inst:departments').allowed
   const [when, setWhen] = useState<DraftCond[]>(() => (s.only_when ?? []).map(condDraft))
   const [error, setError] = useState<string | null>(null)
   const ok = s.label.trim() !== '' && hours >= 1 && hours <= 8760
@@ -70,7 +72,7 @@ export function StageModal({ stage, first, onSave, onClose }: {
               {choices.departments.map((d) => <option key={d.key} value={d.key}>{d.name}</option>)}
             </select>
           </FormField>
-        ) : <p className="text-[13px] text-muted">Anyone who works on deals does it. To give stages to Sales, Legal or Credit risk, <Link to="/setup?section=departments" className="font-semibold underline">set up your departments</Link> first.</p>}
+        ) : <p className="text-[13px] text-muted">Anyone who works on deals does it. {addOn ? <>To give stages to Sales, Legal or Credit risk, <Link to="/setup?section=departments" className="font-semibold underline">set up your departments</Link> first.</> : 'Giving stages to Sales, Legal or Credit risk, each with a person and a checker: Departments are an add-on. Ask Ficium to switch it on.'}</p>}
         <FormField label="What the officer does" hint="Shown on the deal at this stage.">
           <textarea className={`${inputCls} resize-none`} rows={2} maxLength={500} aria-label="What the officer does" value={s.description ?? ''} onChange={(e) => set({ description: e.target.value })} />
         </FormField>
