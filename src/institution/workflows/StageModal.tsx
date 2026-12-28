@@ -1,8 +1,12 @@
 /** One stage of a draft workflow. Saving it changes the draft only. */
-import { useState, type FormEvent } from 'react'
-import { Btn, FormField, Modal, inputCls } from '@/institution/components/primitives'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { Plus } from 'lucide-react'
+import { Btn, FormField, InlineAlert, Modal, inputCls } from '@/institution/components/primitives'
 import type { StageKey } from '@/institution/pipeline/types/pipeline'
-import type { WorkflowStage } from './workflow'
+import { ConditionRow, swap } from '@/institution/client-tiers/components/Conditions'
+import { condDraft, condFrom, newCond, type Condition, type DraftCond } from '@/institution/client-tiers/lib/tiers'
+import { useChoices, type WorkflowStage } from './workflow'
 
 const KINDS: Record<StageKey, string> = {
   credit_docs: 'Documents', board_approval: 'Credit decision', offer_letter: 'Offer letter',
@@ -11,21 +15,32 @@ const KINDS: Record<StageKey, string> = {
 const NEW: WorkflowStage = {
   id: null, stage_key: 'custom', label: '', description: null, sla_hours: 48, requires_maker_checker: false,
   approval_route: false, decision_source: 'external', borrower_label: null, borrower_visible: true, documents: [],
+  department: null, alongside: false, only_when: null,
 }
 
-export function StageModal({ stage, onSave, onClose }: {
-  stage: WorkflowStage | null; onSave: (s: WorkflowStage) => void; onClose: () => void
+export function StageModal({ stage, first, onSave, onClose }: {
+  stage: WorkflowStage | null; first: boolean; onSave: (s: WorkflowStage) => void; onClose: () => void
 }) {
   const [s, setS] = useState<WorkflowStage>(stage ?? NEW)
   const set = (part: Partial<WorkflowStage>) => setS((was) => ({ ...was, ...part }))
   const [inDays, setInDays] = useState(s.sla_hours % 24 === 0)
   const [time, setTime] = useState(String(inDays ? s.sla_hours / 24 : s.sla_hours))
   const hours = /^\d+$/.test(time.trim()) ? Number(time) * (inDays ? 24 : 1) : 0
+  const choices = useChoices()
+  const [when, setWhen] = useState<DraftCond[]>(() => (s.only_when ?? []).map(condDraft))
+  const [error, setError] = useState<string | null>(null)
   const ok = s.label.trim() !== '' && hours >= 1 && hours <= 8760
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (ok) onSave({ ...s, label: s.label.trim(), sla_hours: hours, description: s.description?.trim() || null, borrower_label: s.borrower_label?.trim() || null })
+    if (!ok) return
+    const only: Condition[] = []
+    for (const c of s.approval_route ? [] : when) {
+      const x = condFrom(c, choices.fields, 'Only when')
+      if (typeof x === 'string') { setError(x); return }
+      only.push(x)
+    }
+    onSave({ ...s, only_when: only.length ? only : null, alongside: s.alongside && !first, label: s.label.trim(), sla_hours: hours, description: s.description?.trim() || null, borrower_label: s.borrower_label?.trim() || null })
   }
   return (
     <Modal open title={stage ? 'Edit stage' : 'Add stage'} onClose={onClose}>
@@ -48,26 +63,45 @@ export function StageModal({ stage, onSave, onClose }: {
             </div>
           </FormField>
         </div>
+        {choices.departments.length > 0 ? (
+          <FormField label="Department" hint="It gives the stage to one person, and only they do it.">
+            <select className={inputCls} value={s.department ?? ''} aria-label="Department" onChange={(e) => set({ department: e.target.value || null })}>
+              <option value="">Anyone who works on deals</option>
+              {choices.departments.map((d) => <option key={d.key} value={d.key}>{d.name}</option>)}
+            </select>
+          </FormField>
+        ) : <p className="text-[13px] text-muted">Anyone who works on deals does it. To give stages to Sales, Legal or Credit risk, <Link to="/setup?section=departments" className="font-semibold underline">set up your departments</Link> first.</p>}
         <FormField label="What the officer does" hint="Shown on the deal at this stage.">
           <textarea className={`${inputCls} resize-none`} rows={2} maxLength={500} aria-label="What the officer does" value={s.description ?? ''} onChange={(e) => set({ description: e.target.value })} />
         </FormField>
 
-        <fieldset className="space-y-2.5">
+        <fieldset className="min-w-0 space-y-2.5">
           <legend className="text-[13px] font-semibold text-ink mb-1.5">Who finishes it</legend>
           <Choice name="who" on={!s.approval_route && !s.requires_maker_checker} pick={() => set({ approval_route: false, requires_maker_checker: false })}
-                  title="One person" about="Whoever works on the deal marks it complete." />
+                  title="One person" about={s.department ? 'The person who has it marks it complete.' : 'Whoever works on the deal marks it complete.'} />
           <Choice name="who" on={!s.approval_route && s.requires_maker_checker} pick={() => set({ approval_route: false, requires_maker_checker: true })}
-                  title="Two people" about="One sends it, someone else signs it off." />
+                  title="Two people" about={s.department ? 'One does it, a checker or head of the department signs it off.' : 'One sends it, someone else signs it off.'} />
           <Choice name="who" on={s.approval_route && s.decision_source === 'external'} pick={() => set({ approval_route: true, decision_source: 'external' })}
                   title="Credit decision, made in your credit system" about="Your system posts it, or a credit officer records it. A decline closes the deal." />
           <Choice name="who" on={s.approval_route && s.decision_source === 'internal'} pick={() => set({ approval_route: true, decision_source: 'internal' })}
-                  title="Credit decision, made here" about="Goes to your approvers or a committee by your credit approval rules." />
+                  title="Credit decision, made here" about="Goes to your approvers or a committee, by amount and risk, as your credit approval rules say." />
         </fieldset>
 
-        <label className="flex items-start gap-2.5 cursor-pointer text-[13px] text-ink">
-          <input type="checkbox" className="mt-0.5 accent-ficium" checked={s.borrower_visible} onChange={(e) => set({ borrower_visible: e.target.checked })} />
-          <span>Show this stage in the client&apos;s app</span>
-        </label>
+        <fieldset className="min-w-0 space-y-2.5">
+          <legend className="text-[13px] font-semibold text-ink mb-1.5">When it runs</legend>
+          {!first && <Tick on={s.alongside} onChange={(alongside) => set({ alongside })}>At the same time as the stage before it</Tick>}
+          {!s.approval_route && <Tick on={when.length > 0} onChange={(on) => { setError(null); setWhen(on && choices.fields.length ? [newCond(choices.fields.find((f) => f.field === 'amount') ?? choices.fields[0]!)] : []) }}>Only for some deals</Tick>}
+          {!s.approval_route && when.length > 0 && (
+            <div className="sm:pl-6 space-y-2">
+              <p className="text-[13px] text-muted">Skipped unless all of this is true. If something isn&apos;t known, the stage is done.</p>
+              {when.map((c, i) => <ConditionRow key={i} c={c} fields={choices.fields} onChange={(x) => setWhen(swap(when, i, x))} onRemove={() => setWhen(when.filter((_, j) => j !== i))} />)}
+              {when.length < 12 && <Btn size="sm" variant="ghost" icon={Plus} onClick={() => setWhen([...when, newCond(choices.fields[0]!)])}>Add condition</Btn>}
+            </div>
+          )}
+          {error && <InlineAlert variant="error">{error}</InlineAlert>}
+        </fieldset>
+
+        <Tick on={s.borrower_visible} onChange={(borrower_visible) => set({ borrower_visible })}>Show this stage in the client&apos;s app</Tick>
         {s.borrower_visible && (
           <FormField label="What the client reads" hint="Blank uses the stage name.">
             <input className={inputCls} value={s.borrower_label ?? ''} maxLength={120} aria-label="What the client reads" placeholder={s.label || 'e.g. Property checks'} onChange={(e) => set({ borrower_label: e.target.value })} />
@@ -79,6 +113,14 @@ export function StageModal({ stage, onSave, onClose }: {
         </div>
       </form>
     </Modal>
+  )
+}
+
+function Tick({ on, onChange, children }: { on: boolean; onChange: (on: boolean) => void; children: ReactNode }) {
+  return (
+    <label className="flex items-start gap-2.5 cursor-pointer text-[13px] text-ink">
+      <input type="checkbox" className="mt-0.5 accent-ficium" checked={on} onChange={(e) => onChange(e.target.checked)} /><span>{children}</span>
+    </label>
   )
 }
 

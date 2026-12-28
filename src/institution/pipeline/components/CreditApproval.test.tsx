@@ -11,6 +11,7 @@ import { vi, describe, it, expect, afterEach } from 'vitest'
 import { StageCard } from './StageCard'
 import { CloseDealModal } from './CloseDealModal'
 import type { StageInstance } from '@/institution/pipeline/types/pipeline'
+import { DEAL, WORK } from './fixtures'
 
 const post = vi.fn()
 vi.mock('@/shared/lib/portalApi', () => ({
@@ -25,7 +26,7 @@ const stage = (over: Partial<StageInstance> = {}): StageInstance => ({
   approval_instance_id: null, approval_status: null, rejection_reason: null,
   sla_hours: 48, sla_due_at: null, sla_breached: false, notes: null, documents: [],
   submitted_by: null, submitted_at: null, approved_by: null, approved_at: null,
-  started_at: null, completed_at: null, updated_at: '', ...over,
+  started_at: null, completed_at: null, updated_at: '', alongside: false, left_out: null, department: null, work: { ...WORK, can_do: true, checker: over.status === 'awaiting_approval' }, ...over,
 }) as StageInstance
 
 let root: Root
@@ -48,24 +49,24 @@ const buttons = () => [...host.querySelectorAll('button')].map((b) => b.textCont
 
 describe('credit-routed stage', () => {
   it('is submitted for credit approval, not marked complete', () => {
-    render(<StageCard stage={stage()} pipelineId="d1" isActive />)
+    render(<StageCard stage={stage()} deal={DEAL} isActive />)
     expect(buttons()).toContain('Submit for credit approval')
     expect(buttons()).not.toContain('Mark complete')
   })
 
   it('while in approval: no approve button here, points to the Inbox', () => {
-    render(<StageCard stage={stage({ status: 'awaiting_approval', approval_instance_id: 'i1', approval_status: 'in_progress' })} pipelineId="d1" isActive />)
+    render(<StageCard stage={stage({ status: 'awaiting_approval', approval_instance_id: 'i1', approval_status: 'in_progress' })} deal={DEAL} isActive />)
     expect(buttons().some((b) => b?.startsWith('Approve'))).toBe(false)
     expect(host.querySelector('a[href="/inbox?section=credit"]')).not.toBeNull()
   })
 
   it('shows why it was rejected', () => {
-    render(<StageCard stage={stage({ status: 'blocked', rejection_reason: 'DSR above 45%' })} pipelineId="d1" isActive />)
+    render(<StageCard stage={stage({ status: 'blocked', rejection_reason: 'DSR above 45%' })} deal={DEAL} isActive />)
     expect(host.textContent).toContain('DSR above 45%')
   })
 
   it('an ordinary maker-checker stage keeps its checker button', () => {
-    render(<StageCard stage={stage({ approval_route: false, status: 'awaiting_approval' })} pipelineId="d1" isActive />)
+    render(<StageCard stage={stage({ approval_route: false, status: 'awaiting_approval' })} deal={DEAL} isActive />)
     expect(buttons().some((b) => b?.startsWith('Approve'))).toBe(true)
   })
 })
@@ -111,13 +112,13 @@ describe('credit decided in the institution\'s own system', () => {
   const action = () => [...host.querySelectorAll('button')].at(-1)!
 
   it('is recorded, never submitted to Ficium approval', () => {
-    render(<StageCard stage={ext()} pipelineId="d1" isActive />)
+    render(<StageCard stage={ext()} deal={DEAL} isActive />)
     expect(buttons()).not.toContain('Submit for credit approval')
     expect(buttons()).toContain('Record credit decision')
   })
 
   it('needs a reference before it can be sent', () => {
-    render(<StageCard stage={ext()} pipelineId="d1" isActive />)
+    render(<StageCard stage={ext()} deal={DEAL} isActive />)
     pick('approved')
     expect(action().disabled).toBe(true)
     type('input[placeholder^="Application"]', 'CR-42')
@@ -126,7 +127,7 @@ describe('credit decided in the institution\'s own system', () => {
 
   it('a conditional approval needs its conditions, sent one per line', async () => {
     post.mockResolvedValue({})
-    render(<StageCard stage={ext()} pipelineId="d1" isActive />)
+    render(<StageCard stage={ext()} deal={DEAL} isActive />)
     pick('approved_with_conditions')
     type('input[placeholder^="Application"]', 'CR-42')
     expect(action().disabled).toBe(true)
@@ -140,7 +141,7 @@ describe('credit decided in the institution\'s own system', () => {
   })
 
   it('a decline needs a reason', () => {
-    render(<StageCard stage={ext()} pipelineId="d1" isActive />)
+    render(<StageCard stage={ext()} deal={DEAL} isActive />)
     pick('declined')
     type('input[placeholder^="Application"]', 'CR-42')
     expect(action().disabled).toBe(true)
@@ -150,7 +151,7 @@ describe('credit decided in the institution\'s own system', () => {
   })
 
   it('shows a referral and keeps the stage open', () => {
-    render(<StageCard stage={ext({ rejection_reason: 'Need latest payslip' })} pipelineId="d1" isActive />)
+    render(<StageCard stage={ext({ rejection_reason: 'Need latest payslip' })} deal={DEAL} isActive />)
     expect(host.textContent).toContain('Referred back')
     expect(host.textContent).toContain('Need latest payslip')
     expect(buttons()).toContain('Record credit decision')

@@ -91,7 +91,7 @@ export function WorkflowEditor({ from, product_code, onDone }: {
       </div>
 
       {open && 'stage' in open && (
-        <StageModal stage={open.stage === null ? null : draft.stages[open.stage] ?? null} onClose={() => setOpen(null)}
+        <StageModal first={(open.stage ?? draft.stages.length) === 0} stage={open.stage === null ? null : draft.stages[open.stage] ?? null} onClose={() => setOpen(null)}
                     onSave={(s) => { set({ stages: put(draft.stages, open.stage, s) }); setOpen(null) }} />
       )}
       {open && 'document' in open && (

@@ -15,7 +15,7 @@ export function BorrowerIdentityPanel({
   return (
     <div className="bg-ficium/4 border border-ficium/15 rounded-2xl p-4 space-y-2">
       <div className="text-[13px] font-bold text-ficium mb-1">
-        Borrower identity
+        Client
       </div>
 
       {name && (

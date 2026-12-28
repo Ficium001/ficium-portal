@@ -38,6 +38,7 @@ const Hours = ({ label, value, onChange }: { label: string; value: string; onCha
 function SectionCard({ s, all, people, onChange, onRemove }: { s: S; all: S[]; people: Person[]; onChange: (s: S) => void; onRemove?: () => void }) {
   const set = (p: Partial<S>) => onChange({ ...s, ...p })
   const others = all.filter((x) => x.key !== s.key)
+  const staff = people.map((p) => ({ ...p, can: p.prices }))
   const size = new Set([...s.people, ...s.heads]).size
   return (
     <details className="rounded-xl border border-line bg-white" open={!s.name}>
@@ -50,8 +51,8 @@ function SectionCard({ s, all, people, onChange, onRemove }: { s: S; all: S[]; p
           <div className="flex-1"><FormField label="Name"><input className={inputCls} aria-label="Section name" maxLength={40} value={s.name} onChange={(e) => set({ name: e.target.value })} /></FormField></div>
           {onRemove && <Btn size="sm" variant="ghost" icon={Trash2} onClick={onRemove}>Remove</Btn>}
         </div>
-        <FormField label="Heads of section" hint="They see everything in it, give out requests and move them."><PeoplePicker label="Heads" people={people} on={s.heads} onChange={(heads) => set({ heads })} /></FormField>
-        <FormField label="People"><PeoplePicker label="People" people={people} on={s.people} onChange={(p) => set({ people: p })} /></FormField>
+        <FormField label="Heads of section" hint="They see everything in it, give out requests and move them."><PeoplePicker label="Heads" cannot="can’t price offers" people={staff} on={s.heads} onChange={(heads) => set({ heads })} /></FormField>
+        <FormField label="People"><PeoplePicker label="People" cannot="can’t price offers" people={staff} on={s.people} onChange={(p) => set({ people: p })} /></FormField>
         <div className="grid sm:grid-cols-2 gap-4">
           <Pick label="How requests are shared" value={s.give} choices={GIVE} onChange={(give) => set({ give })} />
           <Pick label="What its people see" value={s.see} choices={SEE} onChange={(see) => set({ see })} />

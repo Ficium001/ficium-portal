@@ -20,6 +20,10 @@ export type PortalNotificationKind =
   | 'client_update'
   | 'request_given'
   | 'request_late'
+  | 'step_given'
+  | 'step_to_check'
+  | 'step_back'
+  | 'step_late'
   | 'system'
 
 export interface PortalNotification {

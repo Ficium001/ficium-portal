@@ -40,7 +40,7 @@ export interface RequestSection {
   key: string; name: string; owner_id: string | null; owner: string | null; mine: boolean; due_at: string | null; late: boolean; auto: boolean
   rule: number | null; met: Seen[] | null; can_take: boolean; can_give: boolean; can_move: boolean; can_put_back: boolean; can_offer: boolean
 }
-export interface Staff { id: string; name: string; away: boolean; until: string | null; waiting: number; can: boolean | null; head: boolean }
+interface Staff { id: string; name: string; away: boolean; until: string | null; waiting: number; can: boolean | null; head: boolean }
 export interface RequestDetail {
   section: RequestSection | null; people: Staff[]; sections: { key: string; name: string }[]
   history: { what: 'placed' | 'given' | 'taken' | 'put_back' | 'moved' | 'late' | 'offered'; section_name: string; owner: string | null; by: string | null; reason: string | null; at: string }[]

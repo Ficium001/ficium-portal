@@ -146,8 +146,8 @@ export default function InstitutionMarketplace() {
   return (
     <PageFrame>
       <SectionHeader title="Requests" subtitle="What clients are asking for now. New ones appear by themselves."
-        actions={<>{mine.on && !mine.me?.away && <ImAway />}<Btn variant="secondary" size="sm" icon={RefreshCw} onClick={() => refetch()}>Refresh</Btn></>} />
-      {mine.on && mine.me?.away && <div className="mb-4"><ImAway /></div>}
+        actions={<>{mine.on && !mine.me?.away && <ImAway me={mine.me} />}<Btn variant="secondary" size="sm" icon={RefreshCw} onClick={() => refetch()}>Refresh</Btn></>} />
+      {mine.on && mine.me?.away && <div className="mb-4"><ImAway me={mine.me} /></div>}
       <SectionTabs idPrefix="requests" label="Requests" active={tab} onChange={setTab}
         tabs={[{ key: "open", label: "Requests", badge: open || undefined }, ...(leads ? [{ key: "team" as const, label: "My team" }] : []), { key: "rates", label: "Market rates" }]} />
       <div role="tabpanel" id={`requests-panel-${tab}`} aria-labelledby={`requests-tab-${tab}`} className="mt-5">

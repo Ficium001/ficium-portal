@@ -14,8 +14,8 @@ export function DealStanding({ deal }: { deal: PipelineDetail }) {
   const { data: s, isLoading } = useStanding(deal.id)
   if (isLoading) return <SkeletonCard />
   if (!s) return null   // the stages below say it too
-  // Credit approval picks its own people. Every other stage can be given to somebody.
-  const stage = deal.stages.find((x) => x.status === 'active' || (x.status === 'awaiting_approval' && !x.approval_route))
+  // Credit approval picks its own people, and a department gives out its own steps. Any other stage can be given to somebody.
+  const stage = deal.stages.find((x) => !x.work.department_key && (x.status === 'active' || (x.status === 'awaiting_approval' && !x.approval_route)))
   return (
     <section aria-label="Where it stands" className={`rounded-2xl border px-4 py-3.5 ${TONE[s.tone]}`}>
       <p className="text-[15px] font-semibold text-ink">{s.headline}</p>

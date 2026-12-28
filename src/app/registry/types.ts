@@ -63,24 +63,6 @@ export interface DealTabContribution {
   Badge?:    ComponentType<{ deal: PipelineDetail }>
 }
 
-export type StepState = 'done' | 'current' | 'todo'
-
-/**
- * A step in a deal's lifecycle strip (accepted → processing → documents →
- * signature → complete). A future module (e.g. disbursement) adds its step
- * here and it appears on every deal.
- */
-export interface DealStepContribution {
-  key:       string
-  label:     string
-  moduleKey: string
-  order:     number
-  /** Deal tab this step opens when clicked, if any. */
-  tab?:      string
-  /** Where the deal is at this step. Called with whether the user may see it. */
-  useStep:   (deal: PipelineDetail, enabled: boolean) => { state: StepState; detail?: string }
-}
-
 /** An approval queue: its own page under Approvals (/inbox?section=<key>). */
 export interface InboxQueueContribution extends PageWords {
   key:       string
@@ -120,7 +102,6 @@ export interface ModuleManifest {
   routes?:        RouteContribution[]
   nav?:           NavContribution[]
   dealTabs?:      DealTabContribution[]
-  dealSteps?:     DealStepContribution[]
   inboxQueues?:   InboxQueueContribution[]
   setupSections?: SetupSectionContribution[]
   productPanels?: ProductPanelContribution[]

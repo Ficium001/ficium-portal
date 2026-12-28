@@ -1,11 +1,12 @@
 /**
  * institution/pipeline/types/pipeline.ts
  * All TypeScript types for the pipeline module.
- * Self-contained — no imports from other institution modules.
  *
  * Run-time types  → marketplace.loan_pipeline + marketplace.pipeline_stage_instance
  * Config-time types → institution.pipeline_template + institution.pipeline_stage_def
  */
+
+import type { Seen } from "@/institution/client-tiers/lib/tiers";
 
 // ── Run-time ──────────────────────────────────────────────────────────────────
 
@@ -26,6 +27,19 @@ export type StageStatus =
   | "blocked";
 
 export type PipelineStatus = "active" | "completed" | "withdrawn" | "declined";
+
+/** Who has a step, and what the reader may do with it. Without a department anyone who works on deals does it. */
+export interface StepWork {
+  department_key: string | null; department: string | null; owner_id: string | null; owner: string | null; mine: boolean
+  can_take: boolean; can_give: boolean; can_put_back: boolean; can_do: boolean
+  /** May sign it off now. worked: they did the work, so they can't. */
+  checker: boolean; worked: boolean; can_send_back: boolean
+}
+export interface StepEvent {
+  stage_id: string; stage: string; owner: string | null; by: string | null; reason: string | null; at: string
+  what: "started" | "given" | "taken" | "put_back" | "submitted" | "refused" | "done" | "sent_back" | "reopened" | "skipped" | "late"
+}
+export interface StagePerson { id: string; name: string; has_it: boolean; away: boolean; can: boolean; waiting: number }
 
 export interface StageInstance {
   id:                     string;
@@ -54,6 +68,12 @@ export interface StageInstance {
   sla_breached:           boolean;
   notes:                  string | null;
   documents:              unknown[];
+  /** Starts together with the stage before it. */
+  alongside:              boolean;
+  /** This deal doesn't need it: the conditions that are not met. Null: it is needed. */
+  left_out:               Seen[] | null;
+  department:             string | null;
+  work:                   StepWork;
   submitted_by:           string | null;
   submitted_at:           string | null;
   approved_by:            string | null;
@@ -61,6 +81,11 @@ export interface StageInstance {
   started_at:             string | null;
   completed_at:           string | null;
   updated_at:             string;
+}
+
+export interface OpenStage {
+  id: string; label: string; status: StageStatus; due_at: string | null; late: boolean
+  department_key: string | null; department: string | null; owner: string | null; for_me: boolean
 }
 
 export interface PipelineSummary {
@@ -79,6 +104,8 @@ export interface PipelineSummary {
   current_stage_status:      StageStatus;
   current_stage_instance_id: string;
   current_sla_due_at:        string | null;
+  /** Every stage under way, with whom, and whether it waits for the reader. */
+  open_stages:               OpenStage[];
   stages_completed:          number;
   stages_total:              number;
   sla_breached:              boolean;
@@ -111,6 +138,8 @@ export interface PipelineDetail {
   closed_reason:    string | null;
   closed_at:        string | null;
   stages:           StageInstance[];
+  /** What happened to each stage, newest first. */
+  history:          StepEvent[];
   /** Every credit decision on this deal, newest first, whichever system made it. */
   credit_decisions: CreditDecision[];
 }
@@ -132,6 +161,8 @@ export interface CreditDecision {
   created_at:           string;
   approval_instance_id: string | null;
   recorded_by_name:     string | null;
+  /** The deal went back before it, so it no longer counts. */
+  superseded_at:        string | null;
 }
 
 export interface CreditDecisionPayload {

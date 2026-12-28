@@ -181,7 +181,7 @@ describe('my tasks', () => {
 
 describe('where a deal stands', () => {
   const STANDING = { headline: 'Client documents: under way since 21 Dec.', tone: 'going', stage: 'Client documents', number: 1, of: 6, since: '2026-12-21', due: null, waiting_for: 'the client', holding: ['Payslips: not received yet.'], then: 'Credit decision' }
-  const deal = (stage: object) => ({ id: 'd1', status: 'active', stages: [{ id: 's1', label: 'Client documents', status: 'active', approval_route: false, sla_due_at: null, ...stage }] }) as unknown as PipelineDetail
+  const deal = (stage: object) => ({ id: 'd1', status: 'active', stages: [{ id: 's1', label: 'Client documents', status: 'active', approval_route: false, sla_due_at: null, work: { department_key: null }, ...stage }] }) as unknown as PipelineDetail
 
   it('says it in words, and lets somebody be given the stage', async () => {
     api.replies['/pipelines/d1/standing'] = STANDING
@@ -210,7 +210,7 @@ describe('where a deal stands', () => {
 
 describe('the deals list', () => {
   const summary = (over: object) => ({ id: 'd1', status: 'active', product_label: 'Home Loan', consumer_ref: 'AAA', deal_amount: 1, deal_rate: 0.1, deal_term_months: 12, current_stage_label: 'Docs', current_stage_status: 'active',
-    current_sla_due_at: null, stages_completed: 0, stages_total: 6, sla_breached: false, started_at: '2026-12-21T00:00:00Z', ...over })
+    current_sla_due_at: null, stages_completed: 0, stages_total: 6, sla_breached: false, started_at: '2026-12-21T00:00:00Z', open_stages: [], ...over })
   it('shows who has something to do on each, and only mine when asked', async () => {
     api.replies['/pipelines?status=active'] = [summary({ tasked: ['Nam', 'Sha'], tasked_me: true }), summary({ id: 'd2', consumer_ref: 'BBB', tasked: ['Sha'], tasked_me: false }), summary({ id: 'd3', consumer_ref: 'CCC' })]
     await render(<InstitutionPipelines />)

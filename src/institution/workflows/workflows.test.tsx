@@ -18,6 +18,7 @@ import { Workflows } from './Workflows'
 const doc = (id: string, name: string) => ({ id, name, description: null, provided_by: 'borrower', mandatory: true, document_type: 'payslip', max_age_days: 90 })
 const stage = (id: string, label: string, over = {}) => ({
   id, stage_key: 'custom', label, description: null, sla_hours: 48, requires_maker_checker: false, approval_route: false,
+  department: null, alongside: false, only_when: null,
   decision_source: 'internal', borrower_label: null, borrower_visible: true, documents: [] as unknown[], ...over })
 const flow = () => ({
   id: 'w1', version: 'v'.repeat(32), product_code: 'home_loan', product_label: 'Home Loan', is_default: false,
@@ -33,7 +34,7 @@ afterEach(() => { act(() => root.unmount()); el.remove(); vi.resetAllMocks() })
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)) })
 
 async function render(list: { workflows: unknown[]; waiting_new?: unknown[] }) {
-  api.get.mockImplementation(async (url: string) => (url.endsWith('/w1') ? flow() : { waiting_new: [], ...list }))
+  api.get.mockImplementation(async (url: string) => (url.endsWith('/w1') ? flow() : url.endsWith('/choices') ? { departments: [], sections: [], fields: [] } : { waiting_new: [], ...list }))
   const router = createMemoryRouter([{ path: '/', element: <Workflows /> }, { path: '*', element: <p>Elsewhere</p> }])
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   await act(async () => { root.render(<QueryClientProvider client={qc}><RouterProvider router={router} /></QueryClientProvider>) })

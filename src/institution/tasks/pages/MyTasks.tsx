@@ -5,6 +5,9 @@ import { Link } from 'react-router-dom'
 import { Btn, EmptyState, FilterPills, InlineAlert, SectionHeader } from '@/institution/components/primitives'
 import { PageFrame } from '@/shared/components/PageFrame'
 import { DataList, Sub, optionsFrom, type Column } from '@/shared/ui/list/DataList'
+import { usePipelines } from '@/institution/pipeline/hooks/usePipeline'
+import { timeLeft } from '@/institution/pipeline/lib/steps'
+import type { OpenStage, PipelineSummary } from '@/institution/pipeline/types/pipeline'
 import { useTasks, type DealTask } from '../api'
 import { TaskActions } from '../components/TaskActions'
 import { STATE, day } from '../words'
@@ -42,13 +45,35 @@ function Tasks({ view, state }: { view: View; state: 'open' | 'closed' }) {
   )
 }
 
+interface Step extends OpenStage { deal: PipelineSummary }
+const STEP_COLUMNS: Column<Step>[] = [
+  { key: 'step', label: 'Step', sort: (s) => s.label, cell: (s) => <>{s.label}<Sub>{s.status === 'active' ? 'To do' : 'To check'}{s.department && `, ${s.department}`}</Sub></> },
+  { key: 'deal', label: 'Deal', sort: (s) => s.deal.product_label, cell: (s) => <>{s.deal.product_label}<Sub>Client {s.deal.consumer_ref}</Sub></> },
+  { key: 'due', label: 'Time', sort: (s) => s.due_at, cell: (s) => { const t = timeLeft(s.due_at); return t ? <span className={t.late ? 'font-semibold text-red-700' : t.soon ? 'font-semibold text-amber-800' : ''}>{t.text}</span> : '—' } },
+]
+
+/** Steps of deals I have, or have to check. Nothing here for a bank without departments. */
+function MySteps() {
+  const { data = [] } = usePipelines()
+  const mine = data.flatMap((deal) => deal.open_stages.filter((s) => s.for_me).map((s) => ({ ...s, deal })))
+  if (!mine.length) return null
+  return (
+    <section aria-label="Steps of deals" className="mb-8">
+      <h2 className="text-[16px] font-semibold text-ink mb-3">Steps of deals</h2>
+      <DataList id="my-steps" label="Steps of deals" items={mine} rowKey={(s) => s.id} columns={STEP_COLUMNS} initialSort={{ key: 'due', dir: 'asc' }} href={(s) => `/deals/${s.deal.id}`} empty={null} />
+      <h2 className="text-[16px] font-semibold text-ink mt-8 -mb-1">Asked by colleagues</h2>
+    </section>
+  )
+}
+
 export default function MyTasks() {
   const [view, setView] = useState<View>('mine')
   const [finished, setFinished] = useState(false)
   return (
     <PageFrame>
-      <SectionHeader title="My tasks" subtitle="What colleagues asked you to do on deals, and what you asked them for." />
+      <SectionHeader title="My tasks" subtitle="The steps of deals that wait for you, what colleagues asked you to do, and what you asked them for." />
       <div className="mb-5"><FilterPills value={view} onChange={setView} options={[{ key: 'mine', label: 'With me' }, { key: 'asked', label: 'I asked for' }]} /></div>
+      {view === 'mine' && <MySteps />}
       <Tasks key={view} view={view} state="open" />
       <div className="mt-8">
         {finished ? <><h2 className="text-[16px] font-semibold text-ink mb-3">Finished</h2><Tasks key={`${view}-closed`} view={view} state="closed" /></>

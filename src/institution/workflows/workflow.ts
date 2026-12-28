@@ -5,6 +5,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { portalApi } from '@/shared/lib/portalApi'
+import { conditionWords, type Condition, type Field } from '@/institution/client-tiers/lib/tiers'
 import type { DocumentType, ProvidedBy } from '@/institution/checklist/types'
 import type { DecisionSource, StageKey } from '@/institution/pipeline/types/pipeline'
 
@@ -29,6 +30,12 @@ export interface WorkflowStage {
   decision_source: DecisionSource
   borrower_label: string | null
   borrower_visible: boolean
+  /** The key of the department that does it. Null: anyone who works on deals. */
+  department: string | null
+  /** Starts together with the stage before it. */
+  alongside: boolean
+  /** The deal needs it only if all of this is true. Null: always. */
+  only_when: Condition[] | null
   documents: WorkflowDocument[]
 }
 
@@ -76,6 +83,20 @@ export const useWorkflows = () => useQuery({ queryKey: QK, queryFn: () => portal
 
 export const useWorkflow = (id: string, enabled: boolean) =>
   useQuery({ queryKey: [...QK, id], queryFn: () => portalApi.get<SavedWorkflow>(`${URL}/${id}`), enabled })
+
+interface Named { key: string; name: string }
+export interface Choices { departments: Named[]; sections: Named[]; fields: Field[] }
+const NONE: Choices = { departments: [], sections: [], fields: [] }
+/** What a stage can be given: the bank's departments, and what it can depend on. */
+export function useChoices(): Choices {
+  const { data } = useQuery({ queryKey: [...QK, 'choices'], queryFn: () => portalApi.get<Choices>(`${URL}/choices`), staleTime: 60_000 })
+  if (!data) return NONE
+  const names = Object.fromEntries(data.sections.map((s) => [s.key, s.name]))
+  return { ...data, fields: data.fields.map((f) => (f.field === 'section' ? { ...f, names } : f)) }
+}
+/** "Amount: at least MUR 5,000,000; Section: Private banking" */
+export const onlyWhenWords = (when: Condition[], c: Choices) => when.map((x) => conditionWords(
+  x.field === 'section' ? { ...x, value: (x.value as string[]).map((k) => c.sections.find((s) => s.key === k)?.name ?? k) } : x)).join('; ')
 
 /** Send a whole workflow: a changed one with the version it was read at, or a new one with its product. */
 export function useSendWorkflow() {
