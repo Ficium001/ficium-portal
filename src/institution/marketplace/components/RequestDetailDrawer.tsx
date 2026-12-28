@@ -7,7 +7,7 @@ import type { MarketplaceRequest, LoanRecord } from "@/institution/types/institu
 import { useBodyScrollLock } from "@/shared/hooks/useBodyScrollLock";
 import { tierName } from "@/institution/client-tiers/lib/tiers";
 import { TierReasons } from "@/institution/client-tiers/components/TierReasons";
-import { clientFacts } from "../lib/facts";
+import { clientFacts, jointFigures } from "../lib/facts";
 import { SectionLabel, DetailStat, ProfileStat } from "./MarketplacePrimitives";
 import { useDisclosedIdentity } from "@/shared/hooks/useDisclosedIdentity";
 
@@ -46,6 +46,7 @@ function useFields(r: MarketplaceRequest) {
     tierText:         r.client_tier ? tierName(r.client_tier) : m?.risk_tier,
     kycVerified:      m?.kyc_verified,
     facts:            clientFacts(r),
+    joint:            jointFigures(r),
     age:              m?.age,
     netWorthBand:     m?.net_worth_band,
     existingRepayment:m?.existing_monthly_repayment,
@@ -269,7 +270,14 @@ function buildPDFHtml(f: ReturnType<typeof useFields>, request: MarketplaceReque
       ` : ""}
     `) : ""}
 
-    ${isCredit && f.facts.length > 0 ? section("What We Know About the Client", `
+    ${f.joint ? section("Asking Together", `
+      <table style="width:100%;border-collapse:collapse;font-size:13px;">
+        ${["Item", ...f.joint.heads].map((h) => `<th style="text-align:left;padding:8px 0;color:${c.muted};">${h}</th>`).join("")}
+        ${f.joint.rows.map((x) => `<tr style="border-top:1px solid ${c.border};"><td style="padding:8px 12px 8px 0;color:${c.muted};">${x.item}</td>${x.cells.map((v) => `<td style="padding:8px 12px 8px 0;">${esc(v)}</td>`).join("")}</tr>`).join("")}
+      </table>
+      <div style="margin-top:8px;font-size:11px;color:${c.muted};">${esc(f.joint.read)} A loan both of them declared counts twice in the total.</div>`) : ""}
+
+    ${isCredit && f.facts.length > 0 ? section(f.joint ? "What We Know About the First Person" : "What We Know About the Client", `
       <table style="width:100%;border-collapse:collapse;font-size:13px;">
         ${["Item", "Answer", "Who says so"].map((h) => `<th style="text-align:left;padding:8px 0;color:${c.muted};">${h}</th>`).join("")}
         ${f.facts.map((x) => `<tr style="border-top:1px solid ${c.border};"><td style="padding:8px 12px 8px 0;color:${c.muted};">${x.item}</td><td style="padding:8px 12px 8px 0;font-weight:700;">${esc(x.answer)}</td><td style="padding:8px 0;">${x.who}</td></tr>`).join("")}
@@ -423,9 +431,31 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
                 </div>
               )}
 
+              {f.joint && (
+                <section>
+                  <SectionLabel icon={<User className="w-3.5 h-3.5" />} text={`${f.joint.heads.filter((h) => h !== "Together").length} people ask together`} />
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-[13.5px]">
+                      <thead><tr className="text-left text-[13px] text-muted border-b border-line">
+                        <th scope="col" className="py-2 pr-4 font-semibold">Item</th>{f.joint.heads.map((h) => <th key={h} scope="col" className="py-2 pr-4 font-semibold">{h}</th>)}
+                      </tr></thead>
+                      <tbody>
+                        {f.joint.rows.map((x) => (
+                          <tr key={x.item} className="border-b border-line last:border-0">
+                            <th scope="row" className="py-2.5 pr-4 text-left font-normal text-muted">{x.item}</th>
+                            {x.cells.map((v, i) => <td key={f.joint!.heads[i]} className={`py-2.5 pr-4 text-ink ${f.joint!.heads[i] === "Together" ? "font-semibold" : ""}`}>{v}</td>)}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="text-[13px] text-muted mt-2">{f.joint.read} A loan both of them declared counts twice in the total.</p>
+                </section>
+              )}
+
               {isCredit && f.facts.length > 0 && (
                 <section>
-                  <SectionLabel icon={<ListChecks className="w-3.5 h-3.5" />} text="What we know about the client" />
+                  <SectionLabel icon={<ListChecks className="w-3.5 h-3.5" />} text={f.joint ? "What we know about the first person" : "What we know about the client"} />
                   <table className="w-full text-[13.5px]">
                     <thead><tr className="text-left text-[13px] text-muted border-b border-line">
                       <th scope="col" className="py-2 pr-4 font-semibold">Item</th><th scope="col" className="py-2 pr-4 font-semibold">Answer</th><th scope="col" className="py-2 font-semibold">Who says so</th>

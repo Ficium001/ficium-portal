@@ -138,6 +138,8 @@ export interface PipelineDetail {
   borrower_email:   string | null;
   borrower_phone:   string | null;
   borrower_address: string | null;
+  /** The others on a joint request. Null or empty: one person. */
+  co_applicants?: { role: "co_applicant" | "guarantor"; full_name: string; email?: string | null; phone?: string | null; address?: string | null }[] | null;
   started_at:       string;
   completed_at:     string | null;
   /** Why the deal was declined or withdrawn (set with status). */

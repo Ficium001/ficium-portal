@@ -10,6 +10,7 @@ import { locale } from '@/shared/lib/market'
 import { portalApi } from '@/shared/lib/portalApi'
 import { conditionWords, productName, type Policy, type TiersVersion } from '../lib/tiers'
 import { TIERS_KEY, useClientTiers } from '../hooks'
+import { JointFigures } from '../components/JointFigures'
 import { NetWorthRanges } from '../components/NetWorthRanges'
 import { TiersEditor } from '../components/TiersEditor'
 
@@ -126,6 +127,7 @@ export default function ClientTiers() {
       )}
 
       <NetWorthRanges />
+      <JointFigures />
 
       {open === 'history' && <History onClose={() => setOpen(null)} />}
       {open === 'back' && (

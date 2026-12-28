@@ -93,7 +93,8 @@ export interface OfferReadiness {
   ready: boolean
   blockers: string[]
   approval: { state: 'approved' | 'pending' | 'rejected' | 'none'; message: string }
-  borrower: { name: string; email: string }
+  /** others: who else borrows, and signs. */
+  borrower: { name: string; email: string; others?: { name: string; email: string; role: string }[] }
   templates: OfferTemplateOption[]
   default_template_id: string | null
   already_sent: number

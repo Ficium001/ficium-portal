@@ -15,7 +15,7 @@
  */
 import { useState } from 'react'
 import { Send, CheckCircle2 } from 'lucide-react'
-import { useOfferReadiness, useSendOffer } from '@/institution/esign/hooks/useEsign'
+import { useOfferReadiness, useSendOffer, type OfferReadiness } from '@/institution/esign/hooks/useEsign'
 import { useInstitutionUsers } from '@/institution/hooks/useInstitution'
 import { PortalApiError } from '@/shared/lib/portalApi'
 import { Modal, Btn, FormField, InlineAlert, SkeletonCard, inputCls } from '@/institution/components/primitives'
@@ -27,6 +27,9 @@ const WINDOWS: { hours: number; label: string }[] = [
   { hours: 168, label: '7 days' },
   { hours: 336, label: '14 days' },
 ]
+
+/** "Asha (asha@x.mu) and Dev (dev@x.mu)" */
+const to = (r: OfferReadiness) => [r.borrower, ...(r.borrower.others ?? [])].map((p) => `${p.name} (${p.email})`).join(' and ')
 
 export function SendOfferModal({ dealId, onClose }: { dealId: string; onClose: () => void }) {
   const { data: r, isLoading, isError } = useOfferReadiness(dealId)
@@ -69,8 +72,8 @@ export function SendOfferModal({ dealId, onClose }: { dealId: string; onClose: (
         {sent && r && (
           <>
             <InlineAlert variant="success">
-              Sent to {r.borrower.name} ({r.borrower.email}). Your countersigner is notified
-              and signs after the borrower.
+              Sent to {to(r)}. Your countersigner is notified
+              and signs after {r.borrower.others?.length ? 'all of them' : 'the borrower'}.
             </InlineAlert>
             <div className="flex justify-end"><Btn onClick={onClose}>Done</Btn></div>
           </>
@@ -96,10 +99,12 @@ export function SendOfferModal({ dealId, onClose }: { dealId: string; onClose: (
             <div className="flex items-start gap-2 text-[13px] text-muted">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" aria-hidden />
               <span>
-                Credit approved. Goes to <span className="text-ink font-semibold">{r.borrower.name}</span>{' '}
-                ({r.borrower.email}).
+                Credit approved. Goes to <span className="text-ink font-semibold">{to(r)}</span>.
               </span>
             </div>
+            {!!r.borrower.others?.length && (
+              <p className="text-[13px] text-muted">Each of them signs. Check that your template names them all: the field for that is {'{{ borrower_names }}'}.</p>
+            )}
 
             <FormField label="Offer document" required hint="Filled in from this deal when you send.">
               <select className={inputCls} value={chosenTemplate} onChange={e => setTemplateId(e.target.value)}>

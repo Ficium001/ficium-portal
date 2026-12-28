@@ -117,6 +117,12 @@ describe('SendOfferModal', () => {
     expect(text()).toContain('Sent to Jane Doe')
   })
 
+  it('names everyone who signs on a joint deal', async () => {
+    await render({ ...READY, borrower: { ...READY.borrower, others: [{ name: 'Dev Doe', email: 'dev@x.mu', role: 'co_applicant' }] } })
+    expect(text()).toContain('Jane Doe (jane@x.mu) and Dev Doe (dev@x.mu)')
+    expect(text()).toContain('{{ borrower_names }}')
+  })
+
   it('shows the server reason when sending is refused', async () => {
     const { PortalApiError } = await import('@/shared/lib/portalApi')
     api.post.mockRejectedValue(new PortalApiError(409, 'Credit approval was rejected.'))

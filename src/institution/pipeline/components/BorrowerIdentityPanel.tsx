@@ -5,17 +5,19 @@ interface BorrowerIdentityPanelProps {
   email:   string | null;
   phone:   string | null;
   address: string | null;
+  /** Who this is on the deal. */
+  title?:  string;
 }
 
 export function BorrowerIdentityPanel({
-  name, email, phone, address,
+  name, email, phone, address, title = "Client",
 }: BorrowerIdentityPanelProps) {
   if (!name && !email) return null;
 
   return (
     <div className="bg-ficium/4 border border-ficium/15 rounded-2xl p-4 space-y-2">
       <div className="text-[13px] font-bold text-ficium mb-1">
-        Client
+        {title}
       </div>
 
       {name && (

@@ -57,7 +57,7 @@ export const ANSWER_REASONS = [
 export type AnswerReason = (typeof ANSWER_REASONS)[number][0]
 export type Answer = { answer: 'confirmed' } | { answer: 'declined'; reason: AnswerReason }
 export interface Bid {
-  id: string; request_id: string; status: string; consumer_ref: string | null; client_name?: string | null
+  id: string; request_id: string; status: string; consumer_ref: string | null; client_name?: string | null; joint?: boolean | null
   product_label: string; pricing: Pricing; currency: string
   rate: number; rate_type: 'fixed' | 'variable'; amount_offered: number; term_months: number
   rate_valid_days: number | null; fee_structure: FeeStructure; conditions_text: string | null; counter_reason?: string | null
@@ -73,7 +73,7 @@ export interface Bid {
   section_name?: string | null; looked_after_by?: string | null
 }
 export interface ToPrice {
-  request_id: string; consumer_ref: string | null; client_name?: string | null; product_code: string; product_label: string; pricing: Pricing
+  request_id: string; consumer_ref: string | null; client_name?: string | null; /** Several people ask together. */ joint?: boolean; product_code: string; product_label: string; pricing: Pricing
   amount: number; currency: string; term_months: number; max_rate: string | null
   ficium_risk_tier: string | null; client_tier?: ClientTier | null; section?: RequestSection | null; bid_window_closes_at: string; licensed: boolean
 }

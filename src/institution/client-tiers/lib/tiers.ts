@@ -67,7 +67,7 @@ const LABELS: Record<string, [string, Field['unit']?]> = {
   ltv_pct: ['Loan as a share of the property or vehicle', 'pct'], existing_monthly_repayment: ['Repays each month today', 'money'],
   employment_status: ['Work'], employment_type: ['Type of contract'], income_basis: ['Proof of income'], income_currency: ['Paid in'],
   product: ['Product'], amount: ['Amount asked for', 'money'], term_months: ['Length', 'months'], currency: ['Currency asked for'], tier: ['Client tier'],
-  net_worth: ['Net worth', 'money'], secured: ['Has security'], section: ['Section'], collateral_type: ['Security'], kyc_verified: ['Identity confirmed'], has_existing_loans: ['Has other loans'],
+  net_worth: ['Net worth', 'money'], secured: ['Has security'], section: ['Section'], collateral_type: ['Security'], kyc_verified: ['Identity confirmed'], has_existing_loans: ['Has other loans'], joint: ['Two people ask together'],
 }
 const labelOf = (f: string) => LABELS[f]?.[0] ?? f.replace(/_/g, ' ')
 
