@@ -10,8 +10,8 @@ const Left = ({ at }: { at: string | null }) => {
   const t = timeLeft(at)
   return <span className={t.urgent ? 'font-semibold text-red-700' : ''}>{t.text}</span>
 }
-export const who = (x: { consumer_ref: string | null; client_name?: string | null }) =>
-  x.client_name ?? (x.consumer_ref ? `Client ${x.consumer_ref}` : 'Client')
+export const who = (x: { consumer_ref: string | null; client_name?: string | null; joint?: boolean | null }) =>
+  (x.client_name ?? (x.consumer_ref ? `Client ${x.consumer_ref}` : 'Client')) + (x.joint && !x.client_name?.includes(' and ') ? ', joint request' : '')
 const time = (s: string | null) => (s ? new Date(s).getTime() : null)
 const primary = 'inline-flex items-center h-8.5 px-3 rounded-lg bg-ficium hover:bg-ficium-deep text-white text-[13px] font-semibold whitespace-nowrap'
 

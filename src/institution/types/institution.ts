@@ -168,6 +168,16 @@ interface RequestMetadata {
   monthly_contribution?: number | null
   investment_objective?: string | null
   investment_product_answers?: Record<string, string> | null
+  /** The others who ask (contract 1.20.0), and everyone's figures together. Everything above is the first person's. */
+  co_applicants?: CoApplicantProfile[]
+  joint?: { gross_monthly_income?: number; existing_monthly_repayment?: number; existing_loan_balance?: number; dsr_current_pct?: number; dsr_post_pct?: number }
+}
+
+interface CoApplicantProfile {
+  role: 'co_applicant' | 'guarantor'
+  liability_type?: 'joint_and_several' | 'several' | 'guarantor'
+  profile: Pick<RequestMetadata, 'kyc_verified' | 'age' | 'risk_tier' | 'employment_status' | 'employment_type' | 'years_employed' | 'gross_monthly_income'
+    | 'income_currency' | 'income_amount' | 'income_basis' | 'existing_monthly_repayment' | 'existing_loan_balance' | 'loan_breakdown'>
 }
 
 // Bidding context (from params column) — no PII
@@ -226,6 +236,8 @@ export interface MarketplaceRequest {
   /** Shared from posting: Ficium decides which items, the client agreed (portal-api db/113). */
   client_name?: string | null
   /** Some identifying items are shared from posting; read them from /identity. */
+  /** What this bank's rules read over the first person's own figures (db/148). Only `joint`: the first person's alone. */
+  joint_facts?: { joint: boolean; gross_monthly_income?: number } | null
   client_details_shared?: boolean
   already_bid?: boolean
   // Present only for mixed_portfolio (multi-product basket) requests

@@ -48,6 +48,27 @@ describe("who the client is", () => {
   });
 });
 
+describe("two people ask together", () => {
+  const metadata = { kyc_verified: true, gross_monthly_income: 85000, income_basis: "told", dsr_post_pct: 61.9, dsr_example_rate: 0.09,
+    co_applicants: [{ role: "co_applicant", profile: { kyc_verified: true, age: 34, gross_monthly_income: 65000, income_basis: "payslip_provided", existing_monthly_repayment: 0 } }],
+    joint: { gross_monthly_income: 150000, dsr_post_pct: 35.1 } };
+  it("shows each person's figures, the total, and which of them the rules read", async () => {
+    const t = await text({ metadata, joint_facts: { joint: true, gross_monthly_income: 150000 } });
+    expect(t).toContain("2 people ask together");
+    expect(t).toMatch(/First personPerson 2Together/);
+    expect(t).toMatch(/Pay before deductions\S* 85,000 a month\S* 65,000 a month\S* 150,000 a month/);
+    expect(t).toMatch(/With this loan62% of pay35% of pay/);
+    expect(t).toContain("Payslip provided, not checked");
+    expect(t).toContain("Your rules read the figures together.");
+    expect(t).toContain("What we know about the first person");
+  });
+  it("says so when the bank counts the first person only, and nothing for one person", async () => {
+    expect(await text({ metadata, joint_facts: { joint: true } })).toContain("Your rules read the first person's figures.");
+    document.body.innerHTML = "";
+    expect(await text({ metadata: { gross_monthly_income: 85000 } })).not.toMatch(/ask together|first person/);
+  });
+});
+
 describe("what we know, and who says so", () => {
   const metadata = { kyc_verified: true, employment_status: "employed", years_employed: 3, gross_monthly_income: 45000, income_basis: "payslip_provided",
     income_verified: false, existing_monthly_repayment: 5000, dsr_current_pct: 11.1, dsr_post_pct: 32.3, dsr_example_rate: 0.09 };

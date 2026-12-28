@@ -78,11 +78,12 @@ function NewTest({ products }: { products: Kit['products'] }) {
   const [profile, setProfile] = useState('average')
   const [amount, setAmount] = useState('')
   const [term, setTerm] = useState('')
+  const [joint, setJoint] = useState(false)
   const make = useAsk((body: object) => portalApi.post('/test-requests', body))
   return (
     <form className="bg-white rounded-xl border border-line p-5 space-y-4" onSubmit={(e) => {
       e.preventDefault()
-      make.mutate({ product_type: product, profile, amount: amount ? Number(amount) : null, term_months: term ? Number(term) : null })
+      make.mutate({ product_type: product, profile, amount: amount ? Number(amount) : null, term_months: term ? Number(term) : null, ...(joint && { joint }) })
     }}>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Product">
@@ -102,6 +103,7 @@ function NewTest({ products }: { products: Kit['products'] }) {
           <input type="number" min={1} max={480} value={term} placeholder="A usual term" onChange={(e) => setTerm(e.target.value)} className={inputCls} />
         </Field>
       </div>
+      <label className="flex items-center gap-2 text-[13.5px] text-ink"><input type="checkbox" className="w-4 h-4 accent-ficium" checked={joint} onChange={(e) => setJoint(e.target.checked)} />Two people ask together</label>
       {make.error && <InlineAlert variant="error">{make.error.message}</InlineAlert>}
       {make.isSuccess && <InlineAlert variant="success">Made. It is in Requests now, and your systems were told.</InlineAlert>}
       <Btn type="submit" loading={make.isPending} disabled={!product}>Make a test request</Btn>

@@ -13,6 +13,36 @@ const WORK: Record<string, string> = {
 const words = (s: string) => WORK[s] ?? s.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
 const money = (v: number, ccy = currency()) => `${ccy} ${Math.round(Number(v)).toLocaleString(locale())}`
 
+/** Several people ask: each one's figures side by side, and all of them together. Null when one person asks. */
+export function jointFigures(r: MarketplaceRequest): { heads: string[]; rows: { item: string; cells: string[] }[]; read: string } | null {
+  const m = r.metadata ?? {}
+  if (!m.co_applicants?.length) return null
+  const people = [m, ...m.co_applicants.map((c) => c.profile)]
+  const all = m.joint
+  const pct = (v?: number | null) => (v == null ? '—' : `${Math.round(Number(v))}% of pay`)
+  const repays = (v?: number | null) => (v == null ? '—' : Number(v) === 0 ? 'Nothing' : `${money(v)} a month`)
+  const rows: { item: string; cells: string[] }[] = []
+  const add = (item: string, each: (p: (typeof people)[number]) => string, together = '') => {
+    const cells = people.map(each)
+    if (cells.some((x) => x !== '—') || (together && together !== '—')) rows.push({ item, cells: all ? [...cells, together] : cells })
+  }
+  add('Identity', (p) => (p.kyc_verified == null ? '—' : p.kyc_verified ? 'Confirmed' : 'Not confirmed yet'))
+  add('Age', (p) => (p.age == null ? '—' : String(p.age)))
+  add('Work', (p) => (p.employment_status ? words(p.employment_status) : '—'))
+  add('Pay before deductions', (p) => (p.gross_monthly_income == null ? '—' : `${money(p.gross_monthly_income)} a month`), all?.gross_monthly_income == null ? '—' : `${money(all.gross_monthly_income)} a month`)
+  add('Who says so', (p) => (p.income_basis === 'checked' ? 'Checked by Ficium' : p.income_basis === 'payslip_provided' ? 'Payslip provided, not checked' : p.gross_monthly_income == null ? '—' : TOLD))
+  add('Repays now', (p) => repays(p.existing_monthly_repayment), repays(all?.existing_monthly_repayment))
+  add("Ficium's tier", (p) => p.risk_tier ?? '—')
+  if (all) for (const [item, k] of [['Repayments today', 'dsr_current_pct'], ['With this loan', 'dsr_post_pct']] as const) {
+    if (all[k] != null) rows.push({ item, cells: [pct(m[k]), ...m.co_applicants.map(() => ''), pct(all[k])] })
+  }
+  return {
+    heads: ['First person', ...m.co_applicants.map((c, i) => (c.role === 'guarantor' ? 'Guarantor' : `Person ${i + 2}`)), ...(all ? ['Together'] : [])],
+    rows,
+    read: r.joint_facts?.gross_monthly_income != null ? 'Your rules read the figures together.' : "Your rules read the first person's figures.",
+  }
+}
+
 export function clientFacts(r: MarketplaceRequest): Fact[] {
   const m = r.metadata ?? {}
   const out: Fact[] = []

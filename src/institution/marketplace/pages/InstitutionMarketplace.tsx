@@ -61,7 +61,7 @@ function Closes({ r }: { r: MarketplaceRequest }) {
 }
 
 const COLUMNS: Column<MarketplaceRequest>[] = [
-  { key: "product", label: "Request", sort: nameOf, cell: (r) => <>{nameOf(r)}<Sub>{r.client_name ?? `Client ${(r.consumer_ref ?? r.client_ref)?.slice(0, 8) ?? ""}`}</Sub></> },
+  { key: "product", label: "Request", sort: nameOf, cell: (r) => <>{nameOf(r)}<Sub>{r.client_name ?? `Client ${(r.consumer_ref ?? r.client_ref)?.slice(0, 8) ?? ""}`}{r.metadata?.co_applicants?.length ? ", joint request" : ""}</Sub></> },
   { key: "amount", label: "Amount", num: true, sort: (r) => Number(r.amount), cell: (r) => <span className="font-semibold">{formatAmount(Number(r.amount), r.currency)}</span> },
   { key: "term", label: "Term", num: true, sort: (r) => r.term_months, cell: (r) => (r.term_months ? `${r.term_months} months` : "—") },
   { key: "tier", label: "Client tier", sort: shownTier, cell: (r) => (shownTier(r) ? <>{shownTier(r)}{r.client_tier?.source !== "bank" && r.ficium_score ? <span className="text-muted">, {r.ficium_score}</span> : null}</> : "—") },

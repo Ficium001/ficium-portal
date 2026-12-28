@@ -69,7 +69,7 @@ export function PipelineDetail() {
             <StatusBadge status={deal.status} />
           </div>
           <p className="text-[13px] text-muted">
-            {deal.borrower_name ?? "Client"}, ref {deal.consumer_ref}, started {fmtDate(deal.started_at)}
+            {[deal.borrower_name ?? "Client", ...(deal.co_applicants ?? []).map((p) => p.full_name)].join(" and ")}, ref {deal.consumer_ref}, started {fmtDate(deal.started_at)}
           </p>
         </div>
         <div className="flex flex-wrap items-start gap-2 max-sm:pl-8">

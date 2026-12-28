@@ -25,6 +25,7 @@ export const FIELD_LABELS: Record<string, string> = {
   net_worth: 'Net worth',
   affordability_score: 'Affordability score',
   age: 'Age',
+  joint: 'Two people ask together',
   collateral_type: 'Collateral type',
   ltv_pct: 'Loan to value (%)',
   risk_appetite: 'Risk appetite',

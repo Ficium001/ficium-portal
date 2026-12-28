@@ -6,6 +6,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 
 const get = vi.fn(); const put = vi.fn()
 vi.mock('@/shared/lib/portalApi', () => ({ portalApi: { get: (p: string) => get(p), put: (p: string, b: unknown) => put(p, b) }, PortalApiError: class extends Error {} }))
+import { JointFigures } from './components/JointFigures'
 import { NetWorthRanges } from './components/NetWorthRanges'
 import { ConditionRow } from './components/Conditions'
 import { conditionWords, newCond, tierReasons, type Field } from './lib/tiers'
@@ -46,4 +47,23 @@ it('a rule on net worth picks from the bank’s limits, and its reason names the
   expect(conditionWords({ field: 'net_worth', op: 'gte', value: 30000000 })).toBe('Net worth: at least MUR 30,000,000')
   const why = tierReasons({ source: 'bank', code: 'B', name: 'Core', met: [], missed: [{ code: 'A', name: 'Wealth', failed: [{ field: 'net_worth', op: 'gte', value: 30000000, actual: '3M-30M' }] }] })
   expect(JSON.stringify(why)).toContain('Net worth is 3M-30M, needs at least MUR 30,000,000')
+})
+
+it('sends whose figures count on a joint request for approval', async () => {
+  get.mockResolvedValue({ figures: 'together', pending: null, can_change: true }); put.mockResolvedValue({})
+  const h = await show(<JointFigures />)
+  expect(h.textContent).toContain('Everyone together.')
+  await click(h, 'Change')
+  expect([...h.querySelectorAll('button')].find((b) => b.textContent === 'Send for approval')!.disabled).toBe(true)
+  await act(async () => { h.querySelectorAll<HTMLInputElement>('input[type=radio]')[1]!.click() })
+  await click(h, 'Send for approval')
+  expect(put).toHaveBeenCalledWith('/institution/joint-requests', { figures: 'first' })
+})
+it('leaves whose figures count alone for others, and on an older API', async () => {
+  get.mockResolvedValue({ figures: 'first', pending: 'together', can_change: false })
+  const h = await show(<JointFigures />)
+  expect(h.textContent).toMatch(/The first person only.*everyone together/s)
+  expect(h.querySelector('button')).toBeNull()
+  get.mockRejectedValue(new Error('404'))
+  expect((await show(<JointFigures />)).textContent).toBe('')
 })

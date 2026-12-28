@@ -197,7 +197,7 @@ export function EnvelopeCreateModal({
 
         <div className="border-t border-line pt-4">
           <p className="text-[13px] font-bold text-ink mb-3">Signer 2 — institution countersigner</p>
-          <FormField label="Team member" required hint="Countersigns after the borrower. Cannot be changed once sent.">
+          <FormField label="Team member" required hint="Countersigns last. On a joint deal, everyone who borrows gets their own link and signs first. Cannot be changed once sent.">
             <select className={inputCls} value={counterRef} onChange={e => setCounterRef(e.target.value)}>
               <option value="">Choose a team member…</option>
               {users?.map(u => (
