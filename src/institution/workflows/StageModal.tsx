@@ -7,6 +7,7 @@ import type { StageKey } from '@/institution/pipeline/types/pipeline'
 import { ConditionRow, swap } from '@/institution/client-tiers/components/Conditions'
 import { condDraft, condFrom, newCond, type Condition, type DraftCond } from '@/institution/client-tiers/lib/tiers'
 import { useModuleAccess } from '@/shared/hooks/useModuleAccess'
+import { hoursWords, useHours } from '@/institution/settings/lib/workCalendar'
 import { useChoices, type WorkflowStage } from './workflow'
 
 const KINDS: Record<StageKey, string> = {
@@ -28,6 +29,7 @@ export function StageModal({ stage, first, onSave, onClose }: {
   const [time, setTime] = useState(String(inDays ? s.sla_hours / 24 : s.sla_hours))
   const hours = /^\d+$/.test(time.trim()) ? Number(time) * (inDays ? 24 : 1) : 0
   const choices = useChoices()
+  const open = useHours()
   const addOn = useModuleAccess('inst:departments').allowed
   const [when, setWhen] = useState<DraftCond[]>(() => (s.only_when ?? []).map(condDraft))
   const [error, setError] = useState<string | null>(null)
@@ -56,7 +58,7 @@ export function StageModal({ stage, first, onSave, onClose }: {
               {(Object.keys(KINDS) as StageKey[]).map((k) => <option key={k} value={k}>{KINDS[k]}</option>)}
             </select>
           </FormField>
-          <FormField label="Time allowed" hint="From when the stage starts. Up to a year.">
+          <FormField label="Time allowed" hint={open ? `From when the stage starts, in your working hours: ${hoursWords(open)}.` : 'From when the stage starts, day and night. Up to a year.'}>
             <div className="flex gap-2">
               <input className={inputCls} inputMode="numeric" value={time} aria-label="Time allowed" aria-invalid={hours < 1 || hours > 8760} onChange={(e) => setTime(e.target.value)} />
               <select className={`${inputCls} !w-auto`} value={inDays ? 'd' : 'h'} aria-label="Unit" onChange={(e) => setInDays(e.target.value === 'd')}>

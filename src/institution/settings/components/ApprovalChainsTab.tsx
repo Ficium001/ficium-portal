@@ -36,6 +36,7 @@ import {
   useDelegations, useCreateDelegation, useRevokeDelegation,
 } from '@/institution/hooks/useApprovalEngine'
 import { useInstitutionMembers } from '@/institution/hooks/useInstitutionMembers'
+import { timeAllowed, useHours } from '@/institution/settings/lib/workCalendar'
 import { MemberPickerModal } from '@/institution/components/MemberPickerModal'
 import { ApprovalPerformance } from '@/institution/approval-chains/components/ApprovalPerformance'
 import { SectionTabs } from '@/shared/components/SectionTabs'
@@ -303,6 +304,7 @@ const STATUS_TONE: Record<string, 'active' | 'pending' | 'inactive'> = {
 }
 
 function TemplatesSection({ isAdmin }: { isAdmin: boolean }) {
+  const hours = useHours()
   const { data: templates = [] } = useApprovalTemplates()
   const { data: committees = [] } = useApprovalCommittees()
   const activate = useActivateTemplate()
@@ -345,7 +347,7 @@ function TemplatesSection({ isAdmin }: { isAdmin: boolean }) {
                 {t.stages.map((s) => (
                   <span key={s.seq} className="flex items-center gap-1.5">
                     <span className="rounded-lg bg-ink/4 px-2 py-1 text-[13px] text-ink/70">
-                      {s.seq}. {s.name}{s.sla_hours ? ` · ${s.sla_hours}h` : ''}
+                      {s.seq}. {s.name}{s.sla_hours ? ` · ${timeAllowed(s.sla_hours, hours)}` : ''}
                     </span>
                     {s.seq < t.stages.length && <span className="text-ink/25">→</span>}
                   </span>
@@ -366,6 +368,7 @@ function TemplatesSection({ isAdmin }: { isAdmin: boolean }) {
 function TemplateBuilderModal({
   committees, onClose,
 }: { committees: Committee[]; onClose: () => void }) {
+  const hours = useHours()
   const create = useCreateApprovalTemplate()
   const [name, setName] = useState('')
   const [entityType, setEntityType] = useState<EntityType>('facility')
@@ -459,9 +462,12 @@ function TemplateBuilderModal({
                     {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
                   </select>
                 )}
-                <input type="number" className={inputCls} placeholder="SLA hours"
-                  value={s.sla_hours ?? ''}
-                  onChange={(e) => updateStage(i, { sla_hours: e.target.value ? Number(e.target.value) : null })} />
+                <div>
+                  <input type="number" min={1} className={inputCls} placeholder="Hours allowed" aria-label="Hours allowed"
+                    value={s.sla_hours ?? ''}
+                    onChange={(e) => updateStage(i, { sla_hours: e.target.value ? Number(e.target.value) : null })} />
+                  {!!s.sla_hours && s.sla_hours > 0 && <p className="mt-1 text-[13px] text-muted">{timeAllowed(s.sla_hours, hours)}</p>}
+                </div>
                 <select className={inputCls} value={s.on_sla_breach}
                   onChange={(e) => updateStage(i, { on_sla_breach: e.target.value as StageDef['on_sla_breach'] })}>
                   <option value="notify">Notify on breach</option>
@@ -508,6 +514,7 @@ function conditionPills(c: DoaConditions, sections: { key: string; name: string 
 }
 
 function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
+  const hours = useHours()
   const [entityType, setEntityType] = useState<EntityType>('facility')
   const { data: rules = [] } = useDoaRules(entityType)
   const { data: templates = [] } = useApprovalTemplates()
@@ -663,7 +670,7 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
             <p className="font-semibold text-ink">{simulate.data.template.name}</p>
             <ol className="mt-1 space-y-0.5 text-[13px] text-muted">
               {simulate.data.template.stages.map((s) => (
-                <li key={s.seq}>{s.seq}. {s.name}{s.sla_hours ? ` (${s.sla_hours}h)` : ''}</li>
+                <li key={s.seq}>{s.seq}. {s.name}{s.sla_hours ? ` (${timeAllowed(s.sla_hours, hours)})` : ''}</li>
               ))}
             </ol>
           </div>

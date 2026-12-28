@@ -2,7 +2,8 @@
 import { ArrowDown, ArrowUp, CheckCircle2, Clock, Columns2, Eye, EyeOff, FileText, GitFork, Pencil, Plus, Trash2, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { ProvidedBy } from '@/institution/checklist/types'
-import { onlyWhenWords, timeAllowed, useChoices, type Choices, type Workflow, type WorkflowDocument, type WorkflowStage } from './workflow'
+import { timeAllowed, useHours } from '@/institution/settings/lib/workCalendar'
+import { onlyWhenWords, useChoices, type Choices, type Workflow, type WorkflowDocument, type WorkflowStage } from './workflow'
 
 /** Where something is: a stage by its place, or null for the documents of the whole deal. */
 export interface EditStages {
@@ -57,10 +58,11 @@ export function WorkflowStages({ workflow, edit }: { workflow: Workflow; edit?: 
 
 function Facts({ stage: s, choices, first }: { stage: WorkflowStage; choices: Choices; first: boolean }) {
   const line = 'flex items-center gap-1 text-[13px]'
+  const hours = useHours()
   return (
     <div className="flex items-center gap-x-3 gap-y-0.5 mt-1 flex-wrap">
       {s.department && <span className={`${line} text-ink`}><Users size={12} aria-hidden /> {choices.departments.find((d) => d.key === s.department)?.name ?? 'A department'}</span>}
-      <span className={`${line} text-muted`}><Clock size={12} aria-hidden /> {timeAllowed(s.sla_hours)}</span>
+      <span className={`${line} text-muted`}><Clock size={12} aria-hidden /> {timeAllowed(s.sla_hours, hours)}</span>
       {s.alongside && <span className={`${line} ${first ? 'text-red-700' : 'text-ficium'}`}><Columns2 size={12} aria-hidden /> {first ? 'There is no stage before it to run with' : 'At the same time as the stage before'}</span>}
       {s.only_when && <span className={`${line} text-ficium`}><GitFork size={12} aria-hidden className="shrink-0" /> Only when {onlyWhenWords(s.only_when, choices)}</span>}
       {s.approval_route

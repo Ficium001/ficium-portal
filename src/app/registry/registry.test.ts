@@ -83,7 +83,7 @@ describe('module registry', () => {
       'Developers: API overview, API calls, Events, API keys, Webhooks, Test requests',
       'What you offer: Products and pricing, Client tiers, Document templates',
       'Rules and approvals: Deal workflows, Credit approval, Four-eyes controls',
-      'Your bank: Bank profile, Compliance documents, Plan and usage',
+      'Your bank: Bank profile, Working hours, Compliance documents, Plan and usage',
       'Records: Audit log',
     ])
   })
