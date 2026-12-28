@@ -1,17 +1,19 @@
 /**
- * SectionsEditor — the sections and who is in them, which requests each gets, who sees what, and working hours.
+ * SectionsEditor — the sections and who is in them, which requests each gets, who sees what, and when the clock runs.
  * Try it on recent requests, then send it: nothing changes until a second person approves.
  */
 import { useState, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, FlaskConical, Plus, Trash2 } from 'lucide-react'
 import { Btn, FormField, InlineAlert, inputCls } from '@/institution/components/primitives'
 import { ConditionRow, small, swap } from '@/institution/client-tiers/components/Conditions'
 import { conditionWords, newCond, type Field } from '@/institution/client-tiers/lib/tiers'
+import { HOURS_PAGE, hoursWords, useHours } from '@/institution/settings/lib/workCalendar'
 import { formatAmount } from '@/shared/lib/format'
 import { portalApi, PortalApiError } from '@/shared/lib/portalApi'
 import {
-  DAYS, GIVE, OFFER, SEE, TELL, newSection, removeSection, ruleId, toDraft, toPolicy,
+  GIVE, OFFER, SEE, TELL, newSection, removeSection, ruleId, toDraft, toPolicy,
   type Draft, type Person, type Policy, type Preview, type SetUp,
 } from '../lib/sections'
 import { PeoplePicker } from './PeoplePicker'
@@ -138,7 +140,7 @@ export function SectionsEditor({ state, start, onClose, onSent }: { state: SetUp
   const [d, setD] = useState<Draft>(() => toDraft(start))
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [dayOff, setDayOff] = useState('')
+  const open = useHours()
   const preview = useMutation({ mutationFn: (policy: Policy) => portalApi.post<Preview>('/institution/sections/preview', { policy }), onError: (e) => setError(message(e)) })
   const send = useMutation({
     mutationFn: (policy: Policy) => portalApi.put<{ pending: boolean }>('/institution/sections', { policy, reason: reason.trim() || null }),
@@ -151,7 +153,6 @@ export function SectionsEditor({ state, start, onClose, onSent }: { state: SetUp
     const p = toPolicy(d, state.fields)
     if (typeof p === 'string') setError(p); else how(p)
   }
-  const h = d.hours
 
   return (
     <div className="space-y-8">
@@ -187,29 +188,10 @@ export function SectionsEditor({ state, start, onClose, onSent }: { state: SetUp
 
       <section aria-label="Working hours" className="space-y-3">
         <h3 className="text-[15px] font-bold text-ink">4. When the clock runs</h3>
-        <div className="max-w-sm"><Pick label="Hours to answer count" value={h ? 'work' : 'always'} choices={{ always: 'Day and night', work: 'In working hours only' }}
-          onChange={(v) => set({ hours: v === 'work' ? { days: [1, 2, 3, 4, 5], from: '08:30', to: '16:30', closed: [] } : null })} /></div>
-        {h && (
-          <div className="space-y-3">
-            <div role="group" aria-label="Working days" className="flex flex-wrap gap-1.5">
-              {DAYS.map((x, i) => {
-                const on = h.days.includes(i + 1)
-                return <button key={x} type="button" aria-pressed={on} onClick={() => set({ hours: { ...h, days: on ? h.days.filter((y) => y !== i + 1) : [...h.days, i + 1].sort() } })}
-                               className={`px-2.5 py-1 rounded-full text-[13px] border ${on ? 'bg-ficium text-white border-ficium' : 'bg-white text-ink border-line'}`}>{x}</button>
-              })}
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-[14px]">
-              From <input type="time" className={small} aria-label="From" value={h.from} onChange={(e) => set({ hours: { ...h, from: e.target.value } })} />
-              to <input type="time" className={small} aria-label="To" value={h.to} onChange={(e) => set({ hours: { ...h, to: e.target.value } })} />
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-[14px]">
-              Days off
-              {h.closed.map((x) => <button key={x} type="button" aria-label={`Remove ${x}`} className="rounded-full bg-ink/6 px-2.5 py-1 text-[13px]" onClick={() => set({ hours: { ...h, closed: h.closed.filter((y) => y !== x) } })}>{x} ×</button>)}
-              <input type="date" className={small} aria-label="Day off" value={dayOff} onChange={(e) => setDayOff(e.target.value)} />
-              <Btn size="sm" variant="ghost" disabled={!dayOff || h.closed.includes(dayOff)} onClick={() => { set({ hours: { ...h, closed: [...h.closed, dayOff].sort() } }); setDayOff('') }}>Add</Btn>
-            </div>
-          </div>
-        )}
+        <div className="max-w-sm"><Pick label="Hours to answer count" value={d.hours ? 'work' : 'always'} choices={{ always: 'Day and night', work: 'In working hours only' }}
+          onChange={(v) => set({ hours: v === 'work' ? true : null })} /></div>
+        {d.hours && <p className="text-[14px] text-muted">{open ? <>Your bank’s working hours: <span className="text-ink">{hoursWords(open)}</span>. </> : 'Your bank has not set its working hours yet, so day and night still count. '}
+          <Link to={HOURS_PAGE} className="font-semibold underline text-ink">Working hours and days off</Link></p>}
       </section>
 
       <section aria-label="Try and send" className="space-y-3">

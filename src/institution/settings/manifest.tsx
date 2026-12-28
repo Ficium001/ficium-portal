@@ -12,6 +12,7 @@ export const settingsModule: ModuleManifest = {
     about: 'Your bank’s details on Ficium, and when clients may be contacted.', words: 'institution settings contact regulator',
     element: <InstitutionSettings />,
     pages: [
+      { tab: 'hours', group: 'bank', label: 'Working hours', iconKey: 'CalendarClock', about: 'When your bank works and its days off. Deadlines count only that time.', words: 'calendar holidays days off weekend opening deadline sla business hours' },
       { tab: 'documents', group: 'bank', label: 'Compliance documents', iconKey: 'FolderCheck', about: 'The documents Ficium must approve before you can bid.', words: 'licence kyc upload expiry' },
       { tab: 'plan', group: 'bank', label: 'Plan and usage', iconKey: 'CreditCard', about: 'The modules in your plan and how much you used them.', words: 'billing licence modules' },
       { tab: 'developers', group: 'developers', label: 'API overview', iconKey: 'Activity', about: 'Are your systems’ calls working, and what to do about those that fail.', words: 'api integration monitor usage graph errors alert latency' },

@@ -35,6 +35,7 @@ import {
   Btn,
 } from "@/institution/components/primitives";
 import { ClientContactTime }    from "@/institution/settings/components/ClientContactTime";
+import { WorkCalendar }         from "@/institution/settings/components/WorkCalendar";
 import { ApiKeysTab }           from "@/institution/settings/components/ApiKeysTab";
 import { WebhooksTab }          from "@/institution/settings/components/WebhooksTab";
 import { PlanUsageTab }         from "@/institution/settings/components/PlanUsageTab";
@@ -48,13 +49,14 @@ import { PageFrame } from "@/shared/components/PageFrame"
 // Tab types
 // ─────────────────────────────────────────────────────────────────────────────
 
-type Part = "profile" | "documents" | "plan" | keyof typeof DEVELOPERS;
+type Part = "profile" | "hours" | "documents" | "plan" | keyof typeof DEVELOPERS;
 const DEVELOPERS = {
   "developers": Overview, "api-calls": ApiCalls, "events": Events, "api-keys": ApiKeysTab, "webhooks": WebhooksTab,
   "test-requests": TestRequests,
 };
 const PARTS: Record<Part, { title: string; subtitle: string }> = {
   "profile":   { title: "Bank profile", subtitle: "Your bank as Ficium has it. To change a detail, contact your Ficium account manager." },
+  "hours":     { title: "Working hours", subtitle: "When your bank works, and its days off. Deadlines count only that time." },
   "documents": { title: "Compliance documents", subtitle: "Ficium must approve every required document before your bank can bid." },
   "plan":      { title: "Plan and usage", subtitle: "The modules in your plan and how much you used them in the last 30 days." },
   "developers": { title: "API overview", subtitle: "How your systems' calls to Ficium are doing, and what to do about those that fail." },
@@ -341,6 +343,7 @@ export default function InstitutionSettings() {
     <PageFrame>
       <SectionHeader {...PARTS[tab]} />
       {tab === "profile"   && institution && <ProfileTab institution={institution} />}
+      {tab === "hours"     && <WorkCalendar />}
       {tab === "documents" && <DocumentsTab />}
       {tab === "plan"      && <PlanUsageTab />}
       {Developers && (isAdmin ? <Developers />

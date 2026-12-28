@@ -1,18 +1,17 @@
 /** For heads and administrators, on Deals: how long each department takes, who has what, and who is away. */
 import { useState } from 'react'
 import { small } from '@/institution/client-tiers/components/Conditions'
+import { timeSpent, useHours } from '@/institution/settings/lib/workCalendar'
 import { TeamMember } from '@/institution/sections/components/TeamMember'
 import { useDepartmentResults, useMyDepartments } from './departments'
 
-/** 30 → "30 h", 100 → "4.2 days" */
-const took = (h: number | string | null) => (h == null ? '—' : Number(h) < 48 ? `${Number(h)} h` : `${Math.round(Number(h) / 2.4) / 10} days`)
-
 export function DealTeam() {
   const { departments } = useMyDepartments()
+  const open = useHours()
   const [days, setDays] = useState(90)
   const { data } = useDepartmentResults(days)
   const cells = (r: NonNullable<typeof data>['departments'][number]['people'][number] | NonNullable<typeof data>['departments'][number]) =>
-    [r.started, r.open, r.done, took(r.hours), r.late, r.sent_back, took(r.client_hours)].map((v, i) => <td key={i} className={`py-2 px-3 text-right tabular-nums ${i === 4 && r.late ? 'text-red-700 font-semibold' : ''}`}>{v}</td>)
+    [r.started, r.open, r.done, timeSpent(r.hours, open), r.late, r.sent_back, timeSpent(r.client_hours, open)].map((v, i) => <td key={i} className={`py-2 px-3 text-right tabular-nums ${i === 4 && r.late ? 'text-red-700 font-semibold' : ''}`}>{v}</td>)
   return (
     <div className="space-y-6">
       <section aria-label="Results">

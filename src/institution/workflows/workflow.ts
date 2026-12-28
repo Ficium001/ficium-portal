@@ -118,9 +118,6 @@ export const coverage = (w: { product_code: string | null; product_label: string
   w.product_code ? (w.product_label ?? w.product_code) : 'Every product without its own workflow'
 
 /** 120 → "5 days"; 30 → "30 hours". */
-export const timeAllowed = (h: number) =>
-  h % 24 === 0 ? `${h / 24} day${h === 24 ? '' : 's'}` : `${h} hour${h === 1 ? '' : 's'}`
-
 /** The list with one item moved up (-1) or down (+1). */
 export function moved<T>(list: T[], from: number, by: -1 | 1): T[] {
   const out = [...list]

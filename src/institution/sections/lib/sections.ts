@@ -3,7 +3,6 @@ import { condDraft, condFrom, type Condition, type DraftCond, type Field, type S
 
 type Give = 'turn' | 'least' | 'open' | 'head'
 interface Late { hours: number; then: { hours: number; to: string } | null }
-interface WorkHours { days: number[]; from: string; to: string; closed: string[] }
 export interface Section {
   key: string; name: string; people: string[]; heads: string[]; give: Give; see: 'section' | 'own'; offer: 'anyone' | 'owner'
   auto: boolean; tell: 'owner' | 'everyone' | 'heads'; late: Late | null
@@ -14,7 +13,8 @@ export interface Policy {
   rules: { section: string; when: Condition[] }[]
   default: string
   others: 'all' | 'default' | 'none'; admins: boolean; pass_on: 'heads' | 'anyone'; deals: 'all' | 'section'
-  hours: WorkHours | null
+  /** Hours to answer count in the bank's working hours, or day and night. */
+  hours: true | null
 }
 
 export interface Person { id: string; name: string; email: string; team: string | null; is_admin: boolean; prices: boolean }
@@ -60,15 +60,12 @@ export const GIVE: Record<Give, string> = {
 export const SEE = { section: 'Every request of the section', own: 'Their own, and those nobody has yet' }
 export const OFFER = { anyone: 'Anyone in the section', owner: 'Only the person who has the request, or the head' }
 export const TELL = { owner: 'The person who gets it', everyone: 'Everyone in the section', heads: 'The heads of section' }
-export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 export function lateWords(s: Section, all: Section[]): string {
   if (!s.late) return 'No time limit'
   const to = s.late.then && all.find((x) => x.key === s.late!.then!.to)?.name
   return `Late after ${s.late.hours} hours: the head is told${s.late.then ? `, and ${s.late.then.hours} hours later it moves to ${to}` : ''}`
 }
-export const hoursWords = (h: WorkHours | null) =>
-  !h ? 'Day and night' : `${[...h.days].sort().map((d) => DAYS[d - 1]).join(', ')}, ${h.from} to ${h.to}${h.closed.length ? `. Closed on ${h.closed.join(', ')}` : ''}`
 
 const WHAT: Record<RequestDetail['history'][number]['what'], (h: RequestDetail['history'][number]) => string> = {
   placed: (h) => `Went to ${h.section_name}`, given: (h) => `Given to ${h.owner ?? 'a colleague who has left'}`, taken: (h) => `${h.owner ?? 'A colleague'} took it`,
@@ -92,7 +89,7 @@ export const ruleId = () => next++
 
 export function toDraft(p: Policy): Draft {
   return {
-    ...p, hours: p.hours && { ...p.hours, closed: p.hours.closed ?? [] },
+    ...p,
     sections: p.sections.map((s) => ({ ...s, late: s.late && { hours: String(s.late.hours), move: !!s.late.then, more: String(s.late.then?.hours ?? s.late.hours), to: s.late.then?.to ?? '' } })),
     rules: p.rules.map((r) => ({ id: ruleId(), section: r.section, when: r.when.map(condDraft) })),
   }

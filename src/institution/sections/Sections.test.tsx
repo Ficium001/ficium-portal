@@ -18,7 +18,7 @@ const section = (key: string, name: string, over: Partial<Section> = {}): Sectio
 const policy: Policy = {
   sections: [section('retail', 'Retail'), section('private', 'Private banking', { heads: ['p2'], late: { hours: 8, then: { hours: 4, to: 'retail' } } })],
   rules: [{ section: 'private', when: [{ field: 'gross_monthly_income', op: 'gte', value: 150000 }, { field: 'tier', op: 'in', value: ['A'] }] }],
-  default: 'retail', others: 'none', admins: false, pass_on: 'heads', deals: 'section', hours: { days: [1, 2], from: '08:30', to: '16:30', closed: ['2027-01-01'] },
+  default: 'retail', others: 'none', admins: false, pass_on: 'heads', deals: 'section', hours: true,
 }
 const fields: Field[] = [{ field: 'gross_monthly_income', kind: 'num', unit: 'money', label: 'Monthly income' }, { field: 'tier', kind: 'str', label: 'Client tier', options: ['A', 'B'] }]
 const people = [{ id: 'p1', name: 'Sam', email: '', team: null, is_admin: false, prices: true }, { id: 'p2', name: 'Anna', email: '', team: null, is_admin: false, prices: true }]

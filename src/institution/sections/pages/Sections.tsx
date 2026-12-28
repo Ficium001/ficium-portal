@@ -6,13 +6,15 @@ import { Btn, ConfirmModal, InlineAlert, Modal } from '@/institution/components/
 import { conditionWords } from '@/institution/client-tiers/lib/tiers'
 import { locale } from '@/shared/lib/market'
 import { portalApi } from '@/shared/lib/portalApi'
-import { GIVE, OFFER, SEE, TELL, hoursWords, lateWords, type Person, type Policy, type Version } from '../lib/sections'
+import { hoursWords, useHours } from '@/institution/settings/lib/workCalendar'
+import { GIVE, OFFER, SEE, TELL, lateWords, type Person, type Policy, type Version } from '../lib/sections'
 import { SECTIONS_KEY, useSetUp } from '../hooks'
 import { SectionsEditor } from '../components/SectionsEditor'
 
 const day = (s: string) => new Date(s).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })
 
 function PolicyView({ p, people }: { p: Policy; people: Person[] }) {
+  const open = useHours()
   const names = (ids: string[]) => ids.map((id) => people.find((x) => x.id === id)?.name ?? 'someone who has left').join(', ') || 'Nobody yet'
   return (
     <div className="space-y-4">
@@ -38,7 +40,7 @@ function PolicyView({ p, people }: { p: Policy; people: Person[] }) {
         <dt className="text-muted">Administrators</dt><dd>{p.admins ? 'See every section' : 'Like everyone else'}</dd>
         <dt className="text-muted">Moving a request</dt><dd>{p.pass_on === 'heads' ? 'Heads of section' : 'Anyone in the section'}</dd>
         <dt className="text-muted">Once it is a deal</dt><dd>{p.deals === 'all' ? 'Everyone who works on deals sees it' : 'Only the section, and whoever must act on it'}</dd>
-        <dt className="text-muted">Hours to answer count</dt><dd>{hoursWords(p.hours)}</dd>
+        <dt className="text-muted">Hours to answer count</dt><dd>{p.hours ? `In your working hours: ${hoursWords(open)}` : 'Day and night'}</dd>
       </dl>
     </div>
   )
