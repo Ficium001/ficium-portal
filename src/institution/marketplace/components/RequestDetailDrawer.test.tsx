@@ -93,3 +93,25 @@ describe("what we know, and who says so", () => {
     expect(t).not.toMatch(/With this loan|Pay before|Payslip/);
   });
 });
+
+describe("what a saver asked for", () => {
+  const deposit = { product_code: "deposit", product_type: "deposit", product_label: "Deposit", term_months: 36, metadata: { investment_product_answers: {
+    interest_payment: "Yearly", term_preference: "36 months", withdrawal: "No", early_note: "<img src=x onerror=alert(1)>" } } };
+  it("shows when interest is paid and the length, on the screen", async () => {
+    const t = await text(deposit);
+    expect(t).toContain("Interest paidYearly");
+    expect(t).toContain("Length asked for36 months");
+  });
+  it("prints a client's words as words, never as code", async () => {
+    const pages: string[] = [];
+    vi.stubGlobal("Blob", class { constructor(parts: string[]) { pages.push(parts.join("")); } });
+    vi.stubGlobal("URL", { createObjectURL: () => "blob:x", revokeObjectURL: () => undefined });
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    await text(deposit);
+    for (const b of document.querySelectorAll("button")) if (/pdf|print|download/i.test(`${b.textContent} ${b.title} ${b.getAttribute("aria-label")}`)) await act(async () => { b.click(); });
+    expect(pages).toHaveLength(1);
+    expect(pages[0]).toContain("Yearly");
+    expect(pages[0]).not.toContain("<img src=x");
+    open.mockRestore(); vi.unstubAllGlobals();
+  });
+});

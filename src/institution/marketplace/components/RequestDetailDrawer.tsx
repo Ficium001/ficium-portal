@@ -27,6 +27,10 @@ const fmtDate = (s: string) => new Date(s).toLocaleDateString(locale(), { day: "
 const dash    = (v: string | number | null | undefined) => (v != null && v !== "") ? String(v) : "—";
 const fmtType = (s?: string | null) => s ? s.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()) : "—";
 
+/** A saver's answers that already have a named row; the rest are listed as they come. */
+const HAS_ITS_OWN_ROW = new Set(["risk_appetite", "investment_horizon", "liquidity", "withdrawal", "flexibility", "investment_style", "target_amount", "monthly_contribution", "objective"]);
+const ANSWER_LABEL: Record<string, string> = { interest_payment: "Interest paid", term_preference: "Length asked for" };
+
 function useFields(r: MarketplaceRequest) {
   const m = r.metadata; const p = r.params;
   return {
@@ -63,7 +67,8 @@ function useFields(r: MarketplaceRequest) {
     targetAmount:     m?.target_amount,
     monthlyContrib:   m?.monthly_contribution,
     investmentObjective: m?.investment_objective,
-    investmentAnswers: m?.investment_product_answers,
+    otherAnswers: Object.entries(m?.investment_product_answers ?? {}).filter(([k, v]) => v && !HAS_ITS_OWN_ROW.has(k))
+      .map(([k, v]) => ({ label: ANSWER_LABEL[k] ?? k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, " "), value: String(v) })),
   };
 }
 
@@ -97,10 +102,12 @@ function buildPDFHtml(f: ReturnType<typeof useFields>, request: MarketplaceReque
   const tierBg      = (t?: string | null) => !t ? "#f0f0f0" : t === "A" ? c.greenBg : t === "B" ? c.amberBg : c.redBg;
   const ltvColor    = (v?: number | null) => !v ? c.muted : v < 80 ? c.green : v < 90 ? c.amber : c.red;
 
+  // Clients write some of these words, and this page runs as the portal.
+  const esc = (v: string) => v.replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`);
   const statCard = (label: string, value: string, color?: string, span?: number, big?: boolean) =>
     `<div style="background:${c.cream};border-radius:10px;padding:12px 14px;${span ? `grid-column:span ${span};` : ""}">
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:${c.muted};margin-bottom:4px;">${label}</div>
-      <div style="font-size:${big ? "20px" : "14px"};font-weight:700;color:${color ?? c.ink};">${value}</div>
+      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:${c.muted};margin-bottom:4px;">${esc(label)}</div>
+      <div style="font-size:${big ? "20px" : "14px"};font-weight:700;color:${color ?? c.ink};">${esc(value)}</div>
     </div>`;
 
   const badge = (text: string, bg: string, col: string) =>
@@ -110,7 +117,6 @@ function buildPDFHtml(f: ReturnType<typeof useFields>, request: MarketplaceReque
     ? badge("Verified", c.greenBg, c.greenText)
     : badge("Pending", c.amberBg, c.amberText);
 
-  const esc = (v: string) => v.replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
   const tierBadge = f.riskTier
     ? `<span style="display:inline-block;padding:4px 12px;border-radius:20px;font-size:13px;font-weight:800;background:${tierBg(f.riskTier)};color:${tierColor(f.riskTier)};">${esc(f.tierText ?? f.riskTier)}</span>`
@@ -143,10 +149,10 @@ function buildPDFHtml(f: ReturnType<typeof useFields>, request: MarketplaceReque
         <tbody>
           ${f.loans.map((l, i) => `
             <tr style="border-top:1px solid ${c.border};${i % 2 === 1 ? `background:${c.cream}` : ""};">
-              <td style="padding:10px 14px;font-size:13px;font-weight:600;color:${c.ink};">${fmtType(l.type)}</td>
+              <td style="padding:10px 14px;font-size:13px;font-weight:600;color:${c.ink};">${esc(fmtType(l.type))}</td>
               <td style="padding:10px 14px;font-size:13px;color:${c.ink};text-align:right;">${fmt(l.outstanding)}</td>
               <td style="padding:10px 14px;font-size:13px;color:${c.ink};text-align:right;">${fmt(l.monthly)}</td>
-              <td style="padding:10px 14px;font-size:13px;color:${c.muted};">${l.bank ?? "—"}</td>
+              <td style="padding:10px 14px;font-size:13px;color:${c.muted};">${esc(l.bank ?? "—")}</td>
               <td style="padding:10px 14px;font-size:13px;color:${c.muted};text-align:right;">${l.months_left ?? "—"}</td>
             </tr>`).join("")}
         </tbody>
@@ -157,11 +163,11 @@ function buildPDFHtml(f: ReturnType<typeof useFields>, request: MarketplaceReque
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
       <div style="background:${c.purpleLight};border-radius:10px;padding:14px;">
         <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:${c.purple};margin-bottom:6px;">Marker</div>
-        <div style="font-size:13px;color:${c.ink};">${markerNote || "—"}</div>
+        <div style="font-size:13px;color:${c.ink};">${esc(markerNote || "—")}</div>
       </div>
       <div style="background:${c.amberBg};border-radius:10px;padding:14px;">
         <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:${c.amber};margin-bottom:6px;">Approver</div>
-        <div style="font-size:13px;color:${c.ink};">${approverNote || "—"}</div>
+        <div style="font-size:13px;color:${c.ink};">${esc(approverNote || "—")}</div>
       </div>
     </div>`) : "";
 
@@ -172,7 +178,7 @@ function buildPDFHtml(f: ReturnType<typeof useFields>, request: MarketplaceReque
 
   const purposeHtml = f.loanPurpose
     ? `<div style="background:${c.purpleLight};border-left:4px solid ${c.purple};border-radius:6px;padding:12px 16px;margin-bottom:24px;font-size:14px;color:${c.ink};">
-        <strong style="color:${c.purple};">Purpose: </strong>${f.loanPurpose}
+        <strong style="color:${c.purple};">Purpose: </strong>${esc(f.loanPurpose)}
       </div>` : "";
 
   return `<!DOCTYPE html>
@@ -213,7 +219,7 @@ function buildPDFHtml(f: ReturnType<typeof useFields>, request: MarketplaceReque
       ].map(([label, value]) => `
         <div style="padding-right:20px;">
           <div style="font-size:9px;text-transform:uppercase;letter-spacing:1.5px;opacity:0.65;margin-bottom:4px;">${label}</div>
-          <div style="font-size:14px;font-weight:700;">${value}</div>
+          <div style="font-size:14px;font-weight:700;">${esc(value ?? "—")}</div>
         </div>`).join("")}
     </div>
   </div>
@@ -260,13 +266,9 @@ function buildPDFHtml(f: ReturnType<typeof useFields>, request: MarketplaceReque
         statCard("Monthly Contribution",  f.monthlyContrib != null ? fmt(f.monthlyContrib, request.currency) : "—") +
         statCard("Objective",             dash(f.investmentObjective))
       )}
-      ${f.investmentAnswers && Object.keys(f.investmentAnswers).length > 0 ? `
+      ${f.otherAnswers.length > 0 ? `
         <div style="height:10px;"></div>
-        ${grid(3, Object.entries(f.investmentAnswers)
-          .filter(([k]) => !["risk_appetite","investment_horizon","liquidity","withdrawal","flexibility","investment_style","target_amount","monthly_contribution","objective"].includes(k))
-          .map(([k, v]) => statCard(fmtType(k), String(v)))
-          .join("")
-        )}
+        ${grid(3, f.otherAnswers.map((a) => statCard(a.label, a.value)).join(""))}
       ` : ""}
     `) : ""}
 
@@ -513,6 +515,7 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
                       <ProfileStat label="Target amount"      value={f.targetAmount != null ? fmt(f.targetAmount, request.currency) : "—"} />
                       <ProfileStat label="Monthly contribution" value={f.monthlyContrib != null ? fmt(f.monthlyContrib, request.currency) : "—"} />
                       <ProfileStat label="Objective"          value={dash(f.investmentObjective)} />
+                      {f.otherAnswers.map((a) => <ProfileStat key={a.label} label={a.label} value={a.value} />)}
                     </div>
                   </div>
                 )}
