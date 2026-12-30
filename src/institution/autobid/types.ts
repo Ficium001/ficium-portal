@@ -50,6 +50,9 @@ export interface Vocabulary {
   net_worth_limits?: number[]
   grid?:       { max_bands: number; max_term_months: number }
   margin_pct?: { min: number; max: number }
+  /** When interest can be paid, and the products whose clients are asked. */
+  interest_payments?: string[]
+  interest_products?: string[]
   /** Catalogue product id for each product name ("mortgage" -> the Home Loan product). */
   product_ids?: Record<string, string>
 }
@@ -86,6 +89,8 @@ export interface RuleAction {
   grid?:           RateGrid
   /** Price as the bank's current reference rate (Setup › Products) plus each value as a margin. */
   reference?:      { code: string }
+  /** Deposits: points added to the rate for when interest is paid. One left out: no bid. */
+  interest_adjust?: Record<string, number>
   rate_type:       'fixed' | 'variable'
   /** qualified: the most the client qualifies for under the bank's limits, at most the amount asked. */
   amount:          { mode: 'requested' | 'fixed' | 'pct_of_requested' | 'qualified'; value?: number }
@@ -167,6 +172,8 @@ export interface PricingTrace {
   reference_rate_pct?: number
   margin_pct?: number
   rate_pct?: number
+  interest_payment?: string
+  interest_adjust_pct?: number
 }
 
 export interface PreviewResult {

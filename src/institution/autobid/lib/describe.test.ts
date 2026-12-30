@@ -29,6 +29,11 @@ describe('a rule in plain words', () => {
       .toMatchObject({ 'Rate a year': 'PLR +1.5', 'Rate for tier A': 'PLR −0.25' })
   })
 
+  it('says what each way to pay interest does to the rate', () => {
+    expect(told(rule({ field: 'interest_payment', op: 'in', value: ['half_yearly', 'yearly'] }, { interest_adjust: { quarterly: -0.4, at_maturity: 0 } }))).toMatchObject({
+      'Interest paid': 'Half-yearly or Yearly', 'Interest paid quarterly': '−0.4 points on the rate', 'Interest paid yearly': 'No bid', 'Interest paid at maturity': 'The rate as it is' })
+  })
+
   it('shows only what differs, and what is no longer checked', () => {
     const now = rule({ all: [{ field: 'product', op: 'in', value: ['personal_loan', 'mortgage'] }, { field: 'risk_tier', op: 'lte', value: 'C' }] }, { late_charges: '2% a year' })
     expect(ruleRows(now, rule(loans))).toEqual([

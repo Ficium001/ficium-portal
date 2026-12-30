@@ -19,7 +19,7 @@ import { Btn, FormField, InlineAlert, Modal, inputCls } from '@/institution/comp
 import { PortalApiError } from '@/shared/lib/portalApi'
 import { useAutobidOverview, useCreateRule, useNewVersion, usePreview, useReferenceRateCodes, useRuleTemplate } from '../hooks/useAutobid'
 import { Amount, Chips } from '@/institution/client-tiers/components/Conditions'
-import { FIELD_LABELS, OP_LABELS, TIER_OP_LABELS, productLabel } from '../lib/labels'
+import { FIELD_LABELS, INTEREST_LABELS, OP_LABELS, TIER_OP_LABELS, productLabel } from '../lib/labels'
 import { RulePreview } from './RulePreview'
 import { RateGridEditor, emptyGrid, fromGrid, toGrid, type GridDraft } from './RateGridEditor'
 
@@ -32,6 +32,9 @@ const PRICING_MODES: { key: PricingMode; label: string }[] = [
 import type { Leaf, Op, Predicate, PreviewResult, RuleAction, RuleDetail, RuleGuardrails, Vocabulary } from '../types'
 
 interface Cond { field: string; op: Op; value: string; value2: string; values: string[] }
+
+/** Fields with a short list of answers to tick, so no operator to choose. */
+const listed = (field: string) => field === 'section' || field === 'interest_payment'
 
 const emptyCond = (): Cond => ({ field: 'risk_tier', op: 'lte', value: 'B', value2: '', values: [] })
 
@@ -95,6 +98,9 @@ export function RuleBuilder({
   const [refCode, setRefCode]   = useState(v?.action.reference?.code ?? '')
   const [tierRates, setTierRates] = useState<Record<string, string>>(
     Object.fromEntries(Object.entries(v?.action.rate_by_tier ?? {}).map(([k, x]) => [k, String(x)])))
+  const [byInterest, setByInterest] = useState(!!v?.action.interest_adjust)
+  const [interest, setInterest] = useState<Record<string, string>>(
+    Object.fromEntries(Object.entries(v?.action.interest_adjust ?? {}).map(([k, x]) => [k, String(x)])))
   const [rateType, setRateType] = useState<RuleAction['rate_type']>(v?.action.rate_type ?? 'fixed')
   const [amountMode, setAmountMode] = useState<RuleAction['amount']['mode']>(v?.action.amount.mode ?? 'requested')
   const [amountVal, setAmountVal]   = useState(String(v?.action.amount.value ?? ''))
@@ -120,6 +126,9 @@ export function RuleBuilder({
   const activeRefs = (refRates ?? []).filter((r) => r.is_active || r.code === refCode)
   const margin = refCode !== ''
   const rateOk = (n: number) => (margin ? n >= -50 && n <= 50 : n > 0 && n <= 100)
+  const payments = vocabulary.interest_payments ?? []
+  // Only these clients are asked when they want their interest, so a rule for others too could never bid by it.
+  const asksInterest = payments.length > 0 && products.length > 0 && products.every((p) => vocabulary.interest_products?.includes(p))
   const rateRule = margin ? 'a margin from −50 to +50 points' : 'a rate above 0 and at most 100%'
 
   const loadTemplate = async () => {
@@ -174,10 +183,21 @@ export function RuleBuilder({
         if (Object.keys(byTier).length) pricing.rate_by_tier = byTier
       }
     }
+    const moves: Record<string, number> = {}
+    if (asksInterest && byInterest) {
+      for (const k of payments) {
+        const x = (interest[k] ?? '').trim()
+        if (x === '') continue
+        const n = Number(x)
+        if (!(n >= -50 && n <= 50)) return `Interest paid ${INTEREST_LABELS[k]?.toLowerCase()}: enter points from −50 to +50.`
+        moves[k] = n
+      }
+      if (!Object.keys(moves).length) return 'Fill in at least one way to pay interest, or switch that off.'
+    }
     const charged = toFees(fees)
     if (!charged) return 'Give every fee a name and a value, or remove it.'
     const action: RuleAction = {
-      ...pricing, rate_type: rateType,
+      ...pricing, ...(Object.keys(moves).length && { interest_adjust: moves }), rate_type: rateType,
       amount: amountMode === 'requested' || amountMode === 'qualified' ? { mode: amountMode } : { mode: amountMode, value: Number(amountVal) },
       term: termMode === 'requested' ? { mode: 'requested' } : { mode: 'fixed', value: Number(termVal) },
       rate_valid_days: Number(validDays),
@@ -275,11 +295,11 @@ export function RuleBuilder({
                   <select className={`${inputCls} w-auto`} aria-label="Field" value={c.field}
                           onChange={(e) => {
                             const nf = fieldChoices.find((x) => x.field === e.target.value)!
-                            setCond(i, { field: nf.field, op: nf.field === 'section' ? 'in' : nf.field === 'net_worth' ? 'gte' : nf.ops[0], value: '', value2: '', values: [] })
+                            setCond(i, { field: nf.field, op: listed(nf.field) ? 'in' : nf.field === 'net_worth' ? 'gte' : nf.ops[0], value: '', value2: '', values: [] })
                           }}>
                     {fieldChoices.map((x) => <option key={x.field} value={x.field}>{FIELD_LABELS[x.field] ?? x.field}</option>)}
                   </select>
-                  {c.field !== 'section' && <select className={`${inputCls} w-auto`} aria-label="Operator" value={c.op}
+                  {!listed(c.field) && <select className={`${inputCls} w-auto`} aria-label="Operator" value={c.op}
                           onChange={(e) => setCond(i, { op: e.target.value as Op, values: [] })}>
                     {f.ops.map((o) => (
                       <option key={o} value={o}>{(kind === 'tier' && TIER_OP_LABELS[o]) || OP_LABELS[o]}</option>
@@ -300,8 +320,10 @@ export function RuleBuilder({
                   )}
                   {c.field === 'section' && <Chips all={Object.keys(vocabulary.sections ?? {})} on={c.op === 'in' ? c.values : [c.value]} label="Sections" name={(k) => vocabulary.sections?.[k] ?? k}
                     onChange={(values) => setCond(i, { op: 'in', value: '', values })} />}
+                  {c.field === 'interest_payment' && <Chips all={payments} on={c.op === 'in' ? c.values : [c.value]} label="Interest paid" name={(k) => INTEREST_LABELS[k] ?? k}
+                    onChange={(values) => setCond(i, { op: 'in', value: '', values })} />}
                   {c.field === 'net_worth' && <Amount label="Value" value={c.value} choices={vocabulary.net_worth_limits ?? []} onChange={(value) => setCond(i, { value })} />}
-                  {(kind === 'num' || kind === 'str') && c.op !== 'in' && c.field !== 'section' && c.field !== 'net_worth' && (
+                  {(kind === 'num' || kind === 'str') && c.op !== 'in' && !listed(c.field) && c.field !== 'net_worth' && (
                     <input className={`${inputCls} w-36`} aria-label="Value" value={c.value}
                            inputMode={kind === 'num' ? 'decimal' : undefined}
                            onChange={(e) => setCond(i, { value: e.target.value })} />
@@ -314,7 +336,7 @@ export function RuleBuilder({
                                  onChange={(e) => setCond(i, { value2: e.target.value })} />}
                     </>
                   )}
-                  {c.op === 'in' && c.field !== 'section' && (
+                  {c.op === 'in' && !listed(c.field) && (
                     <input className={`${inputCls} flex-1 min-w-[12rem]`} aria-label="Values, comma separated"
                            placeholder={kind === 'tier' ? 'A, B' : 'comma separated'}
                            value={c.values.join(', ')}
@@ -396,6 +418,29 @@ export function RuleBuilder({
                 </div>
               </FormField>
             </div>
+          )}
+          {asksInterest && (
+            <fieldset className="mt-3 rounded-lg border border-line p-3">
+              <legend className="sr-only">Rate by when interest is paid</legend>
+              <label className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+                <input type="checkbox" className="w-4 h-4 accent-ficium" checked={byInterest} onChange={(e) => {
+                  setByInterest(e.target.checked)
+                  if (e.target.checked && !Object.keys(interest).length) setInterest(Object.fromEntries(payments.map((k) => [k, '0'])))
+                }} />
+                Another rate for each way interest is paid
+              </label>
+              {byInterest && <>
+                <p className="text-[13px] text-muted mt-1.5">Points to add to the rate above, or take off: −0.4 turns 4% into 3.6%. Leave one empty to make no bid.</p>
+                <div className="mt-2.5 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {payments.map((k) => (
+                    <label key={k} className="text-[13px] text-muted space-y-1"><span className="block">{INTEREST_LABELS[k] ?? k}</span>
+                      <input type="number" step="0.01" min={-50} max={50} placeholder="No bid" className={inputCls} aria-label={`Interest paid ${INTEREST_LABELS[k]?.toLowerCase() ?? k}`}
+                             value={interest[k] ?? ''} onChange={(e) => setInterest((m) => ({ ...m, [k]: e.target.value }))} />
+                    </label>
+                  ))}
+                </div>
+              </>}
+            </fieldset>
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3">
             <FormField label="Rate type">

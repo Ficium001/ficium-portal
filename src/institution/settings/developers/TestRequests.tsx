@@ -11,6 +11,7 @@ import { poll30s } from '@/shared/lib/polling'
 import { portalApi } from '@/shared/lib/portalApi'
 import { locale } from '@/shared/lib/market'
 import { shownTier, type ClientTier } from '@/institution/client-tiers/lib/tiers'
+import { INTEREST_LABELS } from '@/institution/autobid/lib/labels'
 import { DataList, Sub, type Column } from '@/shared/ui/list/DataList'
 import { when } from './parts'
 
@@ -79,11 +80,13 @@ function NewTest({ products }: { products: Kit['products'] }) {
   const [amount, setAmount] = useState('')
   const [term, setTerm] = useState('')
   const [joint, setJoint] = useState(false)
+  const [interest, setInterest] = useState('at_maturity')
+  const deposit = product === 'fixed_deposit'
   const make = useAsk((body: object) => portalApi.post('/test-requests', body))
   return (
     <form className="bg-white rounded-xl border border-line p-5 space-y-4" onSubmit={(e) => {
       e.preventDefault()
-      make.mutate({ product_type: product, profile, amount: amount ? Number(amount) : null, term_months: term ? Number(term) : null, ...(joint && { joint }) })
+      make.mutate({ product_type: product, profile, amount: amount ? Number(amount) : null, term_months: term ? Number(term) : null, ...(joint && { joint }), ...(deposit && { interest_payment: interest }) })
     }}>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Product">
@@ -102,6 +105,11 @@ function NewTest({ products }: { products: Kit['products'] }) {
         <Field label="Term in months">
           <input type="number" min={1} max={480} value={term} placeholder="A usual term" onChange={(e) => setTerm(e.target.value)} className={inputCls} />
         </Field>
+        {deposit && <Field label="Interest paid">
+          <select value={interest} onChange={(e) => setInterest(e.target.value)} className={inputCls}>
+            {Object.entries(INTEREST_LABELS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+          </select>
+        </Field>}
       </div>
       <label className="flex items-center gap-2 text-[13.5px] text-ink"><input type="checkbox" className="w-4 h-4 accent-ficium" checked={joint} onChange={(e) => setJoint(e.target.checked)} />Two people ask together</label>
       {make.error && <InlineAlert variant="error">{make.error.message}</InlineAlert>}
