@@ -5,7 +5,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Btn, ConfirmModal, InlineAlert, Modal } from '@/institution/components/primitives'
+import { Btn, ConfirmModal, InlineAlert, Modal, SectionHeader } from '@/institution/components/primitives'
+import { PageFrame } from '@/shared/components/PageFrame'
 import { locale } from '@/shared/lib/market'
 import { portalApi } from '@/shared/lib/portalApi'
 import { conditionWords, productName, type Policy, type TiersVersion } from '../lib/tiers'
@@ -62,7 +63,7 @@ function History({ onClose }: { onClose: () => void }) {
   )
 }
 
-export default function ClientTiers() {
+function Content() {
   const qc = useQueryClient()
   const { data, isLoading, isError } = useClientTiers()
   const [editing, setEditing] = useState(false)
@@ -135,5 +136,14 @@ export default function ClientTiers() {
           description={back.isError ? back.error.message : 'Every request goes back to Ficium’s A to D once a second person approves. Offers already made keep the tier they were made under.'} />
       )}
     </div>
+  )
+}
+
+export default function ClientTiers() {
+  return (
+    <PageFrame narrow>
+      <SectionHeader title="Client tiers" subtitle="How your bank sorts its clients, and who belongs in each tier." />
+      <Content />
+    </PageFrame>
   )
 }

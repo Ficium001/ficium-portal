@@ -2,7 +2,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Btn, ConfirmModal, InlineAlert, Modal } from '@/institution/components/primitives'
+import { Btn, ConfirmModal, InlineAlert, Modal, SectionHeader } from '@/institution/components/primitives'
+import { PageFrame } from '@/shared/components/PageFrame'
 import { conditionWords } from '@/institution/client-tiers/lib/tiers'
 import { locale } from '@/shared/lib/market'
 import { portalApi } from '@/shared/lib/portalApi'
@@ -65,7 +66,7 @@ function History({ onClose }: { onClose: () => void }) {
   )
 }
 
-export default function Sections() {
+function Content() {
   const qc = useQueryClient()
   const { data, isLoading, isError } = useSetUp()
   const [editing, setEditing] = useState(false)
@@ -112,5 +113,14 @@ export default function Sections() {
           description={off.isError ? off.error.message : 'Once a second person approves, everyone who works on requests sees all of them again, private clients included.'} />
       )}
     </div>
+  )
+}
+
+export default function Sections() {
+  return (
+    <PageFrame narrow>
+      <SectionHeader title="Sections" subtitle="Send each request to the right part of your bank." />
+      <Content />
+    </PageFrame>
   )
 }

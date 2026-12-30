@@ -1,7 +1,8 @@
 /** Setup › Departments — who works on a deal once a client accepts, for loans, savings and investments alike. */
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Btn, ConfirmModal, InlineAlert, Modal } from '@/institution/components/primitives'
+import { Btn, ConfirmModal, InlineAlert, Modal, SectionHeader } from '@/institution/components/primitives'
+import { PageFrame } from '@/shared/components/PageFrame'
 import { locale } from '@/shared/lib/market'
 import { getTokenPayload } from '@/shared/lib/ficiumAuth'
 import { GIVE, REASSIGN, SEE, useDepartments, useSendDepartments, useVersions, type SetUp } from './departments'
@@ -56,7 +57,7 @@ function History({ onClose }: { onClose: () => void }) {
   )
 }
 
-export default function Departments() {
+function Content() {
   return getTokenPayload()?.user_role === 'institution_admin' ? <SetUpPage /> : <InlineAlert variant="info">Only an administrator can set up departments.</InlineAlert>
 }
 
@@ -100,5 +101,14 @@ function SetUpPage() {
           description={off.isError ? off.error.message : 'Once a second person approves, anyone who works on deals can do any step again.'} />
       )}
     </div>
+  )
+}
+
+export default function Departments() {
+  return (
+    <PageFrame narrow>
+      <SectionHeader title="Departments" subtitle="Who works on the steps of a deal, who checks them, and who gives out the work." />
+      <Content />
+    </PageFrame>
   )
 }
