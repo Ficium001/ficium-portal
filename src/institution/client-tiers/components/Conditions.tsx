@@ -31,7 +31,7 @@ export function Chips({ all, on, label, name, onChange, off = [] }: {
 
 /** An amount to type, or one of a few to choose from. */
 export function Amount({ label, value, choices, onChange }: { label: string; value: string; choices?: number[]; onChange: (v: string) => void }) {
-  if (!choices) return <input className={`${small} w-28 tabular-nums`} inputMode="decimal" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} />
+  if (!choices) return <input className={`${small} w-26 tabular-nums`} inputMode="decimal" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} />
   return (
     <select className={small} aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="" disabled>Choose</option>
@@ -44,29 +44,31 @@ export function ConditionRow({ c, fields, onChange, onRemove }: { c: DraftCond; 
   const f = fields.find((x) => x.field === c.field) ?? fields[0]!
   const unit = f.unit === 'pct' ? '%' : f.unit === 'years' || f.unit === 'months' ? f.unit : f.unit === 'money' ? currency() : ''
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <select className={`${small} max-w-full`} aria-label="Condition" value={c.field}
-              onChange={(e) => onChange(newCond(fields.find((x) => x.field === e.target.value)!))}>
-        {fields.map((x) => <option key={x.field} value={x.field}>{x.label}</option>)}
-      </select>
-      {f.kind === 'num' && (
-        <>
-          <select className={small} aria-label="Comparison" value={c.op} onChange={(e) => onChange({ ...c, op: e.target.value as DraftCond['op'] })}>
-            <option value="gte">at least</option><option value="lte">at most</option><option value="between">between</option>
-          </select>
-          <Amount label={c.op === 'between' ? 'From' : 'Value'} value={c.a} choices={f.choices} onChange={(a) => onChange({ ...c, a })} />
-          {c.op === 'between' && <><span className="text-[13px] text-muted">and</span>
-            <Amount label="To" value={c.b} choices={f.choices} onChange={(b) => onChange({ ...c, b })} /></>}
-          <span className="text-[13px] text-muted">{unit}</span>
-        </>
-      )}
-      {f.kind === 'bool' && (
-        <select className={small} aria-label="Value" value={c.a} onChange={(e) => onChange({ ...c, a: e.target.value })}>
-          <option value="true">Yes</option><option value="false">No</option>
+    <div className="flex items-start gap-2">
+      <div className="flex-1 min-w-0 flex flex-wrap items-center gap-2">
+        <select className={`${small} w-full sm:w-[20.5rem]`} title={f.label} aria-label="Condition" value={c.field}
+                onChange={(e) => onChange(newCond(fields.find((x) => x.field === e.target.value)!))}>
+          {fields.map((x) => <option key={x.field} value={x.field}>{x.label}</option>)}
         </select>
-      )}
-      {f.kind === 'str' && <Chips all={f.options ?? []} on={c.many} label={f.label} name={(x) => f.names?.[x] ?? optionName(x)} onChange={(many) => onChange({ ...c, many })} />}
-      <button type="button" aria-label={`Remove ${f.label.toLowerCase()}`} className="ml-auto p-1.5 text-muted hover:text-red-600" onClick={onRemove}>
+        {f.kind === 'num' && (
+          <>
+            <select className={small} aria-label="Comparison" value={c.op} onChange={(e) => onChange({ ...c, op: e.target.value as DraftCond['op'] })}>
+              <option value="gte">at least</option><option value="lte">at most</option><option value="between">between</option>
+            </select>
+            <Amount label={c.op === 'between' ? 'From' : 'Value'} value={c.a} choices={f.choices} onChange={(a) => onChange({ ...c, a })} />
+            {c.op === 'between' && <><span className="text-[13px] text-muted">and</span>
+              <Amount label="To" value={c.b} choices={f.choices} onChange={(b) => onChange({ ...c, b })} /></>}
+            <span className="text-[13px] text-muted">{unit}</span>
+          </>
+        )}
+        {f.kind === 'bool' && (
+          <select className={small} aria-label="Value" value={c.a} onChange={(e) => onChange({ ...c, a: e.target.value })}>
+            <option value="true">Yes</option><option value="false">No</option>
+          </select>
+        )}
+        {f.kind === 'str' && <div className="flex-1 min-w-[12rem]"><Chips all={f.options ?? []} on={c.many} label={f.label} name={(x) => f.names?.[x] ?? optionName(x)} onChange={(many) => onChange({ ...c, many })} /></div>}
+      </div>
+      <button type="button" aria-label={`Remove ${f.label.toLowerCase()}`} className="shrink-0 mt-1 p-1.5 text-muted hover:text-red-600" onClick={onRemove}>
         <Trash2 className="w-4 h-4" />
       </button>
     </div>

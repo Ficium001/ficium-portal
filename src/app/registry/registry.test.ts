@@ -49,6 +49,18 @@ describe('module registry', () => {
     expect(PRODUCT_PANELS.find((p) => p.key === 'autobid-rules')?.moduleKey).toBe('inst:autobid')
   })
 
+  it('every Setup page brings the shared margins and a title', () => {
+    // The shell gives a page neither: without PageFrame its text sits against the menu.
+    const src = import.meta.glob<string>('/src/institution/**/*.tsx', { query: '?raw', import: 'default', eager: true })
+    const pages = Object.entries(src).filter(([, t]) => t.includes('setupSections:')).map(([path, t]) => {
+      const name = /element: <(\w+)/.exec(t.slice(t.indexOf('setupSections:')))![1]!
+      const from = new RegExp(`const ${name}\\s*=[^']*'([^']+)'|import [^;\\n]*\\b${name}\\b[^'\\n]*'([^']+)'`).exec(t)!.slice(1).find(Boolean)!
+      return `${from.replace(/^@/, '/src').replace(/^\.\//, path.replace(/[^/]+$/, ''))}.tsx`
+    })
+    expect(pages.length).toBe(SETUP_SECTIONS.length)
+    expect(pages.filter((p) => !/<PageFrame/.test(src[p]!) || !/<SectionHeader/.test(src[p]!))).toEqual([])
+  })
+
   it('every menu entry points at a registered route, has an icon that exists and says what it is for', () => {
     const paths = new Set(ROUTES.map((r) => r.path)).add('/dashboard')
     const pages = [...MAIN_NAV, ...SETUP_NAV].flatMap((g) => g.items).concat(SETUP_HOME)
