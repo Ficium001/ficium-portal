@@ -31,9 +31,15 @@ export const FIELD_LABELS: Record<string, string> = {
   risk_appetite: 'Risk appetite',
   investment_horizon: 'Investment horizon',
   liquidity_pref: 'Liquidity preference',
+  interest_payment: 'Interest paid',
   target_amount: 'Target amount',
   monthly_contribution: 'Monthly contribution',
 }
+
+export const INTEREST_LABELS: Record<string, string> = {
+  quarterly: 'Quarterly', half_yearly: 'Half-yearly', yearly: 'Yearly', at_maturity: 'At maturity',
+}
+export const signed = (v: number) => `${v < 0 ? '−' : '+'}${Math.abs(v)}`
 
 export const OP_LABELS: Record<Op, string> = {
   eq: 'is', in: 'is one of', between: 'is between', lte: 'is at most', gte: 'is at least',
@@ -56,11 +62,12 @@ export function feeSummary(a: RuleAction | null | undefined): string {
 
 function rateSummary(a: RuleAction): string {
   const ref = a.reference ? ` · ${a.reference.code} + margin` : ''
+  const paid = a.interest_adjust ? ' (by when interest is paid)' : ''
   if (a.grid) {
     const rows = Object.keys(a.grid.rates).length
-    return `Rate grid ${rows}×${a.grid.amount_bands.length}×${a.grid.term_bands.length}${ref} · ${a.rate_type}`
+    return `Rate grid ${rows}×${a.grid.amount_bands.length}×${a.grid.term_bands.length}${paid}${ref} · ${a.rate_type}`
   }
-  const tiers = a.rate_by_tier && Object.keys(a.rate_by_tier).length ? ' (by tier)' : ''
+  const tiers = (a.rate_by_tier && Object.keys(a.rate_by_tier).length ? ' (by tier)' : '') + paid
   return a.reference
     ? `${a.reference.code} ${(a.rate_pct ?? 0) >= 0 ? '+' : ''}${a.rate_pct}${tiers} · ${a.rate_type}`
     : `${a.rate_pct}%${tiers} ${a.rate_type}`
@@ -75,7 +82,8 @@ export function pricingWhy(t: PricingTrace | null | undefined): string | null {
   const ref = t.reference_code != null
     ? `${t.reference_code} ${t.reference_rate_pct}% ${(t.margin_pct ?? 0) >= 0 ? '+' : '−'} ${Math.abs(t.margin_pct ?? 0)} = ${t.rate_pct}%`
     : null
-  return [ref, cell].filter(Boolean).join(' · ') || null
+  const paid = t.interest_payment ? `interest ${(INTEREST_LABELS[t.interest_payment] ?? t.interest_payment).toLowerCase()}${t.interest_adjust_pct ? ` ${signed(t.interest_adjust_pct)}` : ''}` : null
+  return [ref, cell, paid].filter(Boolean).join(' · ') || null
 }
 
 export const productLabel = (p: string) =>
@@ -101,7 +109,7 @@ export const OUTCOMES: Record<Outcome, { label: string; tone: string }> = {
   bid_placed:           { label: 'Bid sent',               tone: 'success' },
   queued_for_approval:  { label: 'Waiting for approval',   tone: 'pending' },
   declined_by_engine:   { label: 'Your engine declined',   tone: 'inactive' },
-  declined_by_rule:     { label: 'Rate grid: no bid',      tone: 'inactive' },
+  declined_by_rule:     { label: 'Your rule: no bid',      tone: 'inactive' },
   no_match:             { label: 'No rule matched',        tone: 'inactive' },
   suppressed_guardrail: { label: 'Rule limit reached',     tone: 'expired' },
   suppressed_exposure:  { label: 'Daily limit reached',    tone: 'expired' },

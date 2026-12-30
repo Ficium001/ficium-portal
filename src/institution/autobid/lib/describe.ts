@@ -4,7 +4,7 @@
  * portal's own rule builder can't make (a rule sent through the API may nest conditions).
  */
 import { locale } from '@/shared/lib/market'
-import { FIELD_LABELS, OP_LABELS, feeSummary, mur, productLabel } from './labels'
+import { FIELD_LABELS, INTEREST_LABELS, OP_LABELS, feeSummary, mur, productLabel, signed } from './labels'
 import type { Leaf, Predicate, RateGrid, RuleVersion } from '../types'
 
 type Told = Pick<RuleVersion, 'predicate' | 'action' | 'guardrails'>
@@ -16,6 +16,7 @@ const MONEY = new Set(['amount', 'gross_monthly_income', 'existing_monthly_repay
 type Names = Record<string, string>
 function word(field: string, v: unknown, sections: Names): string {
   if (field === 'section') return sections[String(v)] ?? 'a section that no longer exists'
+  if (field === 'interest_payment') return INTEREST_LABELS[String(v)] ?? String(v)
   if (typeof v === 'boolean') return v ? 'Yes' : 'No'
   if (typeof v === 'number') return MONEY.has(field) ? mur(v) : v.toLocaleString(locale())
   return field === 'product' ? productLabel(String(v)) : String(v).replace(/_/g, ' ')
@@ -40,7 +41,6 @@ function say(p: Predicate, names: Names): string {
 }
 
 const pct = (v: number) => `${v}%`
-const signed = (v: number) => `${v < 0 ? '−' : '+'}${Math.abs(v)}`
 
 export function facts({ predicate, action: a, guardrails: g }: Told, sections: Names = {}): Fact[] {
   const out: Fact[] = []
@@ -60,6 +60,10 @@ export function facts({ predicate, action: a, guardrails: g }: Told, sections: N
   const rate = (v: number) => (ref ? `${ref} ${signed(v)}` : pct(v))
   add('rate', 'Rate a year', a.grid ? `From the rate grid${ref ? `, as a margin over ${ref}` : ''}` : a.rate_pct == null ? null : rate(a.rate_pct))
   if (!a.grid) for (const [t, v] of Object.entries(a.rate_by_tier ?? {})) add(`rate:${t}`, `Rate for tier ${t}`, rate(v))
+  if (a.interest_adjust) for (const [k, name] of Object.entries(INTEREST_LABELS)) {
+    const move = a.interest_adjust[k]
+    add(`interest:${k}`, `Interest paid ${name.toLowerCase()}`, move === undefined ? 'No bid' : move === 0 ? 'The rate as it is' : `${signed(move)} points on the rate`)
+  }
   add('type', 'Rate type', a.rate_type === 'fixed' ? 'Fixed' : 'Variable')
   const amount = a.amount.value ?? 0
   add('offer', 'Amount offered', { requested: 'What was asked', qualified: 'The most the client qualifies for, never more than asked',
