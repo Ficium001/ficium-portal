@@ -103,7 +103,8 @@ function buildPDFHtml(f: ReturnType<typeof useFields>, request: MarketplaceReque
   const ltvColor    = (v?: number | null) => !v ? c.muted : v < 80 ? c.green : v < 90 ? c.amber : c.red;
 
   // Clients write some of these words, and this page runs as the portal.
-  const esc = (v: string) => v.replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`);
+  // ' as well, so a value stays safe inside a single-quoted attribute too.
+  const esc = (v: string) => v.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
   const statCard = (label: string, value: string, color?: string, span?: number, big?: boolean) =>
     `<div style="background:${c.cream};border-radius:10px;padding:12px 14px;${span ? `grid-column:span ${span};` : ""}">
       <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:${c.muted};margin-bottom:4px;">${esc(label)}</div>
