@@ -1,4 +1,4 @@
-/** One condition on a client or a request: what, how it compares, and the value. Client tiers and sections write their rules with it. */
+/** One condition on a client or a request: what, how it compares, and the value. Client tiers, new requests and deal steps write their rules with it. */
  
 import { Trash2 } from 'lucide-react'
 import { inputCls } from '@/institution/components/primitives'

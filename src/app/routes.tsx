@@ -2,10 +2,9 @@
  * @module app/routes
  * @description
  *   Single portal router. One shell, one route guard, flat paths.
- *   All user types (admin, institution) use the same PortalShell.
- *   Nav items are filtered from MODULE_CATALOGUE by group permissions.
+ *   Nav items are filtered from MODULE_CATALOGUE by what the person's departments open.
  *
- *   / or /login  →  UnifiedLogin  →  detects user type  →  /dashboard
+ *   / or /login  →  UnifiedLogin  →  /dashboard
  *
  * @owner Ficium Engineering
  */
@@ -25,9 +24,6 @@ const PortalShell           = lazy(() => import('../shared/components/PortalShel
 const InstitutionOnboarding = lazy(() => import('../institution/auth/pages/InstitutionOnboarding'))
 
 // ─── Dashboard ────────────────────────────────────────────────
-// Institution users get their dashboard via the /dashboard route; Ficium staff
-// (user_type admin) see a notice that platform admin moved to the Portal Admin
-// site. Resolved by a thin DashboardRouter component below.
 const InstitutionDashboard  = lazy(() => import('../institution/dashboard/pages/InstitutionDashboard'))
 
 // ─── Institution pages ────────────────────────────────────────
@@ -86,33 +82,10 @@ function S({ children }: { children: ReactNode }) {
   )
 }
 
-// ─── Dashboard router — resolves correct dashboard by user type
-import { useMyGroup } from '@/shared/hooks/useMyGroup'
 import { useModuleAccess } from '@/shared/hooks/useModuleAccess'
 
-function DashboardRouter() {
-  const { data: myGroup, isLoading } = useMyGroup()
-  if (isLoading) return <PageLoader />
-  if (myGroup?.user_type === 'admin') return <AdminMoved />
-  return <S><InstitutionDashboard /></S>
-}
-
-// Ficium staff administer the platform on the Portal Admin site now; the old
-// admin pages here were retired with portal-api's /admin/* routes.
-function AdminMoved() {
-  return (
-    <div className='mx-auto max-w-lg p-8 text-center'>
-      <h1 className='font-display text-[24px] font-bold'>Platform admin has moved</h1>
-      <p className='mt-3 text-[14px] text-muted'>
-        Ficium staff now manage banks, compliance and audit on the Ficium Portal Admin site,
-        with two-factor sign-in and four-eyes approval.
-      </p>
-    </div>
-  )
-}
-
 // ─── Route-level module permission guard ──────────────────────
-// Checks that the user's group includes the required module key.
+// Checks that one of the person's departments opens the page.
 // If not, redirects to /dashboard silently.
 
 function RequireModule({ moduleKey, children }: { moduleKey: string; children: ReactNode }) {
@@ -150,8 +123,7 @@ export const router = createBrowserRouter([{
         {
           element: <S><PortalShell /></S>,
           children: [
-            // Shared entry point — resolves to correct dashboard
-            { path: '/dashboard',    element: <DashboardRouter />               },
+            { path: '/dashboard', element: <S><InstitutionDashboard /></S> },
 
             // Institution pages — contributed by modules (app/registry)
             ...ROUTES.map(({ path, moduleKey, element }) => ({

@@ -231,14 +231,14 @@ describe('API overview', () => {
 })
 
 describe('who may see it', () => {
-  const group = (label: string) => ({ '/members/my-group': { label, module_permissions: [] }, '/institutions/me': null, '/api-keys/usage': usage(), '/api-keys': [key({})], '/webhooks': [] })
+  const access = (is_admin: boolean) => ({ '/members/my-access': { member_id: 'm1', is_admin, member_role: 'maker', modules: [], products: null, departments: [] }, '/institutions/me': null, '/api-keys/usage': usage(), '/api-keys': [key({})], '/webhooks': [] })
   it('administrators only: the server is not even asked for anybody else', async () => {
-    await render(<InstitutionSettings />, group('Dealers'), '/setup?section=institution&tab=developers')
+    await render(<InstitutionSettings />, access(false), '/setup?section=institution&tab=developers')
     expect(el.textContent).toContain('For administrators')
     expect(api.get.mock.calls.filter(([p]) => /^\/(api-keys|webhooks)/.test(p as string))).toEqual([])
   })
   it('an administrator gets the page', async () => {
-    await render(<InstitutionSettings />, group('Institution Admin'), '/setup?section=institution&tab=developers')
+    await render(<InstitutionSettings />, access(true), '/setup?section=institution&tab=developers')
     expect(el.textContent).toContain('API overview')
     expect(el.textContent).toContain('What fails')
   })

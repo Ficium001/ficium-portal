@@ -1,6 +1,6 @@
 /**
  * Where this bank's net worth ranges start. A bank sees which of its own ranges a client is in, never the figure, and its
- * tiers, sections and automatic offers use these limits. No "try it" here on purpose: trying limits would give the figure away.
+ * tiers, rules for new requests and automatic offers use these limits. No "try it" here on purpose: trying limits would give the figure away.
  */
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -70,7 +70,7 @@ export function NetWorthRanges() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="font-bold text-ink">Net worth ranges</h3>
-          <p className="text-muted mt-1 max-w-[68ch]">You see which range a client is in, never the figure. {s.own ? 'These are your own.' : 'These are Ficium’s, to start with. Set your own.'} Tiers, sections and automatic offers use these limits.</p>
+          <p className="text-muted mt-1 max-w-[68ch]">You see which range a client is in, never the figure. {s.own ? 'These are your own.' : 'These are Ficium’s, to start with. Set your own.'} Tiers, rules for new requests and automatic offers use these limits.</p>
         </div>
         {s.can_change && !s.pending && !editing && <Btn size="sm" variant="secondary" onClick={() => { setDone(null); setEditing(true) }}>Change ranges</Btn>}
       </div>

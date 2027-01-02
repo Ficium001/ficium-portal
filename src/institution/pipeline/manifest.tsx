@@ -22,8 +22,8 @@ export const dealsModule: ModuleManifest = {
   nav: [{ label: 'All deals', path: '/deals', iconKey: 'Handshake', moduleKeys: ['inst:pipeline'], order: 10,
     about: 'Accepted offers, from processing to signature and booking.', words: 'pipeline documents signature booking disbursement' }],
   setupSections: [{
-    key: 'workflows', label: 'Deal workflows', moduleKey: 'inst:pipeline', order: 30, group: 'rules', iconKey: 'GitBranch',
-    about: 'The stages each product’s deals go through, and the documents each stage needs.', words: 'pipeline stages checklist sla',
+    key: 'workflows', label: 'Workflows', moduleKey: 'inst:pipeline', order: 30, group: 'rules', iconKey: 'GitBranch',
+    about: 'Where new requests go, the stages each product’s deals go through, and who does them.', words: 'deal pipeline stages checklist sla routing rules departments assign',
     element: <WorkflowsSetup />,
   }],
   dealTabs: [{

@@ -1,7 +1,7 @@
 /**
- * Setup › Workflows — each product's deal workflow: its stages, which one decides
- * credit, and the documents each stage waits for.
- * (Was Settings › Pipelines.)
+ * Setup › Workflows — where work goes: which department gets a new request, then each
+ * product's deal workflow: its stages, who does them, which one decides credit, and the
+ * documents each stage waits for.
  */
 import { PageFrame } from '@/shared/components/PageFrame'
 import { SectionHeader } from '@/institution/components/primitives'
@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom'
 import { HOURS_PAGE, hoursWords, useCalendarState } from '@/institution/settings/lib/workCalendar'
 import { useModuleAccess } from '@/shared/hooks/useModuleAccess'
 import { ClientWait } from '@/institution/workflows/ClientWait'
+import { NewRequests } from '@/institution/workflows/NewRequests'
 import { Workflows } from '@/institution/workflows/Workflows'
 
 /** The time allowed for a stage means little without knowing which hours count. */
@@ -28,10 +29,11 @@ export default function WorkflowsSetup() {
   return (
     <PageFrame>
       <SectionHeader
-        title="Deal workflows"
-        subtitle="When a client accepts your offer, the deal follows its product's workflow, stage by stage. Each product starts with a standard one: change it to match how your bank works."
+        title="Workflows"
+        subtitle="Where a client's request goes, and the stages a deal goes through once the client accepts. Each product starts with a standard workflow: change it to match how your bank works."
       />
       <HoursLine />
+      <NewRequests />
       <ClientWait />
       <Workflows />
     </PageFrame>

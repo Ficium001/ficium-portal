@@ -7,10 +7,10 @@
 import { PageFrame } from '@/shared/components/PageFrame'
 import { SectionHeader } from '@/institution/components/primitives'
 import { ApprovalChainsTab } from '@/institution/settings/components/ApprovalChainsTab'
-import { useIsInstitutionAdmin } from '@/institution/settings/hooks/useIsInstitutionAdmin'
+import { useIsAdmin } from '@/shared/hooks/useMyAccess'
 
 export default function CreditApprovalSetup() {
-  const isAdmin = useIsInstitutionAdmin()
+  const isAdmin = useIsAdmin()
   return (
     <PageFrame>
       <SectionHeader title="Credit approval" subtitle="Who decides a facility or an offer, by amount and product." />

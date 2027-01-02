@@ -13,9 +13,7 @@ describe("MODULE_CATALOGUE integrity", () => {
   });
 
   it("has unique paths WITHIN each category", () => {
-    // Paths may legitimately collide across categories — e.g. inst:dashboard and
-    // admin:dashboard both map to /dashboard, resolved at runtime by DashboardRouter
-    // based on user_type. Uniqueness is only required within a single surface.
+    // Uniqueness is only required within a single surface.
     for (const category of ["institution"] as const) {
       // Embedded modules (a tab inside another page) share their host's path.
       const categoryModules = MODULE_CATALOGUE.filter((m) => m.category === category && !m.embeddedIn);

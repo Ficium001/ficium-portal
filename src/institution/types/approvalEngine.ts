@@ -47,7 +47,12 @@ export interface StageDef {
   name: string
   stage_type: StageType
   committee_id: string | null
-  approver_role: string | null
+  /** Who signs, when it isn't a committee: a department by key, or @offer for the one that made the offer. */
+  department_key: string | null
+  /** checks: a checker or its head. head: only its head. */
+  department_role: 'checks' | 'head' | null
+  /** "a checker of Credit risk", from the server. */
+  signers?: string
   sla_hours: number | null
   on_sla_breach: 'notify' | 'escalate' | 'auto_reject'
   escalate_to_template_id?: string | null
@@ -69,8 +74,8 @@ export interface DoaConditions {
   currency?: string
   risk_tiers?: string[]
   product_types?: string[]
-  /** The bank's own sections, by key. */
-  sections?: string[]
+  /** Who made the offer: the bank's own departments, by key. */
+  departments?: string[]
   secured?: boolean
   tenor_months_max?: number
 }

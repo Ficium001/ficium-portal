@@ -1,5 +1,5 @@
 /**
- * Approvals › Team and setup (/inbox?section=internal) — changes to people, groups, keys, webhooks
+ * Approvals › Team and setup (/inbox?section=internal) — changes to people, departments, keys, webhooks
  * and settings waiting for a second person. The list itself is ApprovalQueue; what is special here
  * is the follow-up: approving a new person or a password reset sends them their email.
  */
@@ -11,27 +11,22 @@ import { Btn, InlineAlert, Modal } from "@/institution/components/primitives";
 import { ApprovalQueue, type ActionMeta } from "@/institution/approvals/components/ApprovalQueue";
 
 const META: ActionMeta = {
-  "group.create":               { label: "Group created",          risk: "medium" },
-  "group.update":               { label: "Group updated",          risk: "medium" },
-  "group.update_modules":       { label: "Group modules updated",  risk: "medium" },
-  "group.delete":               { label: "Group deleted",          risk: "high"   },
-  "user.create":                { label: "User created",           risk: "medium" },
-  "user.update":                { label: "User updated",           risk: "low"    },
-  "user.assign_group":          { label: "Group assignment",       risk: "medium" },
-  "user.deactivate":            { label: "User deactivated",       risk: "high"   },
-  "user.reactivate":            { label: "User reactivated",       risk: "medium" },
+  "departments.change":         { label: "Departments changed",    risk: "high"   },
+  "work.policy_set":            { label: "New requests: who gets them", risk: "medium" },
+  "user.create":                { label: "Person added",           risk: "medium" },
+  "user.update":                { label: "Name or email changed",  risk: "low"    },
+  "user.departments":           { label: "Person’s departments",   risk: "high"   },
+  "user.deactivate":            { label: "Access switched off",    risk: "high"   },
+  "user.reactivate":            { label: "Access switched on",     risk: "medium" },
   "user.reset_password":        { label: "Password reset",         risk: "high"   },
   "four_eyes.disable":          { label: "Four-eyes switched off", risk: "high"   },
-  "user.role_change":           { label: "Role changed",           risk: "high"   },
-  "user.remove":                { label: "User removed",           risk: "high"   },
-  "user.invite":                { label: "User invited",           risk: "medium" },
   "webhook.create":             { label: "Webhook added",          risk: "high"   },
   "webhook.update":             { label: "Webhook changed",        risk: "high"   },
   "api_key.create":             { label: "API key created",        risk: "high"   },
   "settings.update":            { label: "Settings updated",       risk: "medium" },
   "institution.modules_update": { label: "Modules updated",        risk: "high"   },
   // Products & benefits
-  "workflow.change":            { label: "Deal workflow changed",   risk: "high"   },
+  "workflow.change":            { label: "Workflow changed",        risk: "high"   },
   "benefit.create":             { label: "Benefit added",           risk: "low"    },
   "benefit.update":             { label: "Benefit updated",         risk: "low"    },
   "benefit.delete":             { label: "Benefit removed",         risk: "medium" },
@@ -98,7 +93,7 @@ export default function InstitutionDualControl() {
     const failed = (err: unknown, what: string) => {
       const e = err as { detail?: string; message?: string };
       setOutcome({ kind: "error", title: `${what}: follow-up failed`,
-        message: `The approval is recorded, but ${e?.detail ?? e?.message ?? "the server did not respond"}. Try again from Team and groups.` });
+        message: `The approval is recorded, but ${e?.detail ?? e?.message ?? "the server did not respond"}. Try again from People and departments.` });
     };
     if (action.action_category === "user.create") {
       try {

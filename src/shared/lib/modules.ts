@@ -4,8 +4,8 @@
  *   Single source of truth for every portal module across both
  *   institution and admin surfaces.
  *
- *   A "module" maps 1:1 to a nav item and a permission key stored
- *   in user_groups.module_permissions[]. Shells filter their nav
+ *   A "module" maps 1:1 to a nav item and a key a department opens
+ *   (institution.department.opens). Shells filter their nav
  *   from this catalogue — no hardcoded visibility rules anywhere.
  *
  *   Categories:
@@ -29,7 +29,7 @@ export interface PortalModule {
   iconKey:     string
   /**
    * Set when the module is a tab inside another page rather than a page of
-   * its own: `path` is then that host page, and the module gets no nav item. The key still gates the tab and appears in group permissions.
+   * its own: `path` is then that host page, and the module gets no nav item. The key still gates the tab, and a department can open it.
    */
   embeddedIn?: string
 }
@@ -114,7 +114,7 @@ const INSTITUTION_MODULES: PortalModule[] = [
   {
     key:         'inst:dual_control',
     label:       'Approve team and setup',
-    description: 'Four-eyes approval queue for internal actions (groups, users, settings)',
+    description: 'Four-eyes approval queue for internal actions (people, departments, settings)',
     category:    'institution',
     path:        '/inbox?section=internal',
     iconKey:     'GitMerge',
@@ -170,26 +170,10 @@ const INSTITUTION_MODULES: PortalModule[] = [
   },
   {
     key:         'inst:team',
-    label:       'Team and groups',
-    description: 'Manage institution users and group assignments',
+    label:       'People and departments',
+    description: 'Who works in the bank, what they open, what work they get and what they sign off',
     category:    'institution',
     path:        '/setup?section=team',
-    iconKey:     'Users',
-  },
-  {
-    key:         'inst:sections',
-    label:       'Sections',
-    description: 'Send each request to the right section and person (add-on)',
-    category:    'institution',
-    path:        '/setup?section=sections',
-    iconKey:     'GitBranch',
-  },
-  {
-    key:         'inst:departments',
-    label:       'Departments',
-    description: 'Give each step of a deal to a department and a person (add-on)',
-    category:    'institution',
-    path:        '/setup?section=departments',
     iconKey:     'Users',
   },
   {
@@ -221,6 +205,9 @@ export const MODULE_BY_KEY = Object.fromEntries(
 /** All institution modules in display order. */
 export const INSTITUTION_MODULE_LIST = INSTITUTION_MODULES
 
+/** Not a page a department opens: whoever checks or leads in one, and administrators (useModulesAccess). */
+export const LEADS = 'leads'
+
 /** All admin modules in display order. */
 export const ADMIN_MODULE_LIST = ADMIN_MODULES
 
@@ -228,7 +215,7 @@ export const ADMIN_MODULE_LIST = ADMIN_MODULES
 // Maps a nav module key → the short key stored in
 // institution.institution.modules (jsonb array), set by Ficium admin
 // per the institution's pricing plan. This is a licensing gate — separate
-// from per-user RBAC within a group. Both are checked in useModulesAccess.
+// from what a person's departments open. Both are checked in useModulesAccess.
 // Modules not listed here (dashboard, settings, team, etc.) aren't priced
 // per-module and are always shown once RBAC allows them.
 // NOTE: the values below look inconsistently named on purpose — they mirror
@@ -244,6 +231,4 @@ export const MODULE_ENTITLEMENT_KEY: Record<string, string> = {
   'inst:marketplace': 'marketplace',
   'inst:pipeline':     'pipeline',
   'inst:doctemplates': 'inst:doctemplates',
-  'inst:sections':     'inst:sections',
-  'inst:departments':  'inst:departments',
 }

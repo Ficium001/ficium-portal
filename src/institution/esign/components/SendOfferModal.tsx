@@ -16,7 +16,7 @@
 import { useState } from 'react'
 import { Send, CheckCircle2 } from 'lucide-react'
 import { useOfferReadiness, useSendOffer, type OfferReadiness } from '@/institution/esign/hooks/useEsign'
-import { useInstitutionUsers } from '@/institution/hooks/useInstitution'
+import { nameOf, useActivePeople } from '@/institution/departments/departments'
 import { PortalApiError } from '@/shared/lib/portalApi'
 import { Modal, Btn, FormField, InlineAlert, SkeletonCard, inputCls } from '@/institution/components/primitives'
 
@@ -33,7 +33,7 @@ const to = (r: OfferReadiness) => [r.borrower, ...(r.borrower.others ?? [])].map
 
 export function SendOfferModal({ dealId, onClose }: { dealId: string; onClose: () => void }) {
   const { data: r, isLoading, isError } = useOfferReadiness(dealId)
-  const { data: users } = useInstitutionUsers()
+  const { data: signers = [] } = useActivePeople()
   const send = useSendOffer(dealId)
 
   const [templateId, setTemplateId] = useState<string | null>(null)
@@ -43,7 +43,6 @@ export function SendOfferModal({ dealId, onClose }: { dealId: string; onClose: (
   const [sent, setSent] = useState(false)
 
   const chosenTemplate = templateId ?? r?.default_template_id ?? ''
-  const signers = (users ?? []).filter(u => u.active !== false && !!u.email)
   const canSend = !!r?.ready && !!chosenTemplate && !!signerId && !send.isPending
 
   const submit = async () => {
@@ -116,7 +115,7 @@ export function SendOfferModal({ dealId, onClose }: { dealId: string; onClose: (
               <select className={inputCls} value={signerId} onChange={e => setSignerId(e.target.value)}>
                 <option value="">Choose a team member…</option>
                 {signers.map(u => (
-                  <option key={u.id} value={u.id}>{u.full_name ?? u.email}</option>
+                  <option key={u.id} value={u.id}>{nameOf(u)}</option>
                 ))}
               </select>
             </FormField>

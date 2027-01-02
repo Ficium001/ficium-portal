@@ -30,8 +30,10 @@ export interface WorkflowStage {
   decision_source: DecisionSource
   borrower_label: string | null
   borrower_visible: boolean
-  /** The key of the department that does it. Null: anyone who works on deals. */
+  /** The key of the department that does it, or OFFERER. Null: anyone who works on deals. */
   department: string | null
+  /** Another department does it when its rule fits. The first that fits wins. */
+  department_rules: DepartmentRule[] | null
   /** Starts together with the stage before it. */
   alongside: boolean
   /** The deal needs it only if all of this is true. Null: always. */
@@ -84,19 +86,26 @@ export const useWorkflows = () => useQuery({ queryKey: QK, queryFn: () => portal
 export const useWorkflow = (id: string, enabled: boolean) =>
   useQuery({ queryKey: [...QK, id], queryFn: () => portalApi.get<SavedWorkflow>(`${URL}/${id}`), enabled })
 
-interface Named { key: string; name: string }
-export interface Choices { departments: Named[]; sections: Named[]; fields: Field[] }
-const NONE: Choices = { departments: [], sections: [], fields: [] }
-/** What a stage can be given: the bank's departments, and what it can depend on. */
-export function useChoices(): Choices {
-  const { data } = useQuery({ queryKey: [...QK, 'choices'], queryFn: () => portalApi.get<Choices>(`${URL}/choices`), staleTime: 60_000 })
-  if (!data) return NONE
-  const names = Object.fromEntries(data.sections.map((s) => [s.key, s.name]))
-  return { ...data, fields: data.fields.map((f) => (f.field === 'section' ? { ...f, names } : f)) }
+interface DepartmentRule { department: string; when: Condition[] }
+/** Instead of a department: the one that made the offer on this deal. */
+export const OFFERER = '@offer'
+
+export interface Choices {
+  /** offers: its people take requests. deals: they work on deals. */
+  departments: { key: string; name: string; offers: boolean; deals: boolean }[]
+  /** The bank has the add-on that gives stages to departments. */
+  gives_steps: boolean
+  fields: Field[]
 }
-/** "Amount: at least MUR 5,000,000; Section: Private banking" */
-export const onlyWhenWords = (when: Condition[], c: Choices) => when.map((x) => conditionWords(
-  x.field === 'section' ? { ...x, value: (x.value as string[]).map((k) => c.sections.find((s) => s.key === k)?.name ?? k) } : x)).join('; ')
+const NONE: Choices = { departments: [], gives_steps: false, fields: [] }
+/** What a stage can be given: the bank's departments, and what it can depend on. */
+export const useChoices = (): Choices => useQuery({ queryKey: [...QK, 'choices'], queryFn: () => portalApi.get<Choices>(`${URL}/choices`), staleTime: 60_000 }).data ?? NONE
+export const departmentName = (key: string, c: Choices) => (key === OFFERER ? 'The department that made the offer' : c.departments.find((d) => d.key === key)?.name ?? 'A department that no longer exists')
+/** "Amount: at least MUR 5,000,000; Who made the offer: Private banking" */
+export const onlyWhenWords = (when: Condition[], c: Choices) => when.map((x) => {
+  const names = c.fields.find((f) => f.field === x.field)?.names
+  return conditionWords(names && Array.isArray(x.value) ? { ...x, value: x.value.map((k) => names[String(k)] ?? 'a department that no longer exists') } : x)
+}).join('; ')
 
 /** Send a whole workflow: a changed one with the version it was read at, or a new one with its product. */
 export function useSendWorkflow() {
@@ -117,7 +126,6 @@ export const editable = ({ name, description, is_active, stages, documents }: Wo
 export const coverage = (w: { product_code: string | null; product_label: string | null }) =>
   w.product_code ? (w.product_label ?? w.product_code) : 'Every product without its own workflow'
 
-/** 120 → "5 days"; 30 → "30 hours". */
 /** The list with one item moved up (-1) or down (+1). */
 export function moved<T>(list: T[], from: number, by: -1 | 1): T[] {
   const out = [...list]

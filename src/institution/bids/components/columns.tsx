@@ -30,7 +30,7 @@ export const TO_PRICE: Column<ToPrice>[] = [
 ]
 export const toPriceAction = (r: ToPrice, canPrice: boolean) => !r.licensed
   ? <span className="text-[13px] text-muted">Not licensed. Ask Ficium to switch it on.</span>
-  : r.section?.can_offer === false ? <Link to={`/marketplace?request=${r.request_id}`} className="text-[13px] font-semibold text-ficium hover:underline">See who has it</Link>
+  : r.department?.can_offer === false ? <Link to={`/marketplace?request=${r.request_id}`} className="text-[13px] font-semibold text-ficium hover:underline">See who has it</Link>
   : canPrice ? <Link to={`/bids/new/${r.request_id}`} className={primary}>Price it</Link> : null
 
 const ASK = { 'bid.submit': 'New offer', 'bid.improve': 'Better terms', 'bid.withdraw': 'Withdrawal' } as const
@@ -46,7 +46,7 @@ export const awaitingColumns = (aprLabel: string): Column<Awaiting>[] => [
   { key: 'by', label: 'Asked by', sort: by, cell: by },
   { key: 'due', label: 'Decide in', sort: (a) => time(a.decide_by), cell: (a) => <Left at={a.decide_by} /> },
 ]
-export const awaitingAction = (a: Awaiting, canApprove: boolean) => a.is_mine
+export const awaitingAction = (a: Awaiting, canApprove: boolean) => a.is_mine || a.can_decide === false
   ? <span className="text-[13px] text-muted">Someone else approves</span>
   : canApprove ? <Link to="/inbox?section=bids" className={primary}>Review</Link> : null
 

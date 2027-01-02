@@ -1,4 +1,4 @@
-import { RequestSection } from "@/institution/sections/components/RequestSection";
+import { RequestDepartment } from "@/institution/departments/components/RequestDepartment";
 import { currency, locale, market } from "@/shared/lib/market";
 import { useState }        from "react";
 import { X, FileText, MessageSquare, Download, User, DollarSign, TrendingUp, Zap, AlertCircle, ListChecks, Layers } from "lucide-react";
@@ -380,7 +380,7 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
                 {request.bid_window_closes_at && <DetailStat label="Bid window closes" value={fmtDate(request.bid_window_closes_at)} accent={isUrgent ? "red" : undefined} />}
               </div>
 
-              {request.section && <RequestSection requestId={request.id} onGone={onClose} />}
+              {request.department && <RequestDepartment requestId={request.id} onGone={onClose} />}
 
               {/* Borrower consent / disclosed identity (contract 1.11.0) */}
               {identity ? (
@@ -642,8 +642,8 @@ export function RequestDetailDrawer({ request, onClose, onBid, onReject, isRejec
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <button onClick={onBid} disabled={request.section?.can_offer === false} className="flex-1 basis-60 flex items-center justify-center gap-2 bg-ficium hover:bg-ficium-deep disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-3.5 rounded-2xl transition-colors text-[15px] shadow-ficium">
-                  <Zap className="w-5 h-5" /> {request.section?.can_offer === false ? "Only who has it can make the offer" : "Place bid on this request"}
+                <button onClick={onBid} disabled={request.department?.can_offer === false} className="flex-1 basis-60 flex items-center justify-center gap-2 bg-ficium hover:bg-ficium-deep disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-3.5 rounded-2xl transition-colors text-[15px] shadow-ficium">
+                  <Zap className="w-5 h-5" /> {request.department?.can_offer === false ? "Only who has it can make the offer" : "Place bid on this request"}
                 </button>
                 <button onClick={() => setShowDecline(true)} className="px-6 py-3.5 rounded-2xl border border-red-200 text-red-600 text-[14px] font-semibold hover:bg-red-50 transition-colors">
                   Decline

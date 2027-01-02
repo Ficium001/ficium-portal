@@ -1,15 +1,11 @@
 /** Deals (/deals): every accepted offer, from the first step to booking. Data: usePipelines. */
-import { useState } from "react";
 import { GitBranch } from "lucide-react";
 import { EmptyState, SectionHeader, StatusBadge } from "@/institution/components/primitives";
 import { usePipelines } from "@/institution/pipeline/hooks/usePipeline";
 import { clockWords, waitingWords } from "@/institution/pipeline/lib/steps";
 import type { OpenStage, PipelineSummary } from "@/institution/pipeline/types/pipeline";
-import { useMyDepartments } from "@/institution/departments/departments";
-import { DealTeam } from "@/institution/departments/DealTeam";
-import { ImAway } from "@/institution/sections/components/ImAway";
+import { ImAway } from "@/institution/departments/components/ImAway";
 import { PageFrame } from "@/shared/components/PageFrame";
-import { SectionTabs } from "@/shared/components/SectionTabs";
 import { locale } from "@/shared/lib/market";
 import { formatAmount, formatRate } from "@/shared/lib/format";
 import { DataList, Sub, optionsFrom, type Column } from "@/shared/ui/list/DataList";
@@ -56,16 +52,13 @@ const COLUMNS: Column<PipelineSummary>[] = [
 
 export function InstitutionPipelines() {
   const { data: deals = [], isLoading } = usePipelines();
-  const mine = useMyDepartments();
-  const [tab, setTab] = useState<"deals" | "team">("deals");
-  const leads = mine.departments.some((d) => d.head);
   const list = (
     <DataList id="deals" label="Deals" items={deals} loading={isLoading} rowKey={(d) => d.id} columns={COLUMNS} href={(d) => `/deals/${d.id}`}
       search={(d) => `${d.product_label} ${d.consumer_ref} ${d.current_stage_label} ${people(d).join(" ")}`} searchHint="Search deals or people"
       filters={[
         { key: "with", label: "With", options: [{ value: ME, label: "Me" }, ...(deals.some(withClient) ? [{ value: CLIENT, label: "The client" }] : []), ...(deals.some((d) => d.open_stages.some(free)) ? [{ value: NOBODY, label: "Nobody yet" }] : []), ...optionsFrom(deals.flatMap(people), (name) => name)],
           test: (d, v) => (v === ME ? forMe(d) : v === CLIENT ? withClient(d) : v === NOBODY ? d.open_stages.some(free) : people(d).includes(v)) },
-        ...(mine.on ? [{ key: "department", label: "Department", options: optionsFrom(deals.flatMap((d) => d.open_stages), (s) => s.department), test: (d: PipelineSummary, v: string) => d.open_stages.some((s) => s.department === v) }] : []),
+        ...(deals.some((d) => d.open_stages.some((s) => s.department)) ? [{ key: "department", label: "Department", options: optionsFrom(deals.flatMap((d) => d.open_stages), (s) => s.department), test: (d: PipelineSummary, v: string) => d.open_stages.some((s) => s.department === v) }] : []),
         { key: "stage", label: "Stage", options: optionsFrom(deals.flatMap((d) => d.open_stages), (s) => s.label), test: (d, v) => d.open_stages.some((s) => s.label === v) },
         { key: "state", label: "Status", options: optionsFrom(deals, (d) => state(d).label), test: (d, v) => state(d).label === v },
         { key: "due", label: "Time", options: [{ value: "late", label: "Late" }, { value: "day", label: "Within a day" }],
@@ -75,14 +68,9 @@ export function InstitutionPipelines() {
   );
   return (
     <PageFrame>
-      <SectionHeader title="Deals" subtitle="Offers your clients accepted, from the first step to booking." actions={mine.me && !mine.me.away && <ImAway me={mine.me} />} />
-      {mine.me?.away && <div className="mb-4"><ImAway me={mine.me} /></div>}
-      {!leads ? list : (
-        <>
-          <SectionTabs idPrefix="deals" label="Deals" active={tab} onChange={setTab} tabs={[{ key: "deals", label: "Deals" }, { key: "team", label: "Departments" }]} />
-          <div role="tabpanel" id={`deals-panel-${tab}`} aria-labelledby={`deals-tab-${tab}`} className="mt-5">{tab === "deals" ? list : <DealTeam />}</div>
-        </>
-      )}
+      <SectionHeader title="Deals" subtitle="Offers your clients accepted, from the first step to booking." actions={<ImAway part="button" />} />
+      <ImAway part="notice" />
+      {list}
     </PageFrame>
   );
 }

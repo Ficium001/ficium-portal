@@ -10,7 +10,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Bell, ChevronDown, ChevronRight, LogOut, Menu, PanelLeft, Search, WifiOff, X } from 'lucide-react'
 import { getTokenPayload, signOut as ficiumSignOut } from '@/shared/lib/ficiumAuth'
-import { useMyGroup } from '@/shared/hooks/useMyGroup'
+import { useMyAccess } from '@/shared/hooks/useMyAccess'
 import { useModulesAccess } from '@/shared/hooks/useModuleAccess'
 import { useMyInstitution } from '@/institution/hooks/useInstitution'
 import { usePortalUnreadCount } from '@/institution/notifications/hooks/usePortalNotifications'
@@ -87,7 +87,7 @@ function MenuGroups({ groups, current, badges, slim = false }: {
   })
 }
 
-function Account({ name, email, group, onSignOut }: { name: string; email: string; group: string; onSignOut: () => void }) {
+function Account({ name, email, does, onSignOut }: { name: string; email: string; does: string; onSignOut: () => void }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -107,7 +107,7 @@ function Account({ name, email, group, onSignOut }: { name: string; email: strin
           <div className="px-3 py-2.5">
             <p className="text-[14px] font-semibold text-ink truncate">{name}</p>
             {email && <p className="text-[13px] text-muted truncate">{email}</p>}
-            <p className="text-[13px] text-muted mt-1 truncate">{group}</p>
+            <p className="text-[13px] text-muted mt-1">{does}</p>
           </div>
           <button type="button" onClick={onSignOut} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[14px] text-ink hover:bg-rail border-t border-line">
             <LogOut className="w-4 h-4 text-muted" aria-hidden /> Sign out
@@ -140,8 +140,8 @@ export default function PortalShell() {
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
   const qc = useQueryClient()
-  const { data: myGroup, isLoading: groupLoading, isError: groupError, refetch } = useMyGroup()
-  const isBank = myGroup?.user_type === 'institution'
+  const { data: mine, isLoading: mineLoading, isError: mineFailed, refetch } = useMyAccess()
+  const isBank = !!mine
   const access = useModulesAccess(ALL_KEYS)
   const { data: bank } = useMyInstitution({ enabled: isBank })
   const { data: unread = 0 } = usePortalUnreadCount()
@@ -169,7 +169,7 @@ export default function PortalShell() {
   const setupNav = isBank ? visibleNav(SETUP_NAV, access.allowed) : []
   const inSetup = pathname === '/setup'
   const here = locate(inSetup ? setupNav : mainNav, pathname, search)
-  const loading = groupLoading || access.isLoading
+  const loading = mineLoading || access.isLoading
 
   // A new page starts at the top. The query matters too: Setup and Approvals keep their page there.
   const page = `${pathname}${here?.page.path ?? ''}`
@@ -213,11 +213,11 @@ export default function PortalShell() {
             <div className="space-y-2 px-2.5 pt-2" role="status" aria-label="Loading your menu">
               {[70, 55, 62, 48, 66].map((w) => <div key={w} className="h-5 rounded bg-ink/6 animate-pulse" style={{ width: `${w}%` }} />)}
             </div>
-          ) : isBank && mainNav.length + setupNav.length === 0 || groupError ? (
+          ) : isBank && mainNav.length + setupNav.length === 0 || mineFailed ? (
             !slim && <div className="px-2.5 pt-2 text-[13.5px]">
-              <p className="font-semibold text-ink">{groupError ? 'Your menu could not be loaded' : 'You have no access yet'}</p>
-              <p className="text-muted mt-1">{groupError ? 'Check your connection and try again.' : 'Ask your bank’s administrator to add you to a group.'}</p>
-              {groupError && <button type="button" onClick={() => refetch()} className="mt-3 font-semibold text-ficium hover:underline">Try again</button>}
+              <p className="font-semibold text-ink">{mineFailed ? 'Your menu could not be loaded' : 'You have no access yet'}</p>
+              <p className="text-muted mt-1">{mineFailed ? 'Check your connection and try again.' : 'Ask your bank’s administrator to add you to a department.'}</p>
+              {mineFailed && <button type="button" onClick={() => refetch()} className="mt-3 font-semibold text-ficium hover:underline">Try again</button>}
             </div>
           ) : (
             <>
@@ -248,7 +248,7 @@ export default function PortalShell() {
             <Bell className="w-[18px] h-[18px]" aria-hidden />
             {unread > 0 && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-ficium ring-2 ring-white" aria-hidden />}
           </Link>
-          <Account name={name} email={email} group={myGroup?.label ?? 'Member'} onSignOut={signOut} />
+          <Account name={name} email={email} does={!mine ? 'Member' : mine.is_admin ? 'Administrator' : mine.departments.map((d) => d.name).join(', ') || 'No department yet'} onSignOut={signOut} />
         </header>
         {conn !== 'connected' && (
           <p role="status" className="flex items-center gap-2 px-4 py-2 text-[13px] text-amber-900 bg-amber-50 border-b border-amber-200">

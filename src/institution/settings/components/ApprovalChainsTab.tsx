@@ -35,7 +35,7 @@ import {
   useDoaRules, useCreateDoaRule, useSimulateRouting,
   useDelegations, useCreateDelegation, useRevokeDelegation,
 } from '@/institution/hooks/useApprovalEngine'
-import { useInstitutionMembers } from '@/institution/hooks/useInstitutionMembers'
+import { nameOf, useActivePeople } from '@/institution/departments/departments'
 import { timeAllowed, useHours } from '@/institution/settings/lib/workCalendar'
 import { MemberPickerModal } from '@/institution/components/MemberPickerModal'
 import { ApprovalPerformance } from '@/institution/approval-chains/components/ApprovalPerformance'
@@ -45,7 +45,7 @@ import { DataList, Sub } from '@/shared/ui/list/DataList'
 import { PortalApiError } from '@/shared/lib/portalApi'
 import { useTierChoices } from '@/institution/client-tiers/hooks'
 import { Chips } from '@/institution/client-tiers/components/Conditions'
-import { useSectionChoices } from '@/institution/sections/hooks'
+import { OFFERER, useChoices } from '@/institution/workflows/workflow'
 import { Refused, WaitingChanges } from './WaitingChanges'
 import type {
   Committee, StageDef, StageType, EntityType, DoaConditions, Delegation,
@@ -56,14 +56,15 @@ import {
 } from '@/institution/components/primitives'
 
 const STAGE_TYPES: { value: StageType; label: string; hint: string }[] = [
-  { value: 'single',        label: 'Single approver', hint: 'One role holder signs off' },
-  { value: 'dual',          label: 'Dual control',    hint: 'Two distinct role holders' },
+  { value: 'single',        label: 'One person',      hint: 'One of them signs' },
+  { value: 'dual',          label: 'Two people',      hint: 'Two of them sign' },
   { value: 'committee',     label: 'Committee',       hint: 'Quorum vote by a defined committee' },
   { value: 'checklist',     label: 'Checklist',       hint: 'Gated on required checks (e.g. legal)' },
   { value: 'external_hold', label: 'External hold',  hint: 'Waiting on outside sanction' },
 ]
 
-const ROLES = ['checker', 'officer', 'credit_manager', 'legal', 'admin']
+/** Who in the department signs. */
+const SIGNS = { checks: 'A checker or the head', head: 'Only the head' }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Sub-tabs within the tab (Committees / Templates / Routing)
@@ -152,7 +153,7 @@ function CommitteesSection({ isAdmin }: { isAdmin: boolean }) {
 function CommitteeCard({ committee, isAdmin }: { committee: Committee; isAdmin: boolean }) {
   const addMember = useAddCommitteeMember(committee.id)
   const endMembership = useEndCommitteeMembership(committee.id)
-  const { data: members = [] } = useInstitutionMembers(false)
+  const { data: members = [] } = useActivePeople()
   const [pickerOpen, setPickerOpen] = useState(false)
   const [role, setRole] = useState<Committee['members'][number]['role']>('member')
 
@@ -314,12 +315,13 @@ function TemplatesSection({ isAdmin }: { isAdmin: boolean }) {
     <div className="space-y-4">
       <PartHeader
         subtitle="The steps a facility or an offer goes through, and who decides each. A second administrator switches a new one on."
-        actions={isAdmin && <Btn icon={Plus} onClick={() => setEditing(true)}>New template</Btn>}
+        actions={isAdmin && <Btn icon={Plus} onClick={() => setEditing(true)}>Add approval steps</Btn>}
       />
 
+      <div className="empty:hidden"><Refused by={[activate]} /></div>
       {templates.length === 0 ? (
-        <EmptyState icon={GitBranch} title="No templates yet"
-          description="Create your first approval chain to route bids, offer letters, or mandates." />
+        <EmptyState icon={GitBranch} title="No approval steps yet"
+          description="Add the steps a facility, an offer or an offer letter goes through, and who signs each." />
       ) : (
         <div className="space-y-3">
           {templates.map((t) => (
@@ -347,7 +349,7 @@ function TemplatesSection({ isAdmin }: { isAdmin: boolean }) {
                 {t.stages.map((s) => (
                   <span key={s.seq} className="flex items-center gap-1.5">
                     <span className="rounded-lg bg-ink/4 px-2 py-1 text-[13px] text-ink/70">
-                      {s.seq}. {s.name}{s.sla_hours ? ` · ${timeAllowed(s.sla_hours, hours)}` : ''}
+                      {s.seq}. {s.name}{s.signers ? `, ${s.signers}` : ''}{s.sla_hours ? ` · ${timeAllowed(s.sla_hours, hours)}` : ''}
                     </span>
                     {s.seq < t.stages.length && <span className="text-ink/25">→</span>}
                   </span>
@@ -369,6 +371,8 @@ function TemplateBuilderModal({
   committees, onClose,
 }: { committees: Committee[]; onClose: () => void }) {
   const hours = useHours()
+  const { departments } = useChoices()
+  const nobody = { committee_id: null, department_key: null, department_role: 'checks' as const }
   const create = useCreateApprovalTemplate()
   const [name, setName] = useState('')
   const [entityType, setEntityType] = useState<EntityType>('facility')
@@ -377,7 +381,7 @@ function TemplateBuilderModal({
   function addStage() {
     setStages((s) => [...s, {
       seq: s.length + 1, name: `Stage ${s.length + 1}`, stage_type: 'single',
-      committee_id: null, approver_role: ROLES[0]!, sla_hours: 48, on_sla_breach: 'notify',
+      ...nobody, sla_hours: 48, on_sla_breach: 'notify',
     }])
   }
   function updateStage(i: number, patch: Partial<StageDef>) {
@@ -400,16 +404,14 @@ function TemplateBuilderModal({
     })
   }
 
-  const valid = name.length >= 2 && stages.length >= 1 && stages.every((s) =>
-    (s.stage_type === 'committee' && s.committee_id) ||
-    (s.stage_type !== 'committee' && s.approver_role))
+  const valid = name.length >= 2 && stages.length >= 1 && stages.every((s) => (s.stage_type === 'committee' ? s.committee_id : s.department_key))
 
   return (
-    <Modal open onClose={onClose} title="New workflow template" width="max-w-2xl">
+    <Modal open onClose={onClose} title="Add approval steps" width="max-w-2xl">
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
-          <FormField label="Template name" required>
-            <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)}
+        <div className="grid sm:grid-cols-2 gap-3">
+          <FormField label="Name" required>
+            <input className={inputCls} aria-label="Name" value={name} onChange={(e) => setName(e.target.value)}
               placeholder={`Secured lending > ${currency()} 5M`} />
           </FormField>
           <FormField label="Applies to">
@@ -443,10 +445,10 @@ function TemplateBuilderModal({
                   <button onClick={() => removeStage(i)} aria-label="Remove" className="text-red-500"><Trash2 className="w-3.5 h-3.5" /></button>
                 </div>
               </div>
-              <div className="mt-2.5 grid grid-cols-2 gap-2.5 text-[13px]">
+              <div className="mt-2.5 grid sm:grid-cols-2 items-start gap-2.5 text-[13px]">
                 <select className={inputCls} value={s.stage_type}
                   onChange={(e) => updateStage(i, {
-                    stage_type: e.target.value as StageType, committee_id: null, approver_role: ROLES[0],
+                    stage_type: e.target.value as StageType, ...(e.target.value === 'committee' ? { committee_id: null, department_key: null, department_role: null } : s.department_key ? { committee_id: null } : nobody),
                   })}>
                   {STAGE_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
                 </select>
@@ -457,9 +459,16 @@ function TemplateBuilderModal({
                     {committees.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                 ) : (
-                  <select className={inputCls} value={s.approver_role ?? ''}
-                    onChange={(e) => updateStage(i, { approver_role: e.target.value || null })}>
-                    {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                  <select className={inputCls} aria-label="Department that signs" value={s.department_key ?? ''}
+                    onChange={(e) => updateStage(i, { department_key: e.target.value })}>
+                    <option value="" disabled>Department that signs…</option>
+                    {departments.map((d) => <option key={d.key} value={d.key}>{d.name}</option>)}
+                    <option value={OFFERER}>The department that made the offer</option>
+                  </select>
+                )}
+                {s.stage_type !== 'committee' && (
+                  <select className={inputCls} aria-label="Who in it signs" value={s.department_role ?? 'checks'} onChange={(e) => updateStage(i, { department_role: e.target.value as 'checks' | 'head' })}>
+                    {Object.entries(SIGNS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
                   </select>
                 )}
                 <div>
@@ -477,12 +486,14 @@ function TemplateBuilderModal({
               </div>
             </div>
           ))}
+          {departments.length === 0 && <InlineAlert variant="warning">Your bank has no departments yet. Add the one that decides on credit first, in People and departments.</InlineAlert>}
           <button onClick={addStage}
             className="w-full rounded-xl border border-dashed border-ink/15 py-2.5 text-[13px] font-semibold text-muted hover:border-ficium hover:text-ficium">
             + Add stage
           </button>
         </div>
 
+        {create.isError && <InlineAlert variant="error">{create.error.message}</InlineAlert>}
         <div className="flex justify-end gap-2 pt-2">
           <Btn variant="ghost" onClick={onClose}>Cancel</Btn>
           <Btn
@@ -502,12 +513,12 @@ function TemplateBuilderModal({
 // Routing (DoA matrix + simulator)
 // ─────────────────────────────────────────────────────────────────────────────
 
-function conditionPills(c: DoaConditions, sections: { key: string; name: string }[]): string[] {
+function conditionPills(c: DoaConditions, departments: { key: string; name: string }[]): string[] {
   const pills: string[] = []
   if (c.amount_min != null) pills.push(`≥ ${Number(c.amount_min).toLocaleString()}`)
   if (c.amount_max != null) pills.push(`≤ ${Number(c.amount_max).toLocaleString()}`)
   if (c.risk_tiers?.length) pills.push(`Tier ${c.risk_tiers.join('/')}`)
-  if (c.sections?.length) pills.push(c.sections.map((k) => sections.find((s) => s.key === k)?.name ?? 'A section that no longer exists').join(' or '))
+  if (c.departments?.length) pills.push(`Offer by ${c.departments.map((k) => departments.find((d) => d.key === k)?.name ?? 'a department that no longer exists').join(' or ')}`)
   if (c.secured === true) pills.push('Secured')
   if (c.secured === false) pills.push('Unsecured')
   return pills.length ? pills : ['Catch-all']
@@ -527,9 +538,10 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
   const [templateId, setTemplateId] = useState('')
   const [tiers, setTiers] = useState<string[]>([])
   const choices = useTierChoices()
-  const sections = useSectionChoices()
-  const [inSections, setInSections] = useState<string[]>([])
-  const [simSection, setSimSection] = useState('')
+  const { departments } = useChoices()
+  const offers = departments.filter((d) => d.offers)
+  const [by, setBy] = useState<string[]>([])
+  const [simBy, setSimBy] = useState('')
 
   const [simAmount, setSimAmount] = useState('')
   const [simTier, setSimTier] = useState('')
@@ -560,7 +572,7 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
               <div className="flex items-center gap-3">
                 <span className="w-9 text-[13px] text-muted">#{r.priority}</span>
                 <div className="flex flex-wrap gap-1">
-                  {conditionPills(r.conditions, sections).map((p, i) => (
+                  {conditionPills(r.conditions, departments).map((p, i) => (
                     <span key={i} className="rounded-full bg-ficium/8 text-ficium px-2 py-0.5 text-[13px]">{p}</span>
                   ))}
                 </div>
@@ -595,9 +607,9 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
                   })}
                 </div>
               </FormField>
-              {sections.length > 0 && (
-                <FormField label="Section" hint="None picked: any section.">
-                  <Chips all={sections.map((s) => s.key)} on={inSections} label="Section" name={(k) => sections.find((s) => s.key === k)!.name} onChange={setInSections} />
+              {offers.length > 1 && (
+                <FormField label="Who made the offer" hint="None picked: any department.">
+                  <Chips all={offers.map((d) => d.key)} on={by} label="Who made the offer" name={(k) => offers.find((d) => d.key === k)!.name} onChange={setBy} />
                 </FormField>
               )}
               <FormField label="Route to">
@@ -613,10 +625,10 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
                   const conditions: DoaConditions = {}
                   if (amountMax) conditions.amount_max = Number(amountMax)
                   if (tiers.length) conditions.risk_tiers = tiers
-                  if (inSections.length) conditions.sections = inSections
+                  if (by.length) conditions.departments = by
                   if (secured !== 'any') conditions.secured = secured === 'yes'
                   createRule.mutate({ priority: Number(priority), conditions, template_id: templateId },
-                    { onSuccess: () => { setAmountMax(''); setSecured('any'); setTiers([]); setInSections([]); setTemplateId('') } })
+                    { onSuccess: () => { setAmountMax(''); setSecured('any'); setTiers([]); setBy([]); setTemplateId('') } })
                 }}
               >
                 Add
@@ -639,10 +651,10 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
               {choices.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}
             </select>
           </FormField>
-          {sections.length > 0 && (
-            <FormField label="Section">
-              <select className={inputCls} value={simSection} onChange={(e) => setSimSection(e.target.value)}>
-                <option value="">Not known</option>{sections.map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}
+          {offers.length > 1 && (
+            <FormField label="Who made the offer">
+              <select className={inputCls} aria-label="Who made the offer" value={simBy} onChange={(e) => setSimBy(e.target.value)}>
+                <option value="">Not known</option>{offers.map((d) => <option key={d.key} value={d.key}>{d.name}</option>)}
               </select>
             </FormField>
           )}
@@ -656,7 +668,7 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
               entity_type: entityType,
               amount: simAmount ? Number(simAmount) : undefined,
               risk_tier: simTier || undefined,
-              section: simSection || undefined,
+              department: simBy || undefined,
               secured: simSecured === 'yes',
             })}
           >
@@ -689,7 +701,7 @@ function RoutingSection({ isAdmin }: { isAdmin: boolean }) {
 
 function DelegationsSection({ isAdmin }: { isAdmin: boolean }) {
   const { data: delegations = [], isLoading } = useDelegations()
-  const { data: members = [] } = useInstitutionMembers(false)
+  const { data: members = [] } = useActivePeople()
   const revoke = useRevokeDelegation()
   const [showCreate, setShowCreate] = useState(false)
 
@@ -825,13 +837,13 @@ function CreateDelegationModal({ onClose }: { onClose: () => void }) {
         open={fromPickerOpen}
         onClose={() => setFromPickerOpen(false)}
         title="Who is delegating their authority?"
-        onSelect={(m) => setFromMember({ auth_user_id: m.auth_user_id, label: m.full_name || m.email || m.auth_user_id })}
+        onSelect={(m) => setFromMember({ auth_user_id: m.auth_user_id, label: nameOf(m) })}
       />
       <MemberPickerModal
         open={toPickerOpen}
         onClose={() => setToPickerOpen(false)}
         title="Who is receiving delegated authority?"
-        onSelect={(m) => setToMember({ auth_user_id: m.auth_user_id, label: m.full_name || m.email || m.auth_user_id })}
+        onSelect={(m) => setToMember({ auth_user_id: m.auth_user_id, label: nameOf(m) })}
       />
     </Modal>
   )

@@ -1,6 +1,6 @@
 /**
  * DealProgress — the bank's own steps for this deal, from start to end: what is done, who has it now, how long is left.
- * The steps come from the product's workflow (Setup › Deal workflows). Steps that run at the same time share a column.
+ * The steps come from the product's workflow (Setup › Workflows). Steps that run at the same time share a column.
  * On a phone: a thin bar, the step it is at, and the rest on request.
  */
 import { useState } from 'react'

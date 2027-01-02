@@ -25,8 +25,9 @@ import { useState } from "react";
 import { ScrollText, Download, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuditEvents } from "@/institution/hooks/useInstitution";
+import { usePeople } from "@/institution/departments/departments";
 import { portalApi } from "@/shared/lib/portalApi";
-import type { AuditEvent, InstitutionUser, MemberAuditReport, LoginEvent, PortalActionEvent, GovernanceEvent } from "@/institution/types/institution";
+import type { AuditEvent, MemberAuditReport, LoginEvent, PortalActionEvent, GovernanceEvent } from "@/institution/types/institution";
 import { SectionHeader, StatusBadge, EmptyState, SkeletonCard, Btn, inputCls } from "@/institution/components/primitives";
 import { SectionTabs } from "@/shared/components/SectionTabs";
 import { useUrlTab } from "@/shared/lib/useUrlTab";
@@ -238,9 +239,7 @@ const When = ({ iso }: { iso: string | null | undefined }) => { const { date, ti
 function PersonReport() {
   const [selected, setSelected] = useState("");
   const [tab, setTab] = useState<"logins" | "actions" | "governance">("logins");
-  const { data: members = [] } = useQuery<Pick<InstitutionUser, "id" | "full_name" | "email">[]>({
-    queryKey: ["institution", "members"], queryFn: () => portalApi.get("/members"), staleTime: 30_000,
-  });
+  const { data: members = [] } = usePeople();
   const { data: report, isLoading } = useQuery<MemberAuditReport>({
     queryKey: ["institution", "member-audit", selected], queryFn: () => portalApi.get(`/members/${selected}/audit?limit=100`),
     enabled: !!selected, staleTime: 30_000,

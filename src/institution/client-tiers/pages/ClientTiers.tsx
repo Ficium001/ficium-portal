@@ -120,7 +120,7 @@ function Content() {
           <h3 className="font-bold text-ink">Rules that name tiers</h3>
           <ul className="mt-1.5 space-y-1 text-ink/80">
             {offers.map((r) => <li key={`o${r.name}`}>Automatic offers: {r.name} ({r.tiers.join(', ')}){!r.live && ', not running'}</li>)}
-            {routing.map((r) => <li key={`s${r.name}`}>Sections: rule {r.name} ({r.tiers.join(', ')})</li>)}
+            {routing.map((r) => <li key={`s${r.name}`}>New requests: rule {r.name} ({r.tiers.join(', ')})</li>)}
             {approvals.map((r) => <li key={`a${r.name}`}>Credit approval: {r.name} ({r.tiers.join(', ')})</li>)}
           </ul>
           <p className="mt-1.5 text-[13.5px] text-muted">When you change your tiers, these rules follow the new meaning of each letter. Check them first.</p>

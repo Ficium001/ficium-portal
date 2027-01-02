@@ -3,21 +3,20 @@
 //
 // Searchable popup for selecting a specific institution member by
 // name/email, instead of asking the caller to type a raw UUID.
-// Returns the member's auth_user_id (their login identity) via
-// onSelect — NOT institution.member.id — since that's what backend
-// checks (e.g. committee_member.member_id, approval actor matching)
-// actually compare against.
+// onSelect gives the person: committees and covers are kept by their
+// auth_user_id (their login identity), not by institution.member.id.
 // =============================================================
 import { useMemo, useState } from 'react'
 import { Search, X, User as UserIcon } from 'lucide-react'
-import { useInstitutionMembers } from '@/institution/hooks/useInstitutionMembers'
+import { inWords, nameOf, useActivePeople, type Person } from '@/institution/departments/departments'
 import { useBodyScrollLock } from '@/shared/hooks/useBodyScrollLock'
-import type { InstitutionMember } from '@/institution/types/institution'
+
+type SignsIn = Person & { auth_user_id: string }
 
 interface MemberPickerModalProps {
   open: boolean
   onClose: () => void
-  onSelect: (member: InstitutionMember) => void
+  onSelect: (member: SignsIn) => void
   title?: string
   /** auth_user_ids to hide from the results (e.g. people already on the committee) */
   excludeAuthUserIds?: string[]
@@ -31,7 +30,7 @@ export function MemberPickerModal({
   excludeAuthUserIds = [],
 }: MemberPickerModalProps) {
   const [query, setQuery] = useState('')
-  const { data: members = [], isLoading } = useInstitutionMembers(false) // active only
+  const { data: members = [], isLoading } = useActivePeople()
   useBodyScrollLock(open)
 
   const excluded = useMemo(() => new Set(excludeAuthUserIds), [excludeAuthUserIds])
@@ -39,15 +38,12 @@ export function MemberPickerModal({
   const results = useMemo(() => {
     const q = query.trim().toLowerCase()
     return members
-      .filter((m) => !excluded.has(m.auth_user_id))
+      .filter((m): m is SignsIn => !!m.auth_user_id && !excluded.has(m.auth_user_id))
       .filter((m) => {
         if (!q) return true
-        return (
-          (m.full_name ?? '').toLowerCase().includes(q) ||
-          (m.email ?? '').toLowerCase().includes(q)
-        )
+        return `${m.full_name ?? ''} ${m.email} ${m.departments.map((d) => d.name).join(' ')}`.toLowerCase().includes(q)
       })
-      .sort((a, b) => (a.full_name ?? a.email ?? '').localeCompare(b.full_name ?? b.email ?? ''))
+      .sort((a, b) => nameOf(a).localeCompare(nameOf(b)))
   }, [members, query, excluded])
 
   if (!open) return null
@@ -85,7 +81,7 @@ export function MemberPickerModal({
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by name or email…"
+              placeholder="Search name, email or department"
               className="w-full pl-9 pr-3 py-2 rounded-lg border border-ink/[0.1] text-[13px] outline-none focus:border-ficium/40"
             />
           </div>
@@ -117,17 +113,10 @@ export function MemberPickerModal({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[13px] font-medium text-ink truncate">
-                  {m.full_name || m.email || m.auth_user_id}
+                  {nameOf(m)}
                 </span>
-                {m.full_name && m.email && (
-                  <span className="block text-[13px] text-muted truncate">{m.email}</span>
-                )}
+                <span className="block text-[13px] text-muted truncate">{m.departments.map(inWords).join(', ') || (m.is_admin ? 'Administrator' : m.email)}</span>
               </span>
-              {m.member_role && (
-                <span className="shrink-0 rounded bg-ink/4 px-1.5 py-0.5 text-[13px] text-muted">
-                  {m.member_role}
-                </span>
-              )}
             </button>
           ))}
         </div>

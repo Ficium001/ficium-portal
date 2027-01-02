@@ -22,7 +22,8 @@ import { useEntityGenerations, useDocTemplates } from '@/institution/doc-templat
 import { esignEntityTypeForCategory } from '@/shared/lib/entities'
 import type { EsignEntityType } from '@/shared/lib/entities'
 import { useModuleAccess } from '@/shared/hooks/useModuleAccess'
-import { useDocuments, useInstitutionUsers } from '@/institution/hooks/useInstitution'
+import { nameOf, useActivePeople } from '@/institution/departments/departments'
+import { useDocuments } from '@/institution/hooks/useInstitution'
 import { PortalApiError } from '@/shared/lib/portalApi'
 import { Modal, Btn, FormField, InlineAlert, inputCls } from '@/institution/components/primitives'
 
@@ -47,7 +48,7 @@ export function EnvelopeCreateModal({
 }) {
   const create = useCreateEnvelope()
   const { data: docs }  = useDocuments()
-  const { data: users } = useInstitutionUsers()
+  const { data: users } = useActivePeople()
 
   const [entityType, setEntityType]   = useState<EsignEntityType>('custom')
   const [title, setTitle]             = useState(presetTitle ?? '')
@@ -197,11 +198,11 @@ export function EnvelopeCreateModal({
 
         <div className="border-t border-line pt-4">
           <p className="text-[13px] font-bold text-ink mb-3">Signer 2 — institution countersigner</p>
-          <FormField label="Team member" required hint="Countersigns last. On a joint deal, everyone who borrows gets their own link and signs first. Cannot be changed once sent.">
+          <FormField label="Who signs for the bank" required hint="Countersigns last. On a joint deal, everyone who borrows gets their own link and signs first. Cannot be changed once sent.">
             <select className={inputCls} value={counterRef} onChange={e => setCounterRef(e.target.value)}>
-              <option value="">Choose a team member…</option>
+              <option value="">Choose a colleague…</option>
               {users?.map(u => (
-                <option key={u.id} value={u.id}>{u.full_name ?? u.email} — {u.role}</option>
+                <option key={u.id} value={u.id}>{nameOf(u)}</option>
               ))}
             </select>
           </FormField>

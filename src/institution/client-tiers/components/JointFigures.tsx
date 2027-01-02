@@ -27,7 +27,7 @@ export function JointFigures() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-[14px] font-semibold text-ink">When two people ask together</h2>
-          <p className="text-muted">Whose figures your tiers, sections, automatic offers and deal steps read. To treat joint requests apart, use the condition &ldquo;Two people ask together&rdquo; in a rule.</p>
+          <p className="text-muted">Whose figures your tiers, new request rules, automatic offers and deal steps read. To treat joint requests apart, use the condition &ldquo;Two people ask together&rdquo; in a rule.</p>
         </div>
         {data.can_change && !draft && !data.pending && <Btn size="sm" variant="secondary" onClick={() => { save.reset(); setDraft(data.figures) }}>Change</Btn>}
       </div>

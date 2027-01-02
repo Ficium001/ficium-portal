@@ -16,7 +16,7 @@ vi.mock('@/shared/hooks/useModuleAccess', () => ({
 vi.mock('@/shared/lib/portalApi', () => ({
   portalApi: { get: async (p: string) => {
     if (p.startsWith('/v1/autobid')) throw new Error('not licensed')
-    return p === '/portal/badges' ? s.badges : p === '/members' ? s.people : p.startsWith('/audit') ? s.events : []
+    return p === '/portal/badges' ? s.badges : p.startsWith('/members?') ? s.people : p.startsWith('/audit') ? s.events : []
   } },
   PortalApiError: class extends Error {},
 }))
@@ -63,11 +63,11 @@ describe('dashboard', () => {
   it('an administrator without the marketplace sees people and activity, and nothing about offers', async () => {
     s.can = ['inst:team', 'inst:audit', 'inst:dual_control']
     s.badges = { pending_internal: 1, client_messages: 4 }
-    s.people = [{ id: 'm1', custom_group_id: null }, { id: 'm2', custom_group_id: 'g' }]
+    s.people = [{ id: 'm1', active: true, departments: [] }, { id: 'm2', active: true, departments: [{ key: 'retail', name: 'Retail', role: 'works' }] }, { id: 'm3', active: true, is_admin: true, departments: [] }, { id: 'm4', active: false, departments: [] }]
     s.events = [{ id: 'e1', event_label: 'user.login', outcome: 'success', created_at: new Date().toISOString() }]
     const t = await render()
     expect(t).toContain('1 request waits for a second person in Team and setup')
-    expect(t).toContain("1 person has no group, so they can't open anything")
+    expect(t).toContain("1 person is in no department, so they can't open anything")
     expect(t).toContain('Latest activity')
     expect(t).not.toContain('waiting for an answer'); expect(t).not.toContain('Newest requests'); expect(t).not.toContain('Live offers')
   })

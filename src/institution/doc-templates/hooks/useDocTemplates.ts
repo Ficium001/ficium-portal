@@ -172,7 +172,7 @@ export async function downloadVersion(templateId: string, versionId: string, fil
 // second admin (dual control), which the checklist shows as "waiting".
 
 export interface OfferSetupItem {
-  key: 'second_person' | 'checker' | 'credit_chain' | 'offer_template'
+  key: 'second_person' | 'credit_department' | 'credit_chain' | 'offer_template'
   label: string
   state: 'done' | 'waiting' | 'todo'
   detail: string
@@ -185,6 +185,8 @@ export interface OfferSetupStatus {
   complete: boolean
   can_install: boolean
   items: OfferSetupItem[]
+  /** The departments that could decide on credit. Empty once there is a credit approval. */
+  credit_departments: { key: string; name: string }[]
 }
 
 const SETUP_KEY = ['doc-templates', 'offer-setup'] as const
@@ -199,7 +201,7 @@ export function useOfferSetup() {
 export function useInstallOfferDefaults() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: () => portalApi.post<OfferSetupStatus>('/institution/offer-setup/install', {}),
+    mutationFn: (credit_department: string | null) => portalApi.post<OfferSetupStatus>('/institution/offer-setup/install', { credit_department }),
     onSuccess: (data) => {
       qc.setQueryData(SETUP_KEY, data)
       void qc.invalidateQueries({ queryKey: DTQK.templates })

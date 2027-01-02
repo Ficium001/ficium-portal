@@ -1,5 +1,5 @@
 import type { ClientTier } from '@/institution/client-tiers/lib/tiers'
-import type { RequestSection } from '@/institution/sections/lib/sections'
+import type { RequestDepartment } from '@/institution/departments/departments'
 // =============================================================
 // Ficium 3 — Institution Portal Types
 // All institution-schema types in one place.
@@ -68,18 +68,6 @@ export interface Institution {
   updated_at: string
   /** Set by Ficium (portal admin site), read-only here: how this bank's bids reach borrowers. */
   bid_disclosure?: 'named' | 'anonymous'
-}
-
-export interface InstitutionUser {
-  id: string
-  institution_id: string
-  auth_user_id: string
-  email?: string
-  full_name?: string
-  role: 'admin' | 'analyst' | 'viewer' | 'compliance'
-  is_primary_admin: boolean
-  invited_by?: string
-  created_at: string
 }
 
 export interface InstitutionBid {
@@ -228,8 +216,8 @@ export interface MarketplaceRequest {
   ficium_risk_tier?: 'A' | 'B' | 'C' | 'D' | null
   /** The client's tier for this bank (older APIs leave it out). */
   client_tier?: ClientTier | null
-  /** Where it is inside the bank, when the bank uses sections. */
-  section?: RequestSection | null
+  /** Where it is inside the bank, when new requests go to departments. */
+  department?: RequestDepartment | null
   ficium_score?: number | null
   /** The borrower agreed to be named to banks that bid with their name (contract 1.11.0). */
   named_bidder_consent?: boolean
@@ -257,6 +245,8 @@ export interface PendingAction {
   action_status: ActionStatus
   maker_id: string
   maker_role: string
+  /** Null for what nobody asked by hand: an automatic offer, or the bank's own system. */
+  maker_name?: string | null
   institution_id?: string
   initiated_at: string
   resource_type: string
@@ -269,6 +259,7 @@ export interface PendingAction {
   change?: { rows: ActionChangeRow[]; described?: boolean; backfilled?: boolean } | null
   checker_id?: string
   checker_role?: string
+  checker_name?: string | null
   checker_note?: string
   checked_at?: string
   expires_at: string
@@ -277,6 +268,8 @@ export interface PendingAction {
   created_at: string
   /** You initiated it. Four-eyes bars you from deciding it. */
   is_mine?: boolean
+  /** It waits for you. False: your own, or another department decides on it. */
+  can_decide?: boolean
 }
 
 /** The four lifecycle states the approval queue is split into. */
@@ -497,20 +490,6 @@ export interface ComplianceGate {
   is_compliant:   boolean
   missing_docs:   string[]
   can_bid:        boolean
-}
-
-// ─── API error shape (FastAPI detail pattern) ─────────────────
-export interface ApiError {
-  detail?: string
-  message?: string
-}
-
-// ─── Institution member (extended with portal fields) ─────────
-export interface InstitutionMember extends InstitutionUser {
-  active?: boolean
-  auth_active?: boolean
-  member_role?: string
-  custom_group_id?: string
 }
 
 // ─── Audit report shapes ──────────────────────────────────────
