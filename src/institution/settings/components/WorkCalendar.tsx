@@ -81,7 +81,7 @@ export function WorkCalendar() {
           <li>The time allowed for each stage of a deal, and when it is late.</li>
           <li>The time a deal stops while the client has it.</li>
           <li>The time each credit approver has.</li>
-          <li>The time a section has to answer a request, if you chose that in Sections.</li>
+          <li>The time a department has to answer a request, if you set one.</li>
           <li>How long each department took, in its results.</li>
         </ul>
         <p className="mt-2 text-muted">The date by which you must answer a client who accepted is Ficium’s rule, the same for every bank. It skips weekends only.</p>

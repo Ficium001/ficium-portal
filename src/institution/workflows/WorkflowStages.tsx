@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, CheckCircle2, Clock, Columns2, Eye, EyeOff, FileTex
 import type { ReactNode } from 'react'
 import type { ProvidedBy } from '@/institution/checklist/types'
 import { timeAllowed, useHours } from '@/institution/settings/lib/workCalendar'
-import { onlyWhenWords, useChoices, type Choices, type Workflow, type WorkflowDocument, type WorkflowStage } from './workflow'
+import { departmentName, onlyWhenWords, useChoices, type Choices, type Workflow, type WorkflowDocument, type WorkflowStage } from './workflow'
 
 /** Where something is: a stage by its place, or null for the documents of the whole deal. */
 export interface EditStages {
@@ -61,7 +61,7 @@ function Facts({ stage: s, choices, first }: { stage: WorkflowStage; choices: Ch
   const hours = useHours()
   return (
     <div className="flex items-center gap-x-3 gap-y-0.5 mt-1 flex-wrap">
-      {s.department && <span className={`${line} text-ink`}><Users size={12} aria-hidden /> {choices.departments.find((d) => d.key === s.department)?.name ?? 'A department'}</span>}
+      {s.department && <span className={`${line} text-ink`}><Users size={12} aria-hidden className="shrink-0" /> {departmentName(s.department, choices)}{s.department_rules?.map((r) => `, or ${departmentName(r.department, choices)} when ${onlyWhenWords(r.when, choices).replace(/^./, (x) => x.toLowerCase())}`)}</span>}
       <span className={`${line} text-muted`}><Clock size={12} aria-hidden /> {timeAllowed(s.sla_hours, hours)}</span>
       {s.alongside && <span className={`${line} ${first ? 'text-red-700' : 'text-ficium'}`}><Columns2 size={12} aria-hidden /> {first ? 'There is no stage before it to run with' : 'At the same time as the stage before'}</span>}
       {s.only_when && <span className={`${line} text-ficium`}><GitFork size={12} aria-hidden className="shrink-0" /> Only when {onlyWhenWords(s.only_when, choices)}</span>}

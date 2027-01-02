@@ -24,8 +24,8 @@ const QUEUES: NavPage[] = INBOX_QUEUES.map((q) => ({
 
 export const MAIN_NAV: readonly NavGroup[] = STAGES.map(({ id, label }) => ({
   label,
-  items: id === 'home' ? [DASHBOARD] : id === 'authorisation' ? QUEUES
-    : FEATURE_MODULES.filter((m) => m.stage === id).flatMap((m) => m.nav ?? []).sort((a, b) => a.order - b.order),
+  items: id === 'authorisation' ? QUEUES
+    : [...(id === 'home' ? [DASHBOARD] : []), ...FEATURE_MODULES.filter((m) => m.stage === id).flatMap((m) => m.nav ?? []).sort((a, b) => a.order - b.order)],
 })).filter((g) => g.items.length > 0)
 
 const SETUP_GROUPS: { id: SetupGroup; label: string }[] = [

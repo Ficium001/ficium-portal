@@ -5,7 +5,7 @@
 import { portalApi } from "@/shared/lib/portalApi";
 import type {
   PipelineSummary, PipelineDetail, AdvanceStageResult,
-  CreditDecision, CreditDecisionPayload, StagePerson,
+  CreditDecision, CreditDecisionPayload, StagePeople,
 } from "@/institution/pipeline/types/pipeline";
 
 // ── Run-time ──────────────────────────────────────────────────────────────────
@@ -23,11 +23,10 @@ export const approveStage = (pipelineId: string, stageId: string, notes?: string
   portalApi.post<AdvanceStageResult>(
     `/pipelines/${pipelineId}/stages/${stageId}/approve`, { notes });
 
-/** Who in its department can be given a stage. */
 export const fetchStagePeople = (pipelineId: string, stageId: string) =>
-  portalApi.get<StagePerson[]>(`/pipelines/${pipelineId}/stages/${stageId}/people`);
+  portalApi.get<StagePeople>(`/pipelines/${pipelineId}/stages/${stageId}/people`);
 
-export interface OwnerStep { what: "take" | "give" | "put_back"; member_id?: string; reason?: string }
+export interface OwnerStep { what: "take" | "give" | "put_back" | "move"; member_id?: string; department?: string; reason?: string }
 export const setStageOwner = (pipelineId: string, stageId: string, step: OwnerStep) =>
   portalApi.post(`/pipelines/${pipelineId}/stages/${stageId}/owner`, step);
 

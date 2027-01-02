@@ -4,7 +4,7 @@
  * another module, or a catalogue module ends up with no surface, this fails.
  */
 import { describe, it, expect } from 'vitest'
-import { MODULE_CATALOGUE } from '@/shared/lib/modules'
+import { LEADS, MODULE_CATALOGUE } from '@/shared/lib/modules'
 import { MODULES, ROUTES, USED_MODULE_KEYS } from '.'
 import { MAIN_NAV, SETUP_HOME, SETUP_NAV, findPages, locate, visibleNav } from './nav'
 import { DEAL_TABS, INBOX_QUEUES, PRODUCT_PANELS, SETUP_SECTIONS } from './select'
@@ -22,7 +22,7 @@ describe('module registry', () => {
   })
 
   it('every permission key a module uses exists in the catalogue', () => {
-    expect([...USED_MODULE_KEYS].filter((k) => !INSTITUTION_KEYS.has(k))).toEqual([])
+    expect([...USED_MODULE_KEYS].filter((k) => !INSTITUTION_KEYS.has(k))).toEqual([LEADS])     // not a page to give
   })
 
   it('every institution permission has a surface (nothing orphaned)', () => {
@@ -84,17 +84,17 @@ describe('module registry', () => {
 
   it('the menu follows the order a deal moves in; Setup follows, people and developers first', () => {
     expect(MAIN_NAV.map((g) => `${g.label}: ${g.items.map((i) => i.label).join(', ')}`)).toEqual([
-      ': Dashboard',
+      ': Dashboard, My team',
       'Marketplace: Requests, Bids, Autobid, Messages',
       'Approvals: Offers to clients, Credit decisions, Team and setup, Autobid changes',
       'Deals: All deals, My tasks',
       'Insights: Analytics',
     ])
     expect(SETUP_NAV.map((g) => `${g.label}: ${g.items.map((i) => i.label).join(', ')}`)).toEqual([
-      'People and access: Team and groups, Sections, Departments, Sign-in security',
+      'People and access: People and departments, Sign-in security',
       'Developers: API overview, API calls, Events, API keys, Webhooks, Test requests',
       'What you offer: Products and pricing, Client tiers, Document templates',
-      'Rules and approvals: Deal workflows, Credit approval, Four-eyes controls',
+      'Rules and approvals: Workflows, Credit approval, Four-eyes controls',
       'Your bank: Bank profile, Working hours, Compliance documents, Plan and usage',
       'Records: Audit log',
     ])
@@ -116,7 +116,7 @@ describe('the menu', () => {
     expect(at(MAIN_NAV, '/deals/d1?tab=documents')).toBe('All deals')
     expect(at(SETUP_NAV, '/setup?section=institution')).toBe('Bank profile')
     expect(at(SETUP_NAV, '/setup?section=institution&tab=webhooks')).toBe('Webhooks')
-    expect(at(SETUP_NAV, '/setup?section=team&tab=groups')).toBe('Team and groups')
+    expect(at(SETUP_NAV, '/setup?section=team&tab=people')).toBe('People and departments')
     expect(at(SETUP_NAV, '/setup')).toBeUndefined()
   })
   it('shows only what the person may open, and no empty groups', () => {
@@ -127,7 +127,7 @@ describe('the menu', () => {
   it('finds a page by its name first, then by what it is about', () => {
     const first = (q: string) => findPages([...MAIN_NAV, ...SETUP_NAV], q)[0]?.page.label
     expect(first('webh')).toBe('Webhooks')
-    expect(first('password')).toMatch(/Team and groups|Sign-in security/)
+    expect(first('password')).toMatch(/People and departments|Sign-in security/)
     expect(first('core banking')).toBe('API keys')
     expect(findPages(MAIN_NAV, 'zzz')).toEqual([])
   })

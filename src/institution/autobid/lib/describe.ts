@@ -14,8 +14,8 @@ export interface Row { field: string; before: string | null; after: string | nul
 const MONEY = new Set(['amount', 'gross_monthly_income', 'existing_monthly_repayment', 'target_amount', 'monthly_contribution', 'net_worth'])
 
 type Names = Record<string, string>
-function word(field: string, v: unknown, sections: Names): string {
-  if (field === 'section') return sections[String(v)] ?? 'a section that no longer exists'
+function word(field: string, v: unknown, departments: Names): string {
+  if (field === 'department') return departments[String(v)] ?? 'a department that no longer exists'
   if (field === 'interest_payment') return INTEREST_LABELS[String(v)] ?? String(v)
   if (typeof v === 'boolean') return v ? 'Yes' : 'No'
   if (typeof v === 'number') return MONEY.has(field) ? mur(v) : v.toLocaleString(locale())
@@ -42,7 +42,7 @@ function say(p: Predicate, names: Names): string {
 
 const pct = (v: number) => `${v}%`
 
-export function facts({ predicate, action: a, guardrails: g }: Told, sections: Names = {}): Fact[] {
+export function facts({ predicate, action: a, guardrails: g }: Told, departments: Names = {}): Fact[] {
   const out: Fact[] = []
   const add = (key: string, label: string, value: string | null | undefined) => { if (value) out.push({ key, label, value }) }
 
@@ -53,7 +53,7 @@ export function facts({ predicate, action: a, guardrails: g }: Told, sections: N
     const field = 'field' in p ? p.field : 'also'
     const n = (seen[field] = (seen[field] ?? 0) + 1)
     const key = n === 1 ? field : `${field}:${n}`
-    if ('field' in p) add(key, nameOf(p.field), sayValue(p, sections)); else add(key, 'And also', say(p, sections))
+    if ('field' in p) add(key, nameOf(p.field), sayValue(p, departments)); else add(key, 'And also', say(p, departments))
   }
 
   const ref = a.reference?.code
@@ -80,10 +80,10 @@ export function facts({ predicate, action: a, guardrails: g }: Told, sections: N
 }
 
 /** Everything in the rule, or with `was` only what differs from it. */
-export function ruleRows(now: Told, was?: Told | null, sections: Names = {}): Row[] {
-  const after = facts(now, sections)
+export function ruleRows(now: Told, was?: Told | null, departments: Names = {}): Row[] {
+  const after = facts(now, departments)
   if (!was) return after.map((f) => ({ field: f.label, before: null, after: f.value }))
-  const before = new Map(facts(was, sections).map((f) => [f.key, f]))
+  const before = new Map(facts(was, departments).map((f) => [f.key, f]))
   const rows: Row[] = []
   for (const f of after) {
     const b = before.get(f.key)

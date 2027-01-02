@@ -36,7 +36,7 @@ const READY: OfferReadiness = {
 
 const MEMBERS = [
   { id: 'm1', full_name: 'Asha R', email: 'asha@bank.mu', active: true },
-  { id: 'm2', full_name: 'No Email', email: undefined, active: true },
+  { id: 'm2', full_name: 'Gone Away', email: 'gone@bank.mu', active: false },
 ]
 
 let root: Root
@@ -46,7 +46,7 @@ const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0))
 async function render(readiness: OfferReadiness) {
   api.get.mockImplementation(async (url: string) => {
     if (url.includes('/offer-readiness')) return readiness
-    if (url === '/members') return MEMBERS
+    if (url === '/members?include_inactive=true') return MEMBERS
     throw new Error(`unexpected GET ${url}`)
   })
   host = document.createElement('div')
@@ -104,7 +104,7 @@ describe('SendOfferModal', () => {
     const [templateSelect, signerSelect] = [...document.querySelectorAll('select')] as [HTMLSelectElement, HTMLSelectElement]
     expect(templateSelect.value).toBe('t1')
     // members without an email can't countersign and aren't offered
-    expect(signerSelect.textContent).not.toContain('No Email')
+    expect(signerSelect.textContent).not.toContain('Gone Away')
     expect(button('Send offer').disabled).toBe(true)
 
     choose(signerSelect, 'm1')

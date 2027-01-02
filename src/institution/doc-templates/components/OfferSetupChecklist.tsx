@@ -9,12 +9,14 @@
  *
  * @dataSource useOfferSetup / useInstallOfferDefaults → /institution/offer-setup/*
  */
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CheckCircle2, Circle, Clock, Sparkles } from 'lucide-react'
 import { useInstallOfferDefaults, useOfferSetup, type OfferSetupItem } from '../hooks/useDocTemplates'
 import { getTokenPayload } from '@/shared/lib/ficiumAuth'
 import { PortalApiError } from '@/shared/lib/portalApi'
 import { Btn, InlineAlert } from '@/institution/components/primitives'
+import { small } from '@/institution/client-tiers/components/Conditions'
 
 const ADMIN_ROLES = new Set(['admin', 'institution_admin', 'super_admin'])
 
@@ -27,10 +29,13 @@ const ICON: Record<OfferSetupItem['state'], { Icon: typeof Circle; cls: string; 
 export function OfferSetupChecklist() {
   const { data, isLoading, isError } = useOfferSetup()
   const install = useInstallOfferDefaults()
+  const [chosen, setChosen] = useState('')
   const role = (getTokenPayload() as { user_role?: string } | null)?.user_role ?? ''
   const isAdmin = ADMIN_ROLES.has(role)
 
   if (isLoading || isError || !data || data.complete) return null
+  const credit = data.credit_departments
+  const who = credit.length === 1 ? credit[0]!.key : chosen
 
   return (
     <div className="bg-rail rounded-2xl px-5 py-4 mb-7">
@@ -74,9 +79,14 @@ export function OfferSetupChecklist() {
             admin must approve each before use, and the letter's terms need your legal team's wording.
           </p>
           {isAdmin ? (
-            <Btn size="sm" icon={Sparkles} loading={install.isPending} onClick={() => install.mutate()}>
-              Install standard setup
-            </Btn>
+            <div className="flex flex-wrap items-center gap-2">
+              {credit.length > 1 && (
+                <select className={small} aria-label="Department that decides on credit" value={chosen} onChange={(e) => setChosen(e.target.value)}>
+                  <option value="" disabled>Who decides on credit?</option>{credit.map((d) => <option key={d.key} value={d.key}>{d.name}</option>)}
+                </select>
+              )}
+              <Btn size="sm" icon={Sparkles} loading={install.isPending} disabled={credit.length > 0 && !who} onClick={() => install.mutate(who || null)}>Install standard setup</Btn>
+            </div>
           ) : (
             <span className="text-[13px] text-muted">An institution admin can install this.</span>
           )}

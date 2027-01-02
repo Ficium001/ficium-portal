@@ -34,7 +34,7 @@ import type { Leaf, Op, Predicate, PreviewResult, RuleAction, RuleDetail, RuleGu
 interface Cond { field: string; op: Op; value: string; value2: string; values: string[] }
 
 /** Fields with a short list of answers to tick, so no operator to choose. */
-const listed = (field: string) => field === 'section' || field === 'interest_payment'
+const listed = (field: string) => field === 'department' || field === 'interest_payment'
 
 const emptyCond = (): Cond => ({ field: 'risk_tier', op: 'lte', value: 'B', value2: '', values: [] })
 
@@ -318,7 +318,7 @@ export function RuleBuilder({
                       <option value="">—</option><option value="true">Yes</option><option value="false">No</option>
                     </select>
                   )}
-                  {c.field === 'section' && <Chips all={Object.keys(vocabulary.sections ?? {})} on={c.op === 'in' ? c.values : [c.value]} label="Sections" name={(k) => vocabulary.sections?.[k] ?? k}
+                  {c.field === 'department' && <Chips all={Object.keys(vocabulary.departments ?? {})} on={c.op === 'in' ? c.values : [c.value]} label="Departments" name={(k) => vocabulary.departments?.[k] ?? k}
                     onChange={(values) => setCond(i, { op: 'in', value: '', values })} />}
                   {c.field === 'interest_payment' && <Chips all={payments} on={c.op === 'in' ? c.values : [c.value]} label="Interest paid" name={(k) => INTEREST_LABELS[k] ?? k}
                     onChange={(values) => setCond(i, { op: 'in', value: '', values })} />}

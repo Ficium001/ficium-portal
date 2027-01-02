@@ -30,13 +30,13 @@ const item = (key: OfferSetupStatus['items'][number]['key'], state: 'done' | 'wa
   ({ key, label: key, state, detail: `${key} detail`, action, path })
 
 const FRESH: OfferSetupStatus = {
-  complete: false, can_install: true,
-  items: [item('second_person', 'done'), item('checker', 'done'),
+  complete: false, can_install: true, credit_departments: [{ key: 'risk', name: 'Credit risk' }],
+  items: [item('second_person', 'done'), item('credit_department', 'done'),
           item('credit_chain', 'todo', 'install'), item('offer_template', 'todo', 'install')],
 }
 const INSTALLED: OfferSetupStatus = {
-  complete: false, can_install: false,
-  items: [item('second_person', 'done'), item('checker', 'done'),
+  complete: false, can_install: false, credit_departments: [],
+  items: [item('second_person', 'done'), item('credit_department', 'done'),
           item('credit_chain', 'waiting', 'Review and activate', '/setup?section=credit-approval'),
           item('offer_template', 'waiting', 'Review template', '/setup?section=documents')],
 }
@@ -85,10 +85,16 @@ describe('OfferSetupChecklist', () => {
     await act(async () => { button('Install standard setup')!.click() })
     await flush()
 
-    expect(api.post).toHaveBeenCalledWith('/institution/offer-setup/install', {})
+    expect(api.post).toHaveBeenCalledWith('/institution/offer-setup/install', { credit_department: 'risk' })
     expect(button('Install standard setup')).toBeUndefined()
     const links = [...host.querySelectorAll('a')].map(a => a.getAttribute('href'))
     expect(links).toEqual(['/setup?section=credit-approval', '/setup?section=documents'])
+  })
+
+  it('asks who decides on credit when more than one department could', async () => {
+    await render({ ...FRESH, credit_departments: [{ key: 'risk', name: 'Credit risk' }, { key: 'board', name: 'Board' }] })
+    expect(button('Install standard setup')!.disabled).toBe(true)
+    expect([...host.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Who decides on credit?', 'Credit risk', 'Board'])
   })
 
   it('non-admins see who can install instead of the button', async () => {

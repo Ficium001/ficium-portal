@@ -45,7 +45,7 @@ const gridTitle = (a: RuleVersion['action']) => (a.reference ? `margins over ${a
 
 function Told({ version: v, was }: { version: RuleVersion; was?: RuleVersion | null }) {
   const { data: autobid } = useAutobidOverview()
-  const rows = ruleRows(v, was, autobid?.licensed ? autobid.data?.vocabulary?.sections : undefined)
+  const rows = ruleRows(v, was, autobid?.licensed ? autobid.data?.vocabulary?.departments : undefined)
   const grid = v.action.grid
   const margin = !!v.action.reference
   const old = margin === !!was?.action.reference ? was?.action.grid : undefined

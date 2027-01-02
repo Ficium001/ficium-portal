@@ -5,7 +5,7 @@
 // No direct Supabase reads remain in this file.
 //
 // Hooks:
-//   useMyInstitution, useMyRole, useInstitutionUsers   → /institutions /members
+//   useMyInstitution                                   → /institutions
 //   useMarketplace                                      → /marketplace/requests
 //   useMyBids                                          → /marketplace/my-bids
 //   useApprovalQueue(+Counts), useApproveAction, useRejectAction → /approvals/*
@@ -16,7 +16,7 @@
 import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { portalApi } from '@/shared/lib/portalApi'
 import type {
-  Institution, InstitutionUser, InstitutionMember, InstitutionBid,
+  Institution, InstitutionBid,
   MarketplaceRequest, InstitutionWebhook, CreatedWebhook, WebhookEventInfo,
   Product, AuditEvent,
   BenefitCategory, Benefit, DocType, InstitutionDoc, ComplianceGate,
@@ -51,15 +51,6 @@ export function useMyInstitution(options?: { enabled?: boolean }) {
     queryFn: () => portalApi.get<Institution>('/institutions/me'),
     staleTime: 5 * 60 * 1000,
     enabled: options?.enabled ?? true,
-  })
-}
-
-// ─── useMyRole ─── portal-api /members/me ────────────────────
-export function useMyRole() {
-  return useQuery<InstitutionUser>({
-    queryKey: [...QK.institutionUsers, 'me'],
-    queryFn: () => portalApi.get<InstitutionUser>('/members/me'),
-    staleTime: 10 * 60 * 1000,
   })
 }
 
@@ -213,15 +204,6 @@ export function useAuditEvents(limit = 50, enabled = true) {
     placeholderData: (prev) => prev,
     enabled,
     staleTime: 5 * 60 * 1000,
-  })
-}
-
-// ─── useInstitutionUsers ─── portal-api /members ─────────────
-export function useInstitutionUsers(enabled = true) {
-  return useQuery<InstitutionMember[]>({
-    queryKey: QK.institutionUsers,
-    queryFn: () => portalApi.get<InstitutionMember[]>('/members'),
-    enabled,
   })
 }
 

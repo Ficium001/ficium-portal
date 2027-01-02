@@ -1,4 +1,4 @@
-/** Who has a step of a deal, and what the reader may do about it: take it, give it, put it back, send the deal back. */
+/** Who has a step of a deal, and what the reader may do about it: take it, give it, move it, put it back, send the deal back. */
 import { useState } from 'react'
 import { Undo2 } from 'lucide-react'
 import { Btn, FormField, InlineAlert, Modal, inputCls } from '@/institution/components/primitives'
@@ -8,33 +8,37 @@ import { useSendBack, useStageOwner, useStagePeople } from '../hooks/usePipeline
 import { canGoBackTo, doneAgain } from '../lib/steps'
 
 export function StageOwner({ stage: s, pipelineId }: { stage: StageInstance; pipelineId: string }) {
-  const [giving, setGiving] = useState(false)
+  const [open, setOpen] = useState<'give' | 'move' | null>(null)
   const [to, setTo] = useState('')
   const [reason, setReason] = useState('')
   const act = useStageOwner(pipelineId, s.id)
-  const people = useStagePeople(pipelineId, s.id, giving)
+  const { data, isLoading } = useStagePeople(pipelineId, s.id, open !== null)
   const w = s.work
   if (!w.department_key) return null    // no department: anyone who works on deals does it
-  const go = (b: Parameters<typeof act.mutate>[0]) => act.mutate(b, { onSuccess: () => { setGiving(false); setTo(''); setReason('') } })
+  const choose = (what: 'give' | 'move') => { act.reset(); setTo(''); setOpen(open === what ? null : what) }
+  const go = (b: Parameters<typeof act.mutate>[0]) => act.mutate(b, { onSuccess: () => { setOpen(null); setTo(''); setReason('') } })
   return (
     <div className="space-y-2 text-[13.5px]">
       <p className="text-ink"><span className="text-muted">{w.department}: </span>{s.status === 'awaiting_approval' ? (w.mine ? 'you did it' : w.owner ? `${w.owner} did it` : 'done by your own system')
         : w.mine ? 'you have it' : w.owner ? `${w.owner} has it` : 'nobody has it yet'}</p>
-      {(w.can_take || w.can_give || w.can_put_back) && (
+      {(w.can_take || w.can_give || w.can_put_back || w.can_move) && (
         <div className="flex flex-wrap gap-2">
           {w.can_take && <Btn size="sm" loading={act.isPending} onClick={() => go({ what: 'take' })}>Take it</Btn>}
-          {w.can_give && <Btn size="sm" variant="secondary" onClick={() => { act.reset(); setGiving(!giving) }}>{w.owner ? 'Give to someone else' : 'Give to someone'}</Btn>}
+          {w.can_give && <Btn size="sm" variant="secondary" onClick={() => choose('give')}>{w.mine ? 'Pass it to a colleague' : w.owner ? 'Give to someone else' : 'Give to someone'}</Btn>}
+          {w.can_move && <Btn size="sm" variant="secondary" onClick={() => choose('move')}>Move to another department</Btn>}
           {w.can_put_back && <Btn size="sm" variant="ghost" disabled={act.isPending} onClick={() => go({ what: 'put_back' })}>{w.mine ? 'I can’t do this one' : 'Take it off them'}</Btn>}
         </div>
       )}
-      {giving && (
+      {open && (
         <div className="flex flex-wrap items-center gap-2">
-          <select className={small} aria-label="Person" value={to} onChange={(e) => setTo(e.target.value)}>
-            <option value="" disabled>{people.isLoading ? 'Loading…' : 'Choose a person'}</option>
-            {people.data?.filter((p) => !p.has_it).map((p) => <option key={p.id} value={p.id} disabled={p.away || !p.can}>{p.name}, {p.waiting} waiting{p.away ? ', away' : p.can ? '' : ', can’t work on this deal'}</option>)}
+          <select className={small} aria-label={open === 'give' ? 'Person' : 'Department'} value={to} onChange={(e) => setTo(e.target.value)}>
+            <option value="" disabled>{isLoading ? 'Loading…' : open === 'give' ? 'Choose a person' : 'Choose a department'}</option>
+            {open === 'give' ? data?.people.filter((p) => !p.has_it).map((p) => <option key={p.id} value={p.id} disabled={p.away || !p.can}>{p.name}, {p.waiting} waiting{p.away ? ', away' : p.can ? '' : ', can’t work on this deal'}</option>)
+              : data?.departments.map((d) => <option key={d.key} value={d.key}>{d.name}</option>)}
           </select>
-          <input className={`${inputCls} flex-1 min-w-44`} aria-label="Reason" maxLength={300} placeholder="Why (optional)" value={reason} onChange={(e) => setReason(e.target.value)} />
-          <Btn size="sm" loading={act.isPending} disabled={!to} onClick={() => go({ what: 'give', member_id: to, reason: reason.trim() || undefined })}>Give</Btn>
+          <input className={`${inputCls} flex-1 min-w-44`} aria-label="Why" maxLength={300} placeholder={open === 'move' ? 'Why? They read it' : 'Why (optional)'} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Btn size="sm" loading={act.isPending} disabled={!to || (open === 'move' && !reason.trim())}
+               onClick={() => go({ what: open, reason: reason.trim() || undefined, ...(open === 'give' ? { member_id: to } : { department: to }) })}>{open === 'give' ? 'Give' : 'Move'}</Btn>
         </div>
       )}
       {act.isError && <InlineAlert variant="error">{act.error.message}</InlineAlert>}

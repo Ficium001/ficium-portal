@@ -25,7 +25,7 @@ export default function InstitutionSetup() {
     <PageFrame>
       <SectionHeader title="Setup" subtitle="How your bank works on Ficium." />
       {groups.length === 0 && (
-        <EmptyState title="Your group has no access to Setup" description="Ask your bank’s administrator for changes." />
+        <EmptyState title="You have no access to Setup" description="Ask your bank’s administrator for changes." />
       )}
       <div className="md:columns-2 gap-x-12">
         {groups.map((g) => (

@@ -60,7 +60,7 @@ export function toneOf(s: StageInstance): Tone {
 
 const WHAT: Record<StepEvent['what'], (e: StepEvent) => string> = {
   started: () => 'Started', given: (e) => `Given to ${e.owner ?? 'a colleague who has left'}`, taken: (e) => `${e.by ?? 'A colleague'} took it`,
-  put_back: () => 'Put back', submitted: (e) => `${e.by ?? 'Your own system'} sent it to be checked`, refused: () => 'Sent back to be corrected',
+  put_back: () => 'Put back', moved: (e) => `Moved to ${e.department ?? 'another department'}`, handed_over: (e) => (e.owner ? `Handed over to ${e.owner}` : 'Handed back to the department'), submitted: (e) => `${e.by ?? 'Your own system'} sent it to be checked`, refused: () => 'Sent back to be corrected',
   done: (e) => (e.by ? `Finished by ${e.by}` : 'Finished'), sent_back: () => 'Sent the deal back', reopened: () => 'Opened again', skipped: () => 'Left out: this deal doesn’t need it',
   late: () => 'Late: its owner and the head were told', with_client: () => 'With the client', from_client: () => 'Back with the bank',
   reminded: (e) => (e.by ? `${e.by} reminded the client` : 'The client was reminded'),

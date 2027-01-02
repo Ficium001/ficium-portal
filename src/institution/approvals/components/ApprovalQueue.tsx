@@ -96,7 +96,7 @@ export function ApprovalQueue({ scope, title, subtitle, meta, extra, onApproved 
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
   const label = (a: PendingAction) => meta[a.action_category]?.label ?? plain(a.action_category);
-  const asker = (a: PendingAction) => (a.is_mine ? "You" : plain(a.maker_role ?? "A colleague"));
+  const asker = (a: PendingAction) => (a.is_mine ? "You" : a.maker_name ?? plain(a.maker_role ?? "A colleague"));
   const soon = state === "pending" ? items.filter((a) => !a.is_mine && urgent(a)).length : 0;
   // What you can decide first, then the soonest deadline.
   const shown = state === "pending" ? [...items].sort((a, b) => Number(!!a.is_mine) - Number(!!b.is_mine) || left(a) - left(b)) : items;
@@ -119,7 +119,7 @@ export function ApprovalQueue({ scope, title, subtitle, meta, extra, onApproved 
         {hasChange(a) ? <ChangeTable action={a} decided={state === "approved" || state === "rejected"} /> : <RawFields action={a} />}
         {extra?.(a)}
         {(state === "approved" || state === "rejected") && (
-          <p className="text-[13.5px] text-ink">{STATE_LABEL[state]} by {plain(a.checker_role ?? "a checker")}{a.checker_note ? `: ${a.checker_note}` : "."}</p>
+          <p className="text-[13.5px] text-ink">{STATE_LABEL[state]} by {a.checker_name ?? plain(a.checker_role ?? "a checker")}{a.checker_note ? `: ${a.checker_note}` : "."}</p>
         )}
         {state === "expired" && <p className="text-[13.5px] text-muted">Nobody approved it in time. It can no longer be approved; ask again if it is still needed.</p>}
         {state === "pending" && (

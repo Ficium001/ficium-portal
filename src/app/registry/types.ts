@@ -8,7 +8,7 @@
  * features. Adding a module = write a manifest + list it in registry/index.ts.
  *
  * Permissions are separate on purpose: module keys are a contract with the
- * database (catalog.module / user_groups.module_permissions) and live in
+ * database (catalog.module / institution.department.opens) and live in
  * shared/lib/modules.ts. A manifest only references keys; the registry test
  * fails if it references one the catalogue doesn't define.
  */

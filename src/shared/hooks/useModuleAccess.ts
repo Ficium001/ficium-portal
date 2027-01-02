@@ -9,15 +9,15 @@
 // RequireModule consumes it rather than keeping its own copy.
 //
 // Two independent gates, both of which must pass:
-//   RBAC        — the user's group holds the module key (or a matching wildcard)
+//   Access      — one of the person's departments opens it (an administrator opens everything)
 //   Entitlement — the institution's pricing plan includes the module
 // =============================================================
-import { useMyGroup } from '@/shared/hooks/useMyGroup'
+import { useMyAccess } from '@/shared/hooks/useMyAccess'
 import { useMyInstitution } from '@/institution/hooks/useInstitution'
-import { MODULE_ENTITLEMENT_KEY } from '@/shared/lib/modules'
+import { LEADS, MODULE_ENTITLEMENT_KEY } from '@/shared/lib/modules'
 
 export interface ModuleAccess {
-  /** True once both RBAC and entitlement checks pass. */
+  /** True once both pass. */
   allowed: boolean
   /** True while either underlying query is still resolving. */
   isLoading: boolean
@@ -36,32 +36,29 @@ export interface ModulesAccess {
 
 /**
  * Same rule as useModuleAccess, for several keys at once (hub pages that
- * show one tab per module). One group query, at most one institution query.
+ * show one tab per module). One access query, at most one institution query.
  */
 export function useModulesAccess(moduleKeys: readonly string[]): ModulesAccess {
-  const { data: myGroup, isLoading: groupLoading } = useMyGroup()
-  const needsEntitlement = moduleKeys.some(
-    (k) => !k.startsWith('admin:') && !!MODULE_ENTITLEMENT_KEY[k],
-  )
+  const { data: mine, isLoading: mineLoading } = useMyAccess()
+  const needsEntitlement = moduleKeys.some((k) => !!MODULE_ENTITLEMENT_KEY[k])
   const { data: myInstitution, isLoading: instLoading } = useMyInstitution({
     enabled: needsEntitlement,
   })
 
-  const isLoading = groupLoading || (needsEntitlement && instLoading)
+  const isLoading = mineLoading || (needsEntitlement && instLoading)
   const allowed: Record<string, boolean> = {}
   if (isLoading) {
     for (const k of moduleKeys) allowed[k] = false
     return { allowed, isLoading: true }
   }
 
-  const permissions = myGroup?.module_permissions ?? []
+  const opens = mine?.modules ?? []
+  const leads = !!mine && (mine.is_admin || mine.departments.some((d) => d.role === 'head' || d.role === 'checks'))
   for (const k of moduleKeys) {
-    const category       = k.startsWith('admin:') ? 'admin' : 'institution'
-    const entitlementKey = category === 'institution' ? MODULE_ENTITLEMENT_KEY[k] : undefined
-    const isWildcard     = permissions.includes('*') && myGroup?.user_type === category
-    const rbacAllowed    = isWildcard || permissions.includes(k)
+    if (k === LEADS) { allowed[k] = leads; continue }
+    const entitlementKey = MODULE_ENTITLEMENT_KEY[k]
     const entitled       = !entitlementKey || (myInstitution?.modules ?? []).includes(entitlementKey)
-    allowed[k] = rbacAllowed && entitled
+    allowed[k] = (opens.includes('*') || opens.includes(k)) && entitled
   }
   return { allowed, isLoading: false }
 }

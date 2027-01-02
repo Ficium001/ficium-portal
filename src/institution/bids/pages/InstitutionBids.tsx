@@ -8,7 +8,7 @@ import { Btn, EmptyState, InlineAlert, SectionHeader, SkeletonCard } from '@/ins
 import { SectionTabs } from '@/shared/components/SectionTabs'
 import { useModuleAccess } from '@/shared/hooks/useModuleAccess'
 import { PageFrame } from '@/shared/components/PageFrame'
-import { sectionColumns, sectionFilters } from '@/institution/sections/components/listParts'
+import { departmentColumns, departmentFilters } from '@/institution/departments/components/listParts'
 import { DataList, optionsFrom } from '@/shared/ui/list/DataList'
 import { LIVE, LOST, ShowOlder, TO_PRICE, WON, awaitingAction, awaitingColumns, toPriceAction, who } from '../components/columns'
 import { STAGES, STAGE_LABEL, WHY_LOST, useHistory, useWorkspace, type Bid, type Stage, type Workspace } from '../lib/bids'
@@ -58,8 +58,8 @@ function StageList({ stage, w, canOpenDeal }: { stage: Stage; w: Workspace; canO
   const words = (r: { product_label: string; consumer_ref: string | null; client_name?: string | null }) => `${r.product_label} ${who(r)}`
   const hint = 'Search product or client'
   if (stage === 'to_price') {
-    return <DataList id="bids-to-price" label="To price" items={w.to_price} rowKey={(r) => r.request_id} columns={[...TO_PRICE.slice(0, 1), ...sectionColumns(w.to_price), ...TO_PRICE.slice(1)]} search={words} searchHint={hint}
-      filters={[...sectionFilters(w.to_price), byProduct(w.to_price), { key: 'tier', label: 'Tier', options: optionsFrom(w.to_price, (r) => r.ficium_risk_tier), test: (r, v) => r.ficium_risk_tier === v }]}
+    return <DataList id="bids-to-price" label="To price" items={w.to_price} rowKey={(r) => r.request_id} columns={[...TO_PRICE.slice(0, 1), ...departmentColumns(w.to_price), ...TO_PRICE.slice(1)]} search={words} searchHint={hint}
+      filters={[...departmentFilters(w.to_price), byProduct(w.to_price), { key: 'tier', label: 'Tier', options: optionsFrom(w.to_price, (r) => r.ficium_risk_tier), test: (r, v) => r.ficium_risk_tier === v }]}
       rowActions={(r) => toPriceAction(r, w.can.price)} quiet={(r) => !r.licensed} empty={<EmptyStage stage={stage} />} />
   }
   if (stage === 'awaiting') {

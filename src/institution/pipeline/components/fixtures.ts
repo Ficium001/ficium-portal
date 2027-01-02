@@ -2,7 +2,7 @@
 import type { PipelineDetail, StageInstance, StepWork } from '../types/pipeline'
 
 export const WORK: StepWork = {
-  department_key: null, department: null, owner_id: null, owner: null, mine: false, can_take: false, can_give: false, can_put_back: false,
+  department_key: null, department: null, owner_id: null, owner: null, mine: false, can_take: false, can_give: false, can_put_back: false, can_move: false,
   can_do: false, checker: false, worked: false, can_send_back: false,
 }
 export const step = (label: string, over: Omit<Partial<StageInstance>, 'work'> & { work?: Partial<StepWork> } = {}): StageInstance => ({

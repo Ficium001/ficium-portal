@@ -31,7 +31,7 @@ export type PipelineStatus = "active" | "completed" | "withdrawn" | "declined";
 /** Who has a step, and what the reader may do with it. Without a department anyone who works on deals does it. */
 export interface StepWork {
   department_key: string | null; department: string | null; owner_id: string | null; owner: string | null; mine: boolean
-  can_take: boolean; can_give: boolean; can_put_back: boolean; can_do: boolean
+  can_take: boolean; can_give: boolean; can_put_back: boolean; /** To another department that the workflow lets do it. */ can_move: boolean; can_do: boolean
   /** May sign it off now. worked: they did the work, so they can't. */
   checker: boolean; worked: boolean; can_send_back: boolean
 }
@@ -41,10 +41,11 @@ export interface Waiting {
   question?: { id: string; who: string; since: string };
 }
 export interface StepEvent {
-  stage_id: string; stage: string; owner: string | null; by: string | null; reason: string | null; at: string
-  what: "started" | "given" | "taken" | "put_back" | "submitted" | "refused" | "done" | "sent_back" | "reopened" | "skipped" | "late" | "with_client" | "from_client" | "reminded"
+  stage_id: string; stage: string; department: string | null; owner: string | null; by: string | null; reason: string | null; at: string
+  what: "started" | "given" | "taken" | "put_back" | "moved" | "handed_over" | "submitted" | "refused" | "done" | "sent_back" | "reopened" | "skipped" | "late" | "with_client" | "from_client" | "reminded"
 }
-export interface StagePerson { id: string; name: string; has_it: boolean; away: boolean; can: boolean; waiting: number }
+/** Who in its department can be given a step, and the other departments that the workflow lets do it. */
+export interface StagePeople { people: { id: string; name: string; has_it: boolean; away: boolean; can: boolean; waiting: number }[]; departments: { key: string; name: string }[] }
 
 export interface StageInstance {
   id:                     string;

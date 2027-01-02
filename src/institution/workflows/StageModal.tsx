@@ -1,14 +1,14 @@
 /** One stage of a draft workflow. Saving it changes the draft only. */
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { Btn, FormField, InlineAlert, Modal, inputCls } from '@/institution/components/primitives'
 import type { StageKey } from '@/institution/pipeline/types/pipeline'
 import { ConditionRow, swap } from '@/institution/client-tiers/components/Conditions'
 import { condDraft, condFrom, newCond, type Condition, type DraftCond } from '@/institution/client-tiers/lib/tiers'
-import { useModuleAccess } from '@/shared/hooks/useModuleAccess'
+import { DepartmentRules } from '@/institution/departments/components/DepartmentRules'
+import { draftRules, readyRules } from '@/institution/departments/departments'
 import { hoursWords, useHours } from '@/institution/settings/lib/workCalendar'
-import { useChoices, type WorkflowStage } from './workflow'
+import { OFFERER, departmentName, useChoices, type WorkflowStage } from './workflow'
 
 const KINDS: Record<StageKey, string> = {
   credit_docs: 'Documents', board_approval: 'Credit decision', offer_letter: 'Offer letter',
@@ -17,7 +17,7 @@ const KINDS: Record<StageKey, string> = {
 const NEW: WorkflowStage = {
   id: null, stage_key: 'custom', label: '', description: null, sla_hours: 48, requires_maker_checker: false,
   approval_route: false, decision_source: 'external', borrower_label: null, borrower_visible: true, documents: [],
-  department: null, alongside: false, only_when: null,
+  department: null, department_rules: null, alongside: false, only_when: null,
 }
 
 export function StageModal({ stage, first, onSave, onClose }: {
@@ -30,7 +30,9 @@ export function StageModal({ stage, first, onSave, onClose }: {
   const hours = /^\d+$/.test(time.trim()) ? Number(time) * (inDays ? 24 : 1) : 0
   const choices = useChoices()
   const open = useHours()
-  const addOn = useModuleAccess('inst:departments').allowed
+  const [rules, setRules] = useState(() => draftRules(s.department_rules ?? []))
+  const named = [s.department, ...rules.map((r) => r.department)].filter((k): k is string => !!k)
+  const able = [...choices.departments.filter((d) => d.deals), { key: OFFERER, name: departmentName(OFFERER, choices) }]
   const [when, setWhen] = useState<DraftCond[]>(() => (s.only_when ?? []).map(condDraft))
   const [error, setError] = useState<string | null>(null)
   const ok = s.label.trim() !== '' && hours >= 1 && hours <= 8760
@@ -44,7 +46,9 @@ export function StageModal({ stage, first, onSave, onClose }: {
       if (typeof x === 'string') { setError(x); return }
       only.push(x)
     }
-    onSave({ ...s, only_when: only.length ? only : null, alongside: s.alongside && !first, label: s.label.trim(), sla_hours: hours, description: s.description?.trim() || null, borrower_label: s.borrower_label?.trim() || null })
+    const other = s.department ? readyRules(rules, choices.fields, (i) => `Exception ${i + 1}`) : []
+    if (typeof other === 'string') { setError(other); return }
+    onSave({ ...s, department_rules: other.length ? other : null, only_when: only.length ? only : null, alongside: s.alongside && !first, label: s.label.trim(), sla_hours: hours, description: s.description?.trim() || null, borrower_label: s.borrower_label?.trim() || null })
   }
   return (
     <Modal open title={stage ? 'Edit stage' : 'Add stage'} onClose={onClose}>
@@ -67,14 +71,23 @@ export function StageModal({ stage, first, onSave, onClose }: {
             </div>
           </FormField>
         </div>
-        {choices.departments.length > 0 ? (
-          <FormField label="Department" hint="It gives the stage to one person, and only they do it.">
-            <select className={inputCls} value={s.department ?? ''} aria-label="Department" onChange={(e) => set({ department: e.target.value || null })}>
-              <option value="">Anyone who works on deals</option>
-              {choices.departments.map((d) => <option key={d.key} value={d.key}>{d.name}</option>)}
-            </select>
-          </FormField>
-        ) : <p className="text-[13px] text-muted">Anyone who works on deals does it. {addOn ? <>To give stages to Sales, Legal or Credit risk, <Link to="/setup?section=departments" className="font-semibold underline">set up your departments</Link> first.</> : 'Giving stages to Sales, Legal or Credit risk, each with a person and a checker: Departments are an add-on. Ask Ficium to switch it on.'}</p>}
+        {choices.gives_steps && able.length > 1 || named.length > 0 ? (
+          <div className="space-y-3">
+            <FormField label="Department" hint={s.department ? 'It gives the stage to one person, and only they do it.' : undefined}>
+              <select className={inputCls} value={s.department ?? ''} aria-label="Department" onChange={(e) => { set({ department: e.target.value || null }); if (!e.target.value) setRules([]) }}>
+                <option value="">Anyone who works on deals</option>
+                {able.map((d) => <option key={d.key} value={d.key}>{d.name}</option>)}
+                {s.department && !able.some((d) => d.key === s.department) && <option value={s.department}>{departmentName(s.department, choices)}</option>}
+              </select>
+            </FormField>
+            {s.department && choices.fields.length > 0 && (
+              <div className="space-y-2">
+                {rules.length > 0 && <p className="text-[13px] text-muted">Another department does it in these cases. The first that fits wins.</p>}
+                <DepartmentRules rules={rules} fields={choices.fields} departments={able} onChange={(next) => { setError(null); setRules(next) }} add="Another department in some cases" most={10} />
+              </div>
+            )}
+          </div>
+        ) : <p className="text-[13px] text-muted">Anyone who works on deals does it. {choices.gives_steps ? 'To give stages to Sales, Legal or Credit risk, add those departments in People and departments and let them open Deals.' : 'Giving stages to departments, each with its own people and checkers, is part of Work sharing. Ask Ficium.'}</p>}
         <FormField label="What the officer does" hint="Shown on the deal at this stage.">
           <textarea className={`${inputCls} resize-none`} rows={2} maxLength={500} aria-label="What the officer does" value={s.description ?? ''} onChange={(e) => set({ description: e.target.value })} />
         </FormField>

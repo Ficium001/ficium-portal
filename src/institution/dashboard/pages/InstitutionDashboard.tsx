@@ -1,7 +1,7 @@
 /**
  * Dashboard (/dashboard) — what needs this person now, then how the bank is doing.
  *
- * One page for everyone: each part shows only if the person's group may open the page it leads to,
+ * One page for everyone: each part shows only if the person may open the page it leads to,
  * so a dealer sees requests and offers while an administrator sees approvals and activity.
  * Every number comes from the same place as the page behind it (GET /portal/badges and the lists).
  */
@@ -11,7 +11,8 @@ import { ChevronRight, CircleCheck } from 'lucide-react'
 import { MAIN_NAV, NAV_BADGES } from '@/app/registry/nav'
 import { useBadgeCounts, type BadgeKey } from '@/app/registry/useBadges'
 import { useCounts } from '@/app/registry/useCounts'
-import { useAuditEvents, useInstitutionUsers, useMarketplace, useMyBids } from '@/institution/hooks/useInstitution'
+import { useAuditEvents, useMarketplace, useMyBids } from '@/institution/hooks/useInstitution'
+import { inNoDepartment, useActivePeople } from '@/institution/departments/departments'
 import { useLive } from '@/institution/hooks/useLive'
 import { EmptyState, Figures, SectionHeader, SkeletonCard, StatusBadge } from '@/institution/components/primitives'
 import { PageFrame } from '@/shared/components/PageFrame'
@@ -56,7 +57,7 @@ export default function InstitutionDashboard() {
   const queued = useCounts(NAV_BADGES)
   const { data: requests = [], isLoading: loadingRequests } = useMarketplace(undefined, { enabled: can('marketplace') && live === true })
   const { data: bids = [], isLoading: loadingBids } = useMyBids(undefined, { enabled: can('bids') })
-  const { data: people = [] } = useInstitutionUsers(can('team'))
+  const { data: people = [] } = useActivePeople(can('team'))
   const { data: events = [], isLoading: loadingEvents } = useAuditEvents(8, can('audit') && !can('marketplace'))
 
   const me = getTokenPayload()
@@ -66,14 +67,14 @@ export default function InstitutionDashboard() {
   const today = new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })
 
   const count = (k: BadgeKey, module: string) => (can(module) ? badges?.[k] ?? 0 : 0)
-  const noGroup = people.filter((p) => !p.custom_group_id).length
+  const nowhere = people.filter(inNoDepartment).length
   const todo: Todo[] = [
     ...QUEUES.map((q) => ({ n: queued[q.path] ?? 0, to: q.path, text: `${many(queued[q.path] ?? 0, 'request waits', 'requests wait')} for a second person in ${q.label}` })),
     { n: count('my_tasks', 'pipeline'), to: '/tasks', text: `${many(count('my_tasks', 'pipeline'), 'task is', 'tasks are')} with you` },
     { n: count('client_messages', 'marketplace'), to: '/messages', text: `${many(count('client_messages', 'marketplace'), 'client is', 'clients are')} waiting for an answer` },
     { n: count('awaiting_signature', 'esign'), to: '/deals', text: `${many(count('awaiting_signature', 'esign'), 'document waits', 'documents wait')} for a signature` },
     { n: count('awaiting_booking', 'booking'), to: '/deals', text: `${many(count('awaiting_booking', 'booking'), 'finished deal is', 'finished deals are')} not booked in your core system yet` },
-    { n: noGroup, to: '/setup?section=team', text: `${many(noGroup, 'person has', 'people have')} no group, so they can't open anything` },
+    { n: nowhere, to: '/setup?section=team&tab=people', text: `${many(nowhere, 'person is', 'people are')} in no department, so they can't open anything` },
   ].filter((t) => t.n > 0)
 
   const open = requests.filter((r) => r.status === 'open' || r.status === 'bidding')
@@ -94,7 +95,7 @@ export default function InstitutionDashboard() {
 
   const steps = [
     { show: true, to: '/onboarding', main: 'Upload compliance documents', sub: 'Ficium must approve them before you can bid.' },
-    { show: can('team'), to: '/setup?section=team', main: 'Add your people', sub: 'And the group that decides what each can open.' },
+    { show: can('team'), to: '/setup?section=team', main: 'Add your departments and people', sub: 'A department decides what its people open and sign off.' },
     { show: can('products'), to: '/setup?section=products', main: 'Set your product limits', sub: 'Rates, amounts and terms every offer must respect.' },
     { show: can('settings'), to: '/setup?section=controls', main: 'Choose your controls', sub: 'Which actions need a second person.' },
   ].filter((s) => s.show)
@@ -158,7 +159,7 @@ export default function InstitutionDashboard() {
         )}
       </div>
       {!can('marketplace') && !can('bids') && !can('audit') && todo.length === 0 && figures.length === 0 && (
-        <EmptyState title="Your group can't open much yet" description="Ask your bank's administrator which pages you should have." />
+        <EmptyState title="You can't open much yet" description="Ask your bank's administrator which pages you should have." />
       )}
     </PageFrame>
   )

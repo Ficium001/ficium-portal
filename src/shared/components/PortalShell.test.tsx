@@ -5,10 +5,10 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const s = vi.hoisted(() => ({ perms: [] as string[], badges: {} as Record<string, number> }))
+const s = vi.hoisted(() => ({ perms: [] as string[], role: 'works', badges: {} as Record<string, number> }))
 vi.mock('@/shared/lib/portalApi', () => ({
   API_URL: 'https://api.test', PortalApiError: class extends Error {},
-  portalApi: { get: async (p: string) => p === '/members/my-group' ? { label: 'Dealers', user_type: 'institution', module_permissions: s.perms }
+  portalApi: { get: async (p: string) => p === '/members/my-access' ? { member_id: 'm1', is_admin: false, member_role: 'maker', modules: s.perms, products: null, departments: [{ key: 'retail', name: 'Retail', role: s.role }] }
     : p === '/institutions/me' ? { name: 'ZZ Bank', approved: true, suspended_at: null, modules: ['marketplace', 'pipeline', 'inst:doctemplates'] }
     : p === '/portal/badges' ? s.badges : null },
 }))
@@ -25,10 +25,10 @@ async function at(path: string) {
 }
 const menu = () => host.querySelector('aside nav')!
 const links = () => [...menu().querySelectorAll('a')].map((a) => a.textContent)
-afterEach(() => { act(() => root.unmount()); host.remove(); s.perms = []; s.badges = {}; localStorage.clear() })
+afterEach(() => { act(() => root.unmount()); host.remove(); s.perms = []; s.role = 'works'; s.badges = {}; localStorage.clear() })
 
 describe('PortalShell', () => {
-  it('shows only the pages the group may open, with what waits, and marks the current one', async () => {
+  it('shows only the pages the person may open, with what waits, and marks the current one', async () => {
     s.perms = ['inst:dashboard', 'inst:bid_approval', 'inst:marketplace', 'inst:bids']; s.badges = { pending_bid_actions: 3 }
     await at('/bids/new/r1')
     expect(links()).toEqual(['Dashboard', 'Requests', 'Bids', 'Messages', 'Offers to clients3'])
@@ -40,10 +40,17 @@ describe('PortalShell', () => {
     s.perms = ['inst:dashboard', 'inst:settings', 'inst:team']
     await at('/dashboard')
     const shown = [...menu().querySelectorAll('ul:not([hidden]) a')].map((a) => a.textContent)
-    expect(shown).toEqual(['Dashboard', 'Setup', 'Team and groups', 'Sign-in security', 'API overview', 'API calls', 'Events', 'API keys', 'Webhooks', 'Test requests'])
+    expect(shown).toEqual(['Dashboard', 'Setup', 'People and departments', 'Sign-in security', 'API overview', 'API calls', 'Events', 'API keys', 'Webhooks', 'Test requests'])
     const heads = [...menu().querySelectorAll('button')].map((b) => `${b.textContent} ${b.getAttribute('aria-expanded')}`)
     expect(heads).toEqual(['People and access true', 'Developers true', 'Rules and approvals false', 'Your bank false'])
     expect(links()).not.toContain('Audit log')
+  })
+  it('my team is for whoever checks or leads, and my account says which departments I am in', async () => {
+    s.perms = ['inst:dashboard']; s.role = 'head'
+    await at('/dashboard')
+    expect(links()).toEqual(['Dashboard', 'My team'])
+    act(() => host.querySelector<HTMLButtonElement>('[aria-label="Your account"]')!.click())
+    expect(host.textContent).toContain('Retail')
   })
   it('a folded group opens when the page is in it', async () => {
     s.perms = ['inst:dashboard', 'inst:settings']

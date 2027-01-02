@@ -10,7 +10,6 @@
  *
  * @dataSource
  *   useMyInstitution   → institutions table (5 min cache)
- *   useMyRole          → institution_members (10 min cache)
   *   useProducts         → products table (1 hr cache)
  *
  * @owner Ficium Engineering
@@ -24,10 +23,10 @@ import {
   Clock, Upload, CheckCircle2, XCircle, AlertCircle, ExternalLink, KeyRound, ShieldCheck, ShieldAlert,
   } from "lucide-react";
 import {
-  useMyInstitution, useMyRole,
+  useMyInstitution,
   useDocuments, useDocTypes, useCompliance, useRegisterDocument,
 } from "@/institution/hooks/useInstitution";
-import { useMyGroup } from '@/shared/hooks/useMyGroup';
+import { useIsAdmin } from '@/shared/hooks/useMyAccess';
 import type { Institution, DocType, InstitutionDoc } from "@/institution/types/institution";
 import { portalApi } from "@/shared/lib/portalApi";
 import {
@@ -329,14 +328,7 @@ export default function InstitutionSettings() {
   const asked = params.get("tab");
   const tab: Part = asked && asked in PARTS ? asked as Part : "profile";
   const { data: institution }    = useMyInstitution();
-  const { data: role }           = useMyRole();
-  const { data: myGroup }        = useMyGroup();
-
-  // Resolve admin from the group already working in the shell (useMyRole
-  // may return undefined if institution_members query fails)
-  const isAdmin =
-    role?.role === "admin" || !!role?.is_primary_admin ||
-    !!(myGroup?.label?.toLowerCase().includes("admin"));
+  const isAdmin = useIsAdmin();
 
   const Developers = tab in DEVELOPERS ? DEVELOPERS[tab as keyof typeof DEVELOPERS] : null;
   return (

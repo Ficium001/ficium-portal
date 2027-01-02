@@ -149,7 +149,7 @@ export function useSimulateRouting() {
   return useMutation({
     mutationFn: (body: {
       entity_type: EntityType; amount?: number; risk_tier?: string
-      section?: string; product_type?: string; secured?: boolean; tenor_months?: number
+      department?: string; product_type?: string; secured?: boolean; tenor_months?: number
     }) => portalApi.post<SimulateResult>('/approval-engine/doa-rules/simulate', body),
   })
 }

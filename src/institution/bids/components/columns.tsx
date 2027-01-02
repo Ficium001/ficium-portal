@@ -30,7 +30,7 @@ export const TO_PRICE: Column<ToPrice>[] = [
 ]
 export const toPriceAction = (r: ToPrice, canPrice: boolean) => !r.licensed
   ? <span className="text-[13px] text-muted">Not licensed. Ask Ficium to switch it on.</span>
-  : r.section?.can_offer === false ? <Link to={`/marketplace?request=${r.request_id}`} className="text-[13px] font-semibold text-ficium hover:underline">See who has it</Link>
+  : r.department?.can_offer === false ? <Link to={`/marketplace?request=${r.request_id}`} className="text-[13px] font-semibold text-ficium hover:underline">See who has it</Link>
   : canPrice ? <Link to={`/bids/new/${r.request_id}`} className={primary}>Price it</Link> : null
 
 const ASK = { 'bid.submit': 'New offer', 'bid.improve': 'Better terms', 'bid.withdraw': 'Withdrawal' } as const

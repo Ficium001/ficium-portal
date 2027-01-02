@@ -44,8 +44,8 @@ export interface Vocabulary {
   /** The tiers this bank uses: its own if it set them (Setup › Client tiers), otherwise Ficium's A to D. */
   risk_tiers: string[]
   tier_names?: Record<string, string>
-  /** The bank's sections by key, when it uses them. */
-  sections?:  Record<string, string>
+  /** The departments new requests can go to, by key, when the bank sends them by rules. */
+  departments?: Record<string, string>
   /** Where the bank's own net worth ranges start: the only amounts a rule can compare net worth with. */
   net_worth_limits?: number[]
   grid?:       { max_bands: number; max_term_months: number }

@@ -17,7 +17,7 @@ import {
 } from '../lib/bids'
 import { formFromBid, startForm, toTerms, type OfferForm } from '../lib/form'
 import { CounterOffer } from '../components/CounterOffer'
-import { RequestSection } from '@/institution/sections/components/RequestSection'
+import { RequestDepartment } from '@/institution/departments/components/RequestDepartment'
 import { ClientView } from '../components/ClientView'
 import { OfferFields } from '../components/OfferFields'
 
@@ -138,7 +138,7 @@ export default function PriceOffer() {
   const bid = useBid(bidId)
   const navigate = useNavigate()
   const request = ws.data?.to_price.find((r) => r.request_id === requestId)
-  const notMine = request?.section?.can_offer === false
+  const notMine = request?.department?.can_offer === false
   const basket = request?.product_code === 'mixed_portfolio'
   const { data: open = [], isLoading: openLoading } = useMarketplace(undefined, { enabled: basket })
   const loading = ws.isLoading || (!!bidId && bid.isLoading) || (basket && openLoading)
@@ -177,13 +177,13 @@ export default function PriceOffer() {
         <>
           <h1 className="font-display font-bold text-[24px] text-ink">{subject.title}</h1>
           <p className="text-[13.5px] text-muted mt-1 mb-5">{subject.summary}</p>
-          {request?.section && !bidId && <div className="mb-5"><RequestSection requestId={request.request_id} onGone={() => navigate('/bids?stage=to_price')} /></div>}
+          {request?.department && !bidId && <div className="mb-5"><RequestDepartment requestId={request.request_id} onGone={() => navigate('/bids?stage=to_price')} /></div>}
           <Editor key={requestId ?? bidId} s={subject} market={ws.data?.market ?? null} />
         </>
       ) : request?.licensed && notMine ? (
         <div className="space-y-4">
-          <InlineAlert variant="info">{request.section!.owner ? `${request.section!.owner} has this request` : 'Nobody has this request yet'}, and in {request.section!.name} only that person or the head makes the offer.</InlineAlert>
-          <RequestSection requestId={request.request_id} />
+          <InlineAlert variant="info">{request.department!.owner ? `${request.department!.owner} has this request` : 'Nobody has this request yet'}, and in {request.department!.name} only that person or the head makes the offer.</InlineAlert>
+          <RequestDepartment requestId={request.request_id} />
         </div>
       ) : (
         <EmptyState icon={FileText}
