@@ -24,6 +24,7 @@ export type PortalNotificationKind =
   | 'step_to_check'
   | 'step_back'
   | 'step_late'
+  | 'handed_over'
   | 'client_paper'
   | 'client_done'
   | 'client_slow'

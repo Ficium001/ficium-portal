@@ -41,6 +41,8 @@ const SOON = 4 * 3_600_000;
 const left = (a: PendingAction) => new Date(a.expires_at).getTime() - Date.now();
 const urgent = (a: PendingAction) => left(a) > 0 && left(a) < SOON;
 const plain = (category: string) => category.replace(/[._]/g, " ");
+/** It waits for me. An older API says only what is my own. */
+const forMe = (a: PendingAction) => a.can_decide ?? !a.is_mine;
 
 /** For a request recorded before changes were described: its own fields, without internal ids. */
 function RawFields({ action }: { action: PendingAction }) {
@@ -59,7 +61,9 @@ function Decide({ action, onApprove, onReject, busy, error }: {
 }) {
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState("");
-  if (action.is_mine) return <p className="text-[13.5px] text-muted">Waiting for a second approver. You can't approve your own action.</p>;
+  if (!forMe(action)) return (
+    <p className="text-[13.5px] text-muted">{action.is_mine ? "Waiting for a second approver. You can't approve your own action." : "A checker or the head of the department that has this request decides on it."}</p>
+  );
   return (
     <div>
       {rejecting ? (
@@ -97,17 +101,17 @@ export function ApprovalQueue({ scope, title, subtitle, meta, extra, onApproved 
   const total = data?.total ?? 0;
   const label = (a: PendingAction) => meta[a.action_category]?.label ?? plain(a.action_category);
   const asker = (a: PendingAction) => (a.is_mine ? "You" : a.maker_name ?? plain(a.maker_role ?? "A colleague"));
-  const soon = state === "pending" ? items.filter((a) => !a.is_mine && urgent(a)).length : 0;
+  const soon = state === "pending" ? items.filter((a) => forMe(a) && urgent(a)).length : 0;
   // What you can decide first, then the soonest deadline.
-  const shown = state === "pending" ? [...items].sort((a, b) => Number(!!a.is_mine) - Number(!!b.is_mine) || left(a) - left(b)) : items;
+  const shown = state === "pending" ? [...items].sort((a, b) => Number(forMe(b)) - Number(forMe(a)) || left(a) - left(b)) : items;
 
   const columns: Column<PendingAction>[] = [
     { key: "what", label: "Request", sort: label, cell: (a) => <>{label(a)}{a.resource_label && <Sub>{a.resource_label}</Sub>}</> },
     { key: "by", label: "Asked by", sort: asker, cell: (a) => <span className="inline-block first-letter:uppercase">{asker(a)}</span> },
     { key: "asked", label: "Asked", sort: (a) => a.initiated_at, cell: (a) => formatDistanceToNow(a.initiated_at) },
     { key: "when", label: state === "pending" ? "Expires" : state === "expired" ? "Deadline" : "Decided", sort: (a) => (state === "pending" || state === "expired" ? a.expires_at : a.checked_at ?? a.created_at), cell: (a) => <When a={a} state={state} /> },
-    { key: "state", label: "Status", sort: (a) => Number(!!a.is_mine), cell: (a) => state !== "pending" ? <StatusBadge status={state} label={STATE_LABEL[state]} />
-      : a.is_mine ? <StatusBadge status="draft" label="Waiting on others" /> : <StatusBadge status="pending" label="Needs your decision" /> },
+    { key: "state", label: "Status", sort: (a) => Number(!forMe(a)), cell: (a) => state !== "pending" ? <StatusBadge status={state} label={STATE_LABEL[state]} />
+      : forMe(a) ? <StatusBadge status="pending" label="Needs your decision" /> : <StatusBadge status="draft" label="Waiting on others" /> },
   ];
 
   const detail = (a: PendingAction) => {
@@ -145,7 +149,7 @@ export function ApprovalQueue({ scope, title, subtitle, meta, extra, onApproved 
           search={(a) => `${label(a)} ${a.resource_label ?? ""} ${asker(a)} ${(a.change?.rows ?? []).map((r) => `${r.before ?? ""} ${r.after ?? ""}`).join(" ")}`} searchHint="Search requests"
           filters={[
             { key: "what", label: "Request", options: optionsFrom(items, label), test: (a, v) => label(a) === v },
-            ...(state === "pending" ? [{ key: "who", label: "Show", options: [{ value: "me", label: "Needs your decision" }, { value: "others", label: "Waiting on others" }], test: (a: PendingAction, v: string) => !!a.is_mine === (v === "others") }] : []),
+            ...(state === "pending" ? [{ key: "who", label: "Show", options: [{ value: "me", label: "Needs your decision" }, { value: "others", label: "Waiting on others" }], test: (a: PendingAction, v: string) => forMe(a) === (v === "me") }] : []),
           ]}
           empty={<EmptyState icon={state === "expired" ? Clock : CheckCircle} {...EMPTY[state]} />}
           footer={items.length < total && (

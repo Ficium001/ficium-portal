@@ -23,7 +23,7 @@ const EMPTY: Record<Stage, { title: string; help: string }> = {
 
 /** Open on the first stage where this person has something to do. */
 function firstStage(w: Workspace): Stage {
-  if (w.can.approve && w.awaiting.some((a) => !a.is_mine)) return 'awaiting'
+  if (w.can.approve && w.awaiting.some((a) => a.can_decide ?? !a.is_mine)) return 'awaiting'
   if (w.can.price && w.counts.to_price > 0) return 'to_price'
   return STAGES.find((s) => w.counts[s] > 0) ?? 'to_price'
 }

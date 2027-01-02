@@ -268,6 +268,8 @@ export interface PendingAction {
   created_at: string
   /** You initiated it. Four-eyes bars you from deciding it. */
   is_mine?: boolean
+  /** It waits for you. False: your own, or another department decides on it. */
+  can_decide?: boolean
 }
 
 /** The four lifecycle states the approval queue is split into. */

@@ -87,6 +87,14 @@ describe('Approvals queue', () => {
     expect([...host.querySelectorAll('button')].filter((b) => b.textContent?.trim() === 'Approve')).toHaveLength(1)
   })
 
+  it('an offer of another department waits for its checker, and says who asked', async () => {
+    await render({ pending: [action({ id: 'retail-0000', can_decide: false, maker_name: 'Sam Toure', expires_at: new Date(Date.now() + HOUR).toISOString() })] })
+    expect(host.textContent).toContain('Waiting on others'); expect(host.textContent).toContain('Sam Toure'); expect(host.textContent).not.toContain('within 4 hours')
+    await row(0)
+    expect(host.textContent).toContain('A checker or the head of the department that has this request decides on it.')
+    expect(button('Approve')).toBeUndefined()
+  })
+
   it('expired items are read-only and say when they expired', async () => {
     await render({ expired: [action({
       action_status: 'expired', expires_at: new Date(Date.now() - 100 * 24 * HOUR).toISOString(),

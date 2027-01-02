@@ -46,7 +46,7 @@ export const awaitingColumns = (aprLabel: string): Column<Awaiting>[] => [
   { key: 'by', label: 'Asked by', sort: by, cell: by },
   { key: 'due', label: 'Decide in', sort: (a) => time(a.decide_by), cell: (a) => <Left at={a.decide_by} /> },
 ]
-export const awaitingAction = (a: Awaiting, canApprove: boolean) => a.is_mine
+export const awaitingAction = (a: Awaiting, canApprove: boolean) => a.is_mine || a.can_decide === false
   ? <span className="text-[13px] text-muted">Someone else approves</span>
   : canApprove ? <Link to="/inbox?section=bids" className={primary}>Review</Link> : null
 
